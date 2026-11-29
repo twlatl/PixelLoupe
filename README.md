@@ -235,7 +235,9 @@ accent to Graphite for those (macOS's gray, the closest it offers), which macOS 
 ## Importing photos
 
 File ▸ Import Photos… (`⇧⌘I`) opens the import window; dropping files or folders on a catalog window opens it with
-them. Across the top: **FROM** (the source and its path), **Copy / Add** (copy into a destination, or add the photos
+them. PixelLoupe is registered as an editor for camera RAW files, so the Finder lists it in **Open With** (and Get Info
+can make it the default for a RAW type); RAW files opened that way open the import window with them, as in Lightroom
+(after a catalog is open, if none is). Across the top: **FROM** (the source and its path), **Copy / Add** (copy into a destination, or add the photos
 where they are), and **TO** (the destination and the folder the first photo will land in). Copy / Add and the
 destination are remembered for each catalog; a managed catalog starts out copying into its storage folder
 (`2026/10-15`), a referenced one adding in place.
