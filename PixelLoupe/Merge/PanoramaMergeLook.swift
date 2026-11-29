@@ -127,7 +127,7 @@ actor PanoramaMergePreviewer {
             image = PanoramaMergeLook.checkered(image, coverage: coverage)
         }
         guard let colorSpace = CGColorSpace(name: CGColorSpace.displayP3),
-              let cgImage = PhotoRenderer.context.createCGImage(image, from: image.extent, format: .RGBA8, colorSpace: colorSpace)
+              let cgImage = LargeStack.run({ PhotoRenderer.context.createCGImage(image, from: image.extent, format: .RGBA8, colorSpace: colorSpace) })
         else { throw PhotoMergeError.unreadable(merger.reference.name) }
         return cgImage
     }

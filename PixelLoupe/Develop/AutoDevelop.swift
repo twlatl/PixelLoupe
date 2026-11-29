@@ -90,8 +90,10 @@ nonisolated enum AutoDevelop {
             kCIInputImageKey: image, kCIInputExtentKey: CIVector(cgRect: image.extent),
         ]), let average = filter.outputImage else { return nil }
         var pixel = [Float](repeating: 0, count: 4)
-        PhotoRenderer.context.render(average, toBitmap: &pixel, rowBytes: 16, bounds: average.extent, format: .RGBAf,
-                                     colorSpace: CGColorSpace(name: CGColorSpace.displayP3))
+        LargeStack.run {
+            PhotoRenderer.context.render(average, toBitmap: &pixel, rowBytes: 16, bounds: average.extent, format: .RGBAf,
+                                         colorSpace: CGColorSpace(name: CGColorSpace.displayP3))
+        }
         return pixel.prefix(3).map(Double.init)
     }
 
@@ -100,8 +102,10 @@ nonisolated enum AutoDevelop {
         let width = Int(extent.width), height = Int(extent.height)
         guard width > 0, height > 0, width * height <= 1_000_000 else { return nil }
         var pixels = [UInt8](repeating: 0, count: width * height * 4)
-        PhotoRenderer.context.render(image, toBitmap: &pixels, rowBytes: width * 4, bounds: extent, format: .RGBA8,
-                                     colorSpace: CGColorSpace(name: CGColorSpace.displayP3))
+        LargeStack.run {
+            PhotoRenderer.context.render(image, toBitmap: &pixels, rowBytes: width * 4, bounds: extent, format: .RGBA8,
+                                         colorSpace: CGColorSpace(name: CGColorSpace.displayP3))
+        }
         return toneStatistics(rgba: pixels)
     }
 

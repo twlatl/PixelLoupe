@@ -292,7 +292,7 @@ nonisolated enum PhotoExporter {
 
         let colorSpace = settings.colorSpace.cgColorSpace
         let sixteen = settings.format.hasBitDepth && settings.bitDepth == 16
-        guard let rendered = context.createCGImage(image, from: target, format: sixteen ? .RGBA16 : .RGBA8, colorSpace: colorSpace),
+        guard let rendered = LargeStack.run({ context.createCGImage(image, from: target, format: sixteen ? .RGBA16 : .RGBA8, colorSpace: colorSpace) }),
               let output = CGContext(
                 data: nil, width: Int(target.width), height: Int(target.height), bitsPerComponent: sixteen ? 16 : 8,
                 bytesPerRow: 0, space: colorSpace,
