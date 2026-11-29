@@ -7,6 +7,8 @@ nonisolated struct LensCatalog: Sendable, Equatable {
     var models: [String: [String]] = [:]
     /// Calibration titles by "maker\tmodel".
     var variants: [String: [String]] = [:]
+    /// The calibrations from imported Adobe profiles, by "maker\tmodel\tvariant".
+    var imported: Set<String> = []
 
     init() {}
 
@@ -14,18 +16,26 @@ nonisolated struct LensCatalog: Sendable, Equatable {
         for lens in lenses {
             if models[lens.maker] == nil { makers.append(lens.maker) }
             if !(models[lens.maker]?.contains(lens.model) ?? false) { models[lens.maker, default: []].append(lens.model) }
-            variants[Self.key(lens.maker, lens.model), default: []].append(lens.variantTitle)
+            let key = Self.key(lens.maker, lens.model)
+            // Two imported profiles with the same name: the first is offered.
+            guard !(variants[key]?.contains(lens.variantTitle) ?? false) else { continue }
+            variants[key, default: []].append(lens.variantTitle)
+            if lens.isImported { imported.insert("\(key)\t\(lens.variantTitle)") }
         }
         makers.sort { $0.localizedStandardCompare($1) == .orderedAscending }
         for maker in makers { models[maker]?.sort { $0.localizedStandardCompare($1) == .orderedAscending } }
     }
 
     static func key(_ maker: String, _ model: String) -> String { "\(maker)\t\(model)" }
+
+    func isImported(_ profile: PhotoAdjustments.LensProfile) -> Bool {
+        imported.contains("\(Self.key(profile.maker, profile.model))\t\(profile.variant)")
+    }
 }
 
 /// Lightroom's Lens Corrections panel: Profile (Remove Chromatic Aberration, profile corrections
-/// from the camera's built-in profile or LensFun, with amounts) and Manual (distortion, defringe,
-/// vignetting).
+/// from the camera's built-in profile, LensFun or an imported Adobe profile, with amounts) and Manual
+/// (distortion, defringe, vignetting).
 final class LensPanelViewController: NSViewController {
     typealias Lens = PhotoAdjustments.LensCorrections
 
@@ -43,6 +53,8 @@ final class LensPanelViewController: NSViewController {
     var onChange: (_ lens: Lens, _ isFinal: Bool, _ actionName: String) -> Void = { _, _, _ in }
     /// A profile was picked from the menus.
     var onSelectProfile: (_ maker: String, _ model: String, _ variant: String) -> Void = { _, _, _ in }
+    /// Import… was clicked (to import Adobe `.lcp` profiles).
+    var onImportProfiles: () -> Void = {}
     /// The defringe eyedropper was switched on or off.
     var onPickFringe: (Bool) -> Void = { _ in }
 
@@ -78,6 +90,7 @@ final class LensPanelViewController: NSViewController {
     private let makePopUp = NSPopUpButton()
     private let modelPopUp = NSPopUpButton()
     private let variantPopUp = NSPopUpButton()
+    private let importButton = NSButton(title: "Import…", target: nil, action: nil)
     private let distortionAmount = SliderRow(title: "Distortion", range: 0...200, defaultValue: 100, format: LensPanelViewController.integer)
     private let vignettingAmount = SliderRow(title: "Vignetting", range: 0...200, defaultValue: 100, format: LensPanelViewController.integer)
     private let statusIcon = NSImageView()
@@ -214,9 +227,19 @@ final class LensPanelViewController: NSViewController {
         let statusRow = NSStackView(views: [statusIcon, statusLabel])
         statusRow.alignment = .top
 
+        importButton.controlSize = .small
+        importButton.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
+        importButton.bezelStyle = .push
+        importButton.target = self
+        importButton.action = #selector(importProfiles(_:))
+        importButton.toolTip = "Import Adobe lens profiles (.lcp files, or folders of them) to use alongside LensFun's"
+        importButton.setAccessibilityLabel("Import Lens Profiles")
+        importButton.setAccessibilityIdentifier("lensImportProfiles")
+        let profileHeader = NSStackView(views: [label("Lens Profile", header: true), NSView(), importButton])
+
         let rows: [NSView] = [
             removeCACheckbox, enableProfileCheckbox, setupRow,
-            label("Lens Profile", header: true), makeRow, modelRow, variantRow,
+            profileHeader, makeRow, modelRow, variantRow,
             label("Amount", header: true), distortionAmount, vignettingAmount, statusRow,
         ]
         profileView.orientation = .vertical
@@ -376,7 +399,7 @@ final class LensPanelViewController: NSViewController {
             lens.enableProfileCorrections ? "The Built-in Lens Profile is applied to the original only." : nil
         case .builtIn: builtInApplied ? "Built-in Lens Profile applied." : nil
         case .matched where !lens.enableProfileCorrections: nil
-        case .matched: lens.profile.map { "LensFun profile applied: \($0.title)." }
+        case .matched: lens.profile.map { "\(catalog.isImported($0) ? "Adobe" : "LensFun") profile applied: \($0.title)." }
         case .noMatch where lens.enableProfileCorrections: "Unable to locate a matching lens profile automatically."
         case .noMatch: nil
         }
@@ -472,6 +495,10 @@ final class LensPanelViewController: NSViewController {
     private func selectProfile(_ maker: String, _ model: String) {
         let variant = catalog.variants[LensCatalog.key(maker, model)]?.first ?? ""
         onSelectProfile(maker, model, variant)
+    }
+
+    @objc private func importProfiles(_ sender: NSButton) {
+        onImportProfiles()
     }
 
     @objc private func toggleEyedropper(_ sender: NSButton) {

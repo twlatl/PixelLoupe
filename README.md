@@ -752,7 +752,8 @@ the photo is reported.
 ## Lens profile import
 
 A Lightroom photo that used an Adobe lens profile gets the LensFun profile for the same lens (matched by the profile's lens
-name, then the photo's lens, and the camera's mount). With no match the camera's own correction is used where it has one and
+name, then the photo's lens, and the camera's mount), or the Adobe profile itself when it has been imported in Lens
+Corrections. With no match the camera's own correction is used where it has one and
 the photo is reported.
 
 ## Presets (Develop)
@@ -891,6 +892,14 @@ Lens Corrections is the last section of Develop's Adjust panel, with Lightroom's
   - **Enable Profile Corrections** applies the camera's built-in lens profile when the RAW file carries one (shown as
     "Built-in Lens Profile applied"). Otherwise it applies the matching [LensFun](https://github.com/lensfun/lensfun)
     profile for the photo's camera, lens, focal length and aperture.
+  - **Import…** (beside Lens Profile) adds Adobe lens profiles: `.lcp` files from Lightroom, Camera Raw or Adobe Lens
+    Profile Creator, or folders of them (Adobe's are in `/Library/Application Support/Adobe/CameraRaw/LensProfiles`).
+    They're copied into `~/Library/Application Support/Pixegen/PixelLoupe/Lens Profiles` and offered alongside
+    LensFun's for cameras of the make they were made with, named as in Lightroom's Profile menu (for example
+    "Adobe (Sony FE 24-105mm F4 G OSS)"). Auto prefers an imported profile over LensFun's for the same lens. Adobe's
+    camera model is converted to LensFun's: distortion, chromatic aberration and vignetting (each aperture's
+    farthest-focused calibration). Fisheye profiles, tangential distortion and off-center calibrations aren't
+    supported.
   - **Setup:** Auto picks the profile; choosing a Make, Model or Profile switches to Custom.
   - **Amount:** Distortion and Vignetting scale the profile's corrections (0–200).
 - **Manual:**
