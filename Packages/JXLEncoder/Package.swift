@@ -1,7 +1,7 @@
 // swift-tools-version: 6.0
-// The JPEG XL encoder that Smart Previews use: libjxl, built by Scripts/build-libjxl.sh into libjxl.xcframework (one
-// static arm64 library), and a small C function that encodes a DNG tile with it. Only encoding is bundled; Apple's
-// RAW engine decodes JPEG XL itself.
+// The JPEG XL encoder that Smart Previews and Export use: libjxl, built by Scripts/build-libjxl.sh into
+// libjxl.xcframework (one static arm64 library), and small C functions that encode a DNG tile or a whole file with it.
+// Only encoding is bundled; macOS decodes JPEG XL itself.
 import PackageDescription
 
 let package = Package(

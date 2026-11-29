@@ -49,6 +49,8 @@ nonisolated final class DevelopSource {
     var removeFills = RemoveFillStore.shared
     /// Where Portrait Lighting's Studio and Contour find the photo's faces.
     var faces = FaceStore.shared
+    /// Where Blemish Removal finds the photo's blemishes (RAW-306).
+    var blemishes = BlemishStore.shared
     /// Where a DNG camera profile the photo's settings name is found.
     var profiles = AdobeProfileLibrary.shared
 
@@ -300,7 +302,9 @@ nonisolated final class DevelopSource {
                 rawFilter.isLensCorrectionEnabled = isBuiltInLensProfileApplied(adjustments)
             }
 
-            if let output = rawFilter.outputImage { return Self.enlarged(output, by: enlargement) }
+            if let output = rawFilter.outputImage {
+                return Self.enlarged(decodeScale < 1 ? Self.repairingEdges(output) : output, by: enlargement)
+            }
         }
         return Self.enlarged(scaledBaseImage(scale: decodeScale), by: enlargement)
     }
@@ -329,6 +333,15 @@ nonisolated final class DevelopSource {
         filter.cubeData = cube.data
         filter.colorSpace = CGColorSpace(name: cube.colorSpaceName as CFString)
         return (filter, cameraProfile.hasToneCurve, cameraProfile.baselineExposureOffset)
+    }
+
+    /// The RAW engine rounds a scaled-down photo's size up and mixes its outermost pixels with the black beyond
+    /// the frame (opaque, so it shows as a dark line). They take the color of the pixels next to them instead;
+    /// the size and everything inside stay as they are.
+    static func repairingEdges(_ image: CIImage) -> CIImage {
+        let extent = image.extent
+        guard !extent.isInfinite, extent.width > 4, extent.height > 4 else { return image }
+        return image.cropped(to: extent.insetBy(dx: 1, dy: 1)).clampedToExtent().cropped(to: extent)
     }
 
     private static func enlarged(_ image: CIImage, by factor: CGFloat) -> CIImage {
@@ -380,6 +393,15 @@ nonisolated enum AdjustmentPipeline {
         let waiting = !Thread.isMainThread
         var image = RetouchRenderer.apply(spots: adjustments.spots, redEyes: adjustments.redEyes, to: base) { index in
             source.removeFills.fill(for: source, adjustments: adjustments, spotIndex: index, waiting: waiting)
+        }
+        // Blemish Removal's spots, once the blemishes are found and as their fills are made (RAW-306).
+        if adjustments.blemishRemoval.isActive,
+           let candidates = source.blemishes.candidates(for: source, adjustments: adjustments, waiting: waiting) {
+            let spots = adjustments.blemishRemoval.spots(for: candidates)
+            for fill in source.removeFills.blemishFills(for: source, adjustments: adjustments, spots: spots, waiting: waiting) {
+                if let fill { image = RetouchRenderer.apply(fill, opacity: 1, to: image) }
+            }
+            image = image.cropped(to: extent)
         }
 
         if adjustments.redEye.isActive {
