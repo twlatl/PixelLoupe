@@ -291,7 +291,8 @@ nonisolated enum PhotoExporter {
         }
 
         let colorSpace = settings.colorSpace.cgColorSpace
-        let sixteen = settings.format.hasBitDepth && settings.bitDepth == 16
+        // JPEG XL is encoded from 16 bits; its lossy coding has no bit depth of its own.
+        let sixteen = settings.format == .jxl || (settings.format.hasBitDepth && settings.bitDepth == 16)
         guard let rendered = context.createCGImage(image, from: target, format: sixteen ? .RGBA16 : .RGBA8, colorSpace: colorSpace),
               let output = CGContext(
                 data: nil, width: Int(target.width), height: Int(target.height), bitsPerComponent: sixteen ? 16 : 8,
@@ -324,9 +325,17 @@ nonisolated enum PhotoExporter {
     // MARK: - Encoding
 
     static func encode(_ image: CGImage, metadata: CGImageMetadata, settings: ExportSettings, name: String) throws -> Data {
+        // ImageIO reads JPEG XL but doesn't write it.
+        if settings.format == .jxl {
+            do {
+                return try JXLImageEncoder.encode(image, metadata: metadata, settings: settings)
+            } catch {
+                throw ExportError.unwritable(name)
+            }
+        }
         func encode(quality: Double) -> Data? {
             let type: UTType = switch settings.format {
-            case .jpeg, .original: .jpeg
+            case .jpeg, .jxl, .original: .jpeg  // JPEG XL is encoded above.
             case .heic: .heic
             case .tiff: .tiff
             case .png: .png

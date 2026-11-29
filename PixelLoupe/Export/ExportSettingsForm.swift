@@ -56,6 +56,7 @@ final class ExportSettingsForm: NSObject, NSTextFieldDelegate {
 
     let formatPopUp = NSPopUpButton()
     let qualityRow = WatermarkValueRow(range: 0...100)
+    let losslessCheckbox = NSButton(checkboxWithTitle: "Lossless", target: nil, action: nil)
     let limitSizeCheckbox = NSButton(checkboxWithTitle: "Limit File Size To:", target: nil, action: nil)
     let sizeLimitField = NSTextField()
     let colorSpacePopUp = NSPopUpButton()
@@ -140,6 +141,7 @@ final class ExportSettingsForm: NSObject, NSTextFieldDelegate {
             settings.extensionCase = ExportSettings.ExtensionCase.allCases[max(0, extensionsPopUp.indexOfSelectedItem)]
 
             settings.format = requiredFormat ?? ExportSettings.Format.allCases[max(0, formatPopUp.indexOfSelectedItem)]
+            settings.isLossless = losslessCheckbox.state == .on
             settings.limitsFileSize = limitSizeCheckbox.state == .on
             settings.fileSizeLimit = max(10, sizeLimitField.integerValue)
             settings.colorSpace = ExportSettings.ColorSpace.allCases[max(0, colorSpacePopUp.indexOfSelectedItem)]
@@ -272,7 +274,14 @@ final class ExportSettingsForm: NSObject, NSTextFieldDelegate {
         formatPopUp.selectItem(at: ExportSettings.Format.allCases.firstIndex(of: format) ?? 0)
         formatPopUp.isEnabled = requiredFormat == nil
         qualityRow.value = settings.quality
-        qualityRow.isEnabled = format.isLossy && !(format == .jpeg && settings.limitsFileSize)
+        let usesQuality = switch format {
+        case .jpeg: !settings.limitsFileSize
+        case .jxl: !settings.isLossless
+        default: format.isLossy
+        }
+        qualityRow.isEnabled = usesQuality
+        losslessCheckbox.state = settings.isLossless ? .on : .off
+        losslessCheckbox.isEnabled = format == .jxl
         limitSizeCheckbox.state = settings.limitsFileSize ? .on : .off
         limitSizeCheckbox.isEnabled = format == .jpeg
         setText(sizeLimitField, String(settings.fileSizeLimit))
@@ -444,13 +453,15 @@ final class ExportSettingsForm: NSObject, NSTextFieldDelegate {
         popUp(compressionPopUp, ExportSettings.TIFFCompression.allCases.map(\.title))
         qualityRow.onChange = { [weak self] value in self?.change { $0.quality = value } }
         qualityRow.setAccessibilityIdentifier("exportQuality")
+        control(losslessCheckbox)
+        losslessCheckbox.setAccessibilityIdentifier("exportLossless")
         control(limitSizeCheckbox)
         field(sizeLimitField, width: 70)
         return grid([
             [label("Image Format:"), formatPopUp],
             [label("Quality:"), row(qualityRow, limitSizeCheckbox, sizeLimitField, label("K"))],
             [label("Color Space:"), row(colorSpacePopUp, label("Bit Depth:"), bitDepthPopUp)],
-            [label("Compression:"), compressionPopUp],
+            [label("Compression:"), row(compressionPopUp, losslessCheckbox)],
         ])
     }
 
