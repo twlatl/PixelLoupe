@@ -63,6 +63,36 @@ struct RenderQueueTests {
         #expect(queue.completedCounts == RenderQueue.Counts(run: 0, dropped: 1))
     }
 
+    /// GH-183: Core Image recurses once per node of the filter graph while compiling a render, and every
+    /// spot removal adds about ten. A photo with hundreds of spots (a Lightroom import) overflowed the
+    /// 512 KB stack of the thumbnail queue's dispatch thread and crashed; the render thread's stack holds it.
+    ///
+    /// The graph is a chain of masked blends, which overflowed 512 KB at 600 links and is quick to
+    /// render; hundreds of real heal spots take minutes to compile in a Debug build.
+    @Test(.timeLimit(.minutes(2))) func deepFilterGraphsRenderWithoutOverflowingTheStack() async throws {
+        let queue = RenderQueue(label: "test.deep")
+        let extent = CGRect(x: 0, y: 0, width: 64, height: 64)
+        let base = CIImage(color: .gray).cropped(to: extent)
+        let mask = CIImage(color: CIColor(red: 0, green: 0, blue: 0, alpha: 0.5)).cropped(to: extent)
+        let image = (0..<1500).reduce(base) { image, _ in
+            image.applyingFilter("CIExposureAdjust", parameters: [kCIInputEVKey: 0.01]).applyingFilter("CIBlendWithMask", parameters: [
+                kCIInputBackgroundImageKey: image, kCIInputMaskImageKey: mask,
+            ])
+        }
+        let rendered = try await queue.run {
+            CIContext().createCGImage(image, from: extent, format: .RGBA8, colorSpace: CGColorSpace(name: CGColorSpace.sRGB))
+        }
+        #expect(rendered?.width == 64)
+        // Renders off the queue (export, Compare, the Navigator) run from the cooperative pool, whose
+        // threads have the same 512 KB; they go through ``LargeStack``.
+        #expect(await Self.renderOnTheCooperativePool(image, from: extent)?.width == 64)
+    }
+
+    @concurrent
+    private static func renderOnTheCooperativePool(_ image: CIImage, from extent: CGRect) async -> CGImage? {
+        LargeStack.run { CIContext().createCGImage(image, from: extent, format: .RGBA8, colorSpace: CGColorSpace(name: CGColorSpace.sRGB)) }
+    }
+
     @concurrent
     private static func wait(for semaphore: DispatchSemaphore) async {
         block(on: semaphore)

@@ -73,7 +73,7 @@ nonisolated enum HistogramCalculator {
 
     @concurrent
     static func histogram(of input: Input) async -> Histogram? {
-        histogram(of: input.image)
+        LargeStack.run { histogram(of: input.image) }
     }
 
     static func histogram(of image: CIImage) -> Histogram? {

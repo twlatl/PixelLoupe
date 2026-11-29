@@ -399,12 +399,12 @@ nonisolated final class CompareSource: @unchecked Sendable {
                 width: region.width * scale, height: region.height * scale
             ).integral.intersection(image.extent)
             guard !crop.isEmpty,
-                  let cgImage = PhotoRenderer.context.createCGImage(image, from: crop, format: .RGBA8, colorSpace: colorSpace)
+                  let cgImage = LargeStack.run({ PhotoRenderer.context.createCGImage(image, from: crop, format: .RGBA8, colorSpace: colorSpace) })
             else { return nil }
             return PhotoRenderer.Rendered(image: cgImage)
         }
         let image = source.image(with: adjustments, scale: source.scale(toFit: maxPixels ?? 1024, adjustments: adjustments))
-        guard let cgImage = PhotoRenderer.context.createCGImage(image, from: image.extent, format: .RGBA8, colorSpace: colorSpace)
+        guard let cgImage = LargeStack.run({ PhotoRenderer.context.createCGImage(image, from: image.extent, format: .RGBA8, colorSpace: colorSpace) })
         else { return nil }
         return PhotoRenderer.Rendered(image: cgImage)
     }

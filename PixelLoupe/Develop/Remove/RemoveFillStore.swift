@@ -311,7 +311,7 @@ nonisolated final class RemoveFillStore: @unchecked Sendable {
                          width: pixelBox.width / extent.width, height: pixelBox.height / extent.height)
 
         var rgba = [Float](repeating: 0, count: width * height * 4)
-        PhotoRenderer.context.render(frame, toBitmap: &rgba, rowBytes: width * 16, bounds: pixelBox, format: .RGBAf, colorSpace: nil)
+        LargeStack.run { PhotoRenderer.context.render(frame, toBitmap: &rgba, rowBytes: width * 16, bounds: pixelBox, format: .RGBAf, colorSpace: nil) }
         // To rows from the bottom, as the coverage and the inpainter have them.
         var rgb = [Float](repeating: 0, count: width * height * 3)
         for row in 0..<height {

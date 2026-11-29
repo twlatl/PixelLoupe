@@ -912,7 +912,7 @@ final class DevelopViewController: NSViewController, MTKViewDelegate {
 
     @concurrent
     private nonisolated static func readPixels(_ input: NavigatorPreviewInput) async -> [ColorGradingSwatches.RGB] {
-        ColorGradingSwatches.pixels(of: input.image, context: navigatorContext)
+        LargeStack.run { ColorGradingSwatches.pixels(of: input.image, context: navigatorContext) }
     }
 
     /// A well's eyedropper: sets the wheel from the clicked spot of the photo with Color Grading off, as one undoable edit.
@@ -1915,7 +1915,9 @@ final class DevelopViewController: NSViewController, MTKViewDelegate {
     private nonisolated static func renderNavigatorPreview(_ input: NavigatorPreviewInput) async -> CGImage? {
         let extent = input.image.extent
         guard !extent.isEmpty, !extent.isInfinite else { return nil }
-        return navigatorContext.createCGImage(input.image, from: extent, format: .RGBA8, colorSpace: CGColorSpace(name: CGColorSpace.displayP3))
+        return LargeStack.run {
+            navigatorContext.createCGImage(input.image, from: extent, format: .RGBA8, colorSpace: CGColorSpace(name: CGColorSpace.displayP3))
+        }
     }
 
     /// The Presets panel (for tests).

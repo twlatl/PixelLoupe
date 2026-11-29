@@ -27,7 +27,7 @@ nonisolated enum PhotoRenderer {
         guard let source = DevelopSource.open(location) else { return nil }
         let image = source.image(with: adjustments, scale: source.scale(toFit: maxPixels, adjustments: adjustments))
         guard let colorSpace = CGColorSpace(name: CGColorSpace.displayP3),
-              let cgImage = context.createCGImage(image, from: image.extent, format: .RGBA8, colorSpace: colorSpace)
+              let cgImage = LargeStack.run({ context.createCGImage(image, from: image.extent, format: .RGBA8, colorSpace: colorSpace) })
         else { return nil }
         return Rendered(image: cgImage)
     }
@@ -43,7 +43,7 @@ nonisolated enum PhotoRenderer {
         guard let develop = DevelopSource(url: source) else { throw JPEGError.unreadable }
         let image = develop.image(with: adjustments, scale: 1)
         guard let colorSpace = CGColorSpace(name: CGColorSpace.sRGB),
-              let cgImage = context.createCGImage(image, from: image.extent, format: .RGBA8, colorSpace: colorSpace)
+              let cgImage = LargeStack.run({ context.createCGImage(image, from: image.extent, format: .RGBA8, colorSpace: colorSpace) })
         else { throw JPEGError.unreadable }
 
         var properties: [CFString: Any] = [:]
