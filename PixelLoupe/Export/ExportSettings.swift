@@ -78,12 +78,13 @@ nonisolated struct ExportSettings: Codable, Equatable, Sendable {
     // MARK: File Settings
 
     enum Format: String, Codable, Sendable, CaseIterable {
-        case jpeg, heic, tiff, png, psd, original
+        case jpeg, heic, jxl, tiff, png, psd, original
 
         var title: String {
             switch self {
             case .jpeg: "JPEG"
             case .heic: "HEIC"
+            case .jxl: "JPEG XL"
             case .tiff: "TIFF"
             case .png: "PNG"
             case .psd: "PSD"
@@ -95,6 +96,7 @@ nonisolated struct ExportSettings: Codable, Equatable, Sendable {
             switch self {
             case .jpeg: "jpg"
             case .heic: "heic"
+            case .jxl: "jxl"
             case .tiff: "tif"
             case .png: "png"
             case .psd: "psd"
@@ -102,7 +104,7 @@ nonisolated struct ExportSettings: Codable, Equatable, Sendable {
             }
         }
 
-        var isLossy: Bool { self == .jpeg || self == .heic }
+        var isLossy: Bool { self == .jpeg || self == .heic || self == .jxl }
         var hasBitDepth: Bool { self == .tiff || self == .png || self == .psd }
     }
 
@@ -153,6 +155,8 @@ nonisolated struct ExportSettings: Codable, Equatable, Sendable {
     var format = Format.jpeg
     /// 0…100.
     var quality = 80.0
+    /// JPEG XL only: every pixel exactly, whatever the quality.
+    var isLossless = false
     var limitsFileSize = false
     /// Kilobytes.
     var fileSizeLimit = 500
@@ -341,7 +345,7 @@ nonisolated struct ExportSettings: Codable, Equatable, Sendable {
         read(.renames, &renames); read(.namingTemplate, &namingTemplate); read(.customText, &customText)
         read(.startNumber, &startNumber); read(.extensionCase, &extensionCase)
         read(.includesVideo, &includesVideo)
-        read(.format, &format); read(.quality, &quality); read(.limitsFileSize, &limitsFileSize)
+        read(.format, &format); read(.quality, &quality); read(.isLossless, &isLossless); read(.limitsFileSize, &limitsFileSize)
         read(.fileSizeLimit, &fileSizeLimit); read(.colorSpace, &colorSpace); read(.bitDepth, &bitDepth)
         read(.tiffCompression, &tiffCompression)
         read(.resizes, &resizes); read(.resizeMode, &resizeMode); read(.width, &width); read(.height, &height)

@@ -31,8 +31,8 @@ material from others.
 
 ### libjxl (JPEG XL encoder)
 
-- **What:** the JPEG XL encoder linked into the app, which compresses the tiles of Smart Previews (RAW-85). Only
-  encoding is used; Apple's RAW engine decodes JPEG XL itself.
+- **What:** the JPEG XL encoder linked into the app, which compresses the tiles of Smart Previews (RAW-85) and
+  writes JPEG XL exports (RAW-315). Only encoding is used; macOS decodes JPEG XL itself.
 - **From:** the [JPEG XL reference implementation](https://github.com/libjxl/libjxl), © the JPEG XL Project Authors,
   built from a pinned release by `Scripts/build-libjxl.sh` into `Packages/JXLEncoder/libjxl.xcframework`. It includes:
   - [Highway](https://github.com/google/highway), © the Highway Project Authors;
