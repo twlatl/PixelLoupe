@@ -907,7 +907,9 @@ final class ImportWindowController: NSWindowController, NSWindowDelegate, NSTool
 
     /// Adds a part of a folder's scan to the grid, and shows how far the scan has got.
     private func showPart(_ part: ImportService.ScanPart, from source: Source) {
-        setScanProgress((part.read, part.total))
+        // The last part ends the reading: the footer goes back to the photos' count with it, not a
+        // moment later when the scan finishes.
+        setScanProgress(part.total > 0 && part.read < part.total ? (part.read, part.total) : nil)
         guard !part.result.files.isEmpty else {
             if selection.files.isEmpty, part.total > 0 {
                 showMessage("Reading \(part.total.formatted()) photos…", busy: true)
