@@ -881,19 +881,76 @@ final class ImportWindowController: NSWindowController, NSWindowDelegate, NSTool
         let includeSubfolders = includeSubfolders.state == .on
         scanTask = Task { [weak self, service] in
             do {
-                let result = if source.isDevice, let deviceID = ImportDevices.parse(source.urls[0])?.deviceID {
-                    try await service.classify(ImportDevices.shared.candidates(on: deviceID))
-                } else {
-                    try await service.scan(source.urls, includeSubfolders: includeSubfolders)
+                if source.isDevice, let deviceID = ImportDevices.parse(source.urls[0])?.deviceID {
+                    let result = try await service.classify(ImportDevices.shared.candidates(on: deviceID))
+                    guard let self, !Task.isCancelled else { return }
+                    show(result, from: source)
+                    return
+                }
+                // Folders and volumes show their photos as they're read: a whole volume takes minutes.
+                var unreadable = 0
+                for try await part in service.scanInParts(source.urls, includeSubfolders: includeSubfolders) {
+                    guard let self, !Task.isCancelled else { return }
+                    unreadable += part.result.unreadable.count
+                    showPart(part, from: source)
                 }
                 guard let self, !Task.isCancelled else { return }
-                show(result, from: source)
+                scanDidFinish(unreadable: unreadable)
             } catch is CancellationError {
                 return
             } catch {
+                self?.setScanProgress(nil)
                 self?.showMessage(error.localizedDescription)
             }
         }
+    }
+
+    /// Adds a part of a folder's scan to the grid, and shows how far the scan has got.
+    private func showPart(_ part: ImportService.ScanPart, from source: Source) {
+        setScanProgress((part.read, part.total))
+        guard !part.result.files.isEmpty else {
+            if selection.files.isEmpty, part.total > 0 {
+                showMessage("Reading \(part.total.formatted()) photos…", busy: true)
+            }
+            return
+        }
+        let wasEmpty = selection.files.isEmpty
+        selection.append(part.result.files)
+        updateFileTypeMenu()
+        collectionView.reloadData()
+        if enlargedIndex != nil { refreshChecks() }
+        sources.setCount(selection.files.count, for: source)
+        updateTopBar()
+        updateCounts()
+        if wasEmpty {
+            showMessage(nil)
+            if !selection.sections.isEmpty {
+                collectionView.scrollToItems(at: [IndexPath(item: 0, section: 0)], scrollPosition: .top)
+            }
+        }
+    }
+
+    private func scanDidFinish(unreadable: Int) {
+        setScanProgress(nil)
+        if selection.files.isEmpty {
+            showMessage(unreadable == 0 ? "No photos or videos were found." : "None of the files could be read.")
+        }
+    }
+
+    /// How far a folder's scan has got (files read, of the total), shown in the footer while the first
+    /// photos are already in the grid; `nil` when no scan is running.
+    private var scanProgress: (read: Int, total: Int)?
+
+    private func setScanProgress(_ progress: (read: Int, total: Int)?) {
+        scanProgress = progress
+        guard !isImporting else { return }
+        progressBar.isHidden = progress == nil
+        if let progress {
+            progressBar.setAccessibilityLabel("Reading progress")
+            progressBar.maxValue = Double(max(progress.total, 1))
+            progressBar.doubleValue = Double(progress.read)
+        }
+        updateCounts()
     }
 
     /// A phone that said "Please unlock" is read again once it's unlocked and trusts this Mac.
@@ -905,6 +962,8 @@ final class ImportWindowController: NSWindowController, NSWindowDelegate, NSTool
 
     private func replaceSelection(with files: [ImportService.ScannedFile]) {
         checkAnchor = nil
+        // A new source (or none) starts afresh; a scan that's running sets its progress again.
+        if scanProgress != nil { setScanProgress(nil) }
         selection = ImportSelection(
             files: files, transfer: options.effectiveTransfer, sort: selection.sort, ascending: selection.ascending, filter: selection.filter,
             fileTypes: selection.fileTypes, destination: options.destination, allowsDuplicates: !options.skipsDuplicates,
@@ -1068,6 +1127,10 @@ final class ImportWindowController: NSWindowController, NSWindowDelegate, NSTool
         let photos = count == 1 ? "1 photo" : "\(count) photos"
         summaryLabel.stringValue = selection.files.isEmpty
             ? "" : "\(photos) · \(ByteCountFormatter.string(fromByteCount: selection.checkedBytes, countStyle: .file))"
+        if let scanProgress, !isImporting, !selection.files.isEmpty {
+            summaryLabel.stringValue = "Reading \(scanProgress.read.formatted()) of \(scanProgress.total.formatted())… · "
+                + summaryLabel.stringValue
+        }
         importButton.label = count == 0 ? "Import" : count == 1 ? "Import 1 Photo" : "Import \(count) Photos"
         importButton.isEnabled = count > 0
     }
@@ -1245,6 +1308,7 @@ final class ImportWindowController: NSWindowController, NSWindowDelegate, NSTool
         for control in [fromPopUp, toPopUp, presetPopUp] as [NSControl] { control.isEnabled = false }
         importButton.isHidden = true
         progressBar.isHidden = false
+        progressBar.setAccessibilityLabel("Import progress")
         progressBar.maxValue = Double(max(total, 1))
         progressBar.doubleValue = 0
         summaryLabel.stringValue = "Importing \(total == 1 ? "1 photo" : "\(total) photos")…"
@@ -1302,6 +1366,9 @@ final class ImportWindowController: NSWindowController, NSWindowDelegate, NSTool
         }
         options.settings.save(for: catalogURL)
         let card = ejectAfterImport.state == .on ? currentSource.flatMap { ImportCards.isOnCard($0.urls) ? ImportCards.card(containing: $0.urls[0]) : nil } : nil
+        // Importing before a folder's scan has finished takes the photos read so far; the rest aren't read.
+        scanTask?.cancel()
+        setScanProgress(nil)
         beginImporting(total: candidates.count)
         guard let currentSource, currentSource.isDevice else {
             onImport?(candidates, options.effectiveTransfer, options.destination, options.extras, card)

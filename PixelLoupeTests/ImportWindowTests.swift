@@ -47,6 +47,23 @@ struct ImportWindowTests {
         #expect(selection.number(of: 0) == 3, "numbers count every photo")
     }
 
+    @Test func filesReadLaterJoinTheGridKeepingChecks() {
+        var selection = ImportSelection(files: [
+            file("B.jpg", date: "2026-10-12T09:00:00"),
+            file("D.jpg", date: "2026-10-14T09:00:00"),
+        ])
+        selection.setChecked(false, [0])
+        selection.append([
+            file("A.jpg", date: "2026-10-11T09:00:00"),
+            file("C.jpg", date: "2026-10-13T09:00:00", duplicate: true),
+        ])
+        let names = selection.shown.map { selection.files[$0].candidate.source.url.lastPathComponent }
+        #expect(names == ["A.jpg", "B.jpg", "C.jpg", "D.jpg"], "sorted in with the files already shown")
+        #expect(selection.files.indices.map(selection.number) == [2, 4, 1, 3])
+        #expect(selection.files.indices.map(selection.isChecked) == [false, true, true, false],
+                "an unchecked file stays unchecked; new ones start checked unless they're in the library")
+    }
+
     @Test func descendingReversesTheSortNumbersAndFolders() {
         let root = URL(filePath: "/Pictures", directoryHint: .isDirectory)
         var selection = ImportSelection(
