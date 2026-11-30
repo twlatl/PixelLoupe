@@ -103,6 +103,7 @@ import AppKit
     @objc optional func addToTargetCollection(_ sender: Any?)
     @objc optional func revealInFinder(_ sender: Any?)
     @objc optional func showSettings(_ sender: Any?)
+    @objc optional func showKeyboardShortcuts(_ sender: Any?)
     @objc optional func showWatermarkEditor(_ sender: Any?)
     @objc optional func showCatalogSettings(_ sender: Any?)
     @objc optional func exportPhotos(_ sender: Any?)
@@ -169,7 +170,7 @@ enum MainMenu {
         let windowMenu = windowMenu()
         mainMenu.addItem(submenuItem(windowMenu))
         NSApp.windowsMenu = windowMenu
-        let helpMenu = NSMenu(title: "Help")
+        let helpMenu = helpMenu()
         mainMenu.addItem(submenuItem(helpMenu))
         NSApp.helpMenu = helpMenu
         return mainMenu
@@ -230,6 +231,13 @@ enum MainMenu {
     private static func alternate(_ item: NSMenuItem) -> NSMenuItem {
         item.isAlternate = true
         return item
+    }
+
+    /// Help, which macOS gives its search field. ⌘/ is Lightroom's shortcut for its module shortcuts.
+    private static func helpMenu() -> NSMenu {
+        let menu = NSMenu(title: "Help")
+        menu.addItem(item("Keyboard Shortcuts", #selector(PixelLoupeActions.showKeyboardShortcuts(_:)), "/"))
+        return menu
     }
 
     private static func appMenu() -> NSMenu {

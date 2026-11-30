@@ -156,6 +156,7 @@ Developer ID, as notarization requires. The disk image is APFS with LZFSE compre
 | `` ` `` | Show or hide the Develop loupe (hold and click to place it) |
 | `⌘,` | Settings (General: confirm when quitting; Appearance: appearance, matte color and Monochrome Mode; Import: JPEG sidecars and opening the import window when a card is inserted; Displays: the secondary window's display; External Editing) |
 | `⌥⌘,` | Catalog Settings (the open catalog's own settings, in a sheet on its window; General: where the catalog is, its file name, when it was made and the size of its database; Previews: Standard preview size and quality, a limit on the preview cache, and how much space previews take; Metadata: whether exported, published and Edit In files carry the photo's develop settings, and Duplicate Detection; Backups: where and how often the catalog is backed up, how many backups are kept, and the backups made) |
+| `⌘/` | Help ▸ Keyboard Shortcuts: a window listing every shortcut here, grouped by where it's used, with a search field (Lightroom's shortcut for its module shortcuts; `Esc` or `⌘W` closes it) |
 | `⌘Q` | Quit, after asking "Are you sure you want to quit?" (Return quits; turn the question off in Settings ▸ General or with its Don't ask again box) |
 | `⌃⌘F` | Enter or exit full screen for the app window |
 | `F6` | Show or hide the filmstrip |
@@ -166,6 +167,7 @@ Developer ID, as notarization requires. The disk image is APFS with LZFSE compre
 | `J` | Show or hide shadow and highlight clipping on the Develop preview |
 | `Y` / `⌥Y` / `⇧Y` | Develop's Before/After (View ▸ Before/After): the photo before its edits left of / above the edited photo, or Split Screen (one photo, before left of a line down the middle and after right of it); the same key again goes back to the edited photo |
 | `\` | Library: show or hide the Library Filter bar (View ▸ Hide Filter Bar; hiding it keeps its filters, and the filmstrip shows "42 of 310 photos" while they leave photos out). Develop: Before Only, the photo before its edits; `\` again shows it edited |
+| `⇧W` | Masking (Develop) |
 | `W` | White Balance Selector: click something that should be neutral gray (Develop ▸ Adjust) |
 | `⌘K` | Add Keywords: the cursor in the right sidebar's Keywords field (in Library; shows the sidebar if hidden) |
 | `Tab` | Show or hide both sidebars (in Develop: the folder sidebar and the adjustment panel) |
