@@ -89,6 +89,16 @@ nonisolated struct ImportSelection: Sendable {
         arrange()
     }
 
+    /// Adds files read after the first ones (the import window shows a scan as it goes). The files
+    /// already listed keep their checks; the new ones start checked or not as usual.
+    mutating func append(_ newFiles: [ImportService.ScannedFile]) {
+        guard !newFiles.isEmpty else { return }
+        let start = files.count
+        files += newFiles
+        checked += (start..<files.count).map(startsChecked)
+        arrange()
+    }
+
     /// A file's type for Filter By and the File Type sort: its extension, uppercased ("CR3", "JPG").
     static func fileType(of file: ImportService.ScannedFile) -> String {
         file.candidate.source.url.pathExtension.uppercased()

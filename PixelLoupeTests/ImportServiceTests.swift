@@ -248,6 +248,42 @@ struct ImportServiceTests {
         #expect(tags.first { $0.name == "Beach" }?.photos.count == 2)
     }
 
+    @Test func scanningInPartsListsTheFilesFirstThenReadsThem() async throws {
+        let directory = try TemporaryDirectory()
+        let card = try directory.subdirectory("Card")
+        try Fixtures.writeJPEG(to: card.appending(path: "IMG_0001.jpg"))
+        try Fixtures.writeJPEG(to: card.appending(path: "IMG_0002.jpg"))
+        try Data("not an image".utf8).write(to: card.appending(path: "IMG_0003.jpg"))
+
+        let store = try CatalogStore.inMemory(info: Fixtures.referencedInfo, packageURL: directory.url.appending(path: "Test.pixelloupe"))
+        var parts: [ImportService.ScanPart] = []
+        for try await part in ImportService(store: store).scanInParts([card]) { parts.append(part) }
+
+        #expect(parts.map(\.read) == [0, 3])
+        #expect(parts.map(\.total) == [3, 3])
+        #expect(parts[0].result.files.isEmpty, "the files are counted before any are read")
+        #expect(parts[1].result.files.map(\.candidate.source.url.lastPathComponent) == ["IMG_0001.jpg", "IMG_0002.jpg"])
+        #expect(parts[1].result.unreadable == ["IMG_0003.jpg"])
+    }
+
+    @Test func scanPartsGrowFromAFastFirstPart() {
+        #expect(ImportService.scanPartSize(after: 0) == 200)
+        #expect(ImportService.scanPartSize(after: 2000) == 500)
+        #expect(ImportService.scanPartSize(after: 80_000) == 5000)
+    }
+
+    @Test func duplicatesAreFoundAcrossParts() throws {
+        let url = URL(filePath: "/Card/DCIM/IMG_0001.jpg")
+        let candidate = ImportService.Candidate(
+            source: .init(url: url, anchor: URL(filePath: "/Card")), metadata: ImageMetadata(), fileSize: 10, fileDate: .distantPast)
+        var classifier = ImportService.DuplicateClassifier(copiedKeys: [], addedKeys: [])
+        let first = try classifier.classify([candidate])
+        let second = try classifier.classify([candidate])
+        #expect(first.files.map(\.isDuplicateWhenCopied) == [false])
+        #expect(second.files.map(\.isDuplicateWhenCopied) == [true], "a file read in an earlier part counts")
+        #expect(second.files.map(\.isDuplicateWhenAdded) == [true])
+    }
+
     @Test func dateFolderAndUniqueDestination() throws {
         let directory = try TemporaryDirectory()
         let date = try #require(ImageMetadata.parseExifDate("2026:03:07 12:00:00", offset: nil))

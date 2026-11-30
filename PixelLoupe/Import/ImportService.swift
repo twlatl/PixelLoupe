@@ -259,32 +259,100 @@ final class ImportService {
         var unreadable: [String] = []
     }
 
+    /// A part of a scan (see `scanInParts`): the files read since the last part, and how far along it is.
+    nonisolated struct ScanPart: Sendable {
+        var result = ScanResult()
+        /// Supported files read so far, this part included.
+        var read = 0
+        /// Supported files found.
+        var total = 0
+    }
+
     /// Reads what `urls` hold without importing anything, marking files the catalog already has.
     func scan(_ urls: [URL], includeSubfolders: Bool = true) async throws -> ScanResult {
-        let sources = await Self.collectSources(urls, info: store.info, includeSubfolders: includeSubfolders)
-        return try await classify(await Self.readCandidates(sources))
+        var result = ScanResult()
+        for try await part in scanInParts(urls, includeSubfolders: includeSubfolders) {
+            result.files += part.result.files
+            result.unreadable += part.result.unreadable
+        }
+        return result
+    }
+
+    /// `scan` a part at a time, in path order, so the import window can show the first photos while it
+    /// reads the rest. Reading each file's metadata is bound by the disk (a few milliseconds a file on
+    /// a USB drive, however many are read at once), so a whole volume of photos takes minutes. The first
+    /// part comes after the files are listed (with no metadata yet, `read` 0) and the parts grow from
+    /// there, so the grid fills in quickly without being rebuilt for every few files.
+    func scanInParts(_ urls: [URL], includeSubfolders: Bool = true) -> AsyncThrowingStream<ScanPart, Error> {
+        let info = store.info
+        let (stream, continuation) = AsyncThrowingStream.makeStream(of: ScanPart.self)
+        let task = Task {
+            do {
+                let sources = await Self.collectSources(urls, info: info, includeSubfolders: includeSubfolders)
+                var classifier = try await duplicateClassifier()
+                continuation.yield(ScanPart(total: sources.count))
+                var read = 0
+                while read < sources.count {
+                    try Task.checkCancellation()
+                    let end = min(sources.count, read + Self.scanPartSize(after: read))
+                    let candidates = await Self.readCandidates(Array(sources[read..<end]))
+                    try Task.checkCancellation()
+                    read = end
+                    continuation.yield(ScanPart(result: try classifier.classify(candidates), read: read, total: sources.count))
+                }
+                continuation.finish()
+            } catch {
+                continuation.finish(throwing: error)
+            }
+        }
+        continuation.onTermination = { _ in task.cancel() }
+        return stream
+    }
+
+    /// How many files the next part of a scan reads, after `read` of them: a small first part so photos
+    /// show within a second, then a quarter of what's been read (the grid is rebuilt for each part),
+    /// up to a limit so the count keeps moving.
+    nonisolated static func scanPartSize(after read: Int) -> Int {
+        min(5000, max(200, read / 4))
     }
 
     /// Marks which of `candidates` the catalog (or an earlier candidate) already has, under each
     /// duplicate rule. Candidates without metadata are unreadable.
     func classify(_ candidates: [Candidate]) async throws -> ScanResult {
+        var classifier = try await duplicateClassifier()
+        return try classifier.classify(candidates)
+    }
+
+    /// Starts marking duplicates against what the catalog has now.
+    private func duplicateClassifier() async throws -> DuplicateClassifier {
         let context = store.newBackgroundContext()
-        var copiedKeys = try await Self.existingKeys(in: context, mode: .managed)
-        var addedKeys = try await Self.existingKeys(in: context, mode: .referenced)
-        var result = ScanResult()
-        for candidate in candidates {
-            try Task.checkCancellation()
-            guard let metadata = candidate.metadata else {
-                result.unreadable.append(candidate.source.url.lastPathComponent)
-                continue
+        return DuplicateClassifier(
+            copiedKeys: try await Self.existingKeys(in: context, mode: .managed),
+            addedKeys: try await Self.existingKeys(in: context, mode: .referenced))
+    }
+
+    /// The dedupe keys seen so far (the catalog's, then each file classified), under each duplicate
+    /// rule, so a scan can be classified a part at a time.
+    nonisolated struct DuplicateClassifier: Sendable {
+        var copiedKeys: Set<String>
+        var addedKeys: Set<String>
+
+        mutating func classify(_ candidates: [Candidate]) throws -> ScanResult {
+            var result = ScanResult()
+            for candidate in candidates {
+                try Task.checkCancellation()
+                guard let metadata = candidate.metadata else {
+                    result.unreadable.append(candidate.source.url.lastPathComponent)
+                    continue
+                }
+                result.files.append(ScannedFile(
+                    candidate: candidate, metadata: metadata,
+                    isDuplicateWhenCopied: !copiedKeys.insert(ImportService.dedupeKey(for: candidate, metadata: metadata, mode: .managed)).inserted,
+                    isDuplicateWhenAdded: !addedKeys.insert(ImportService.dedupeKey(for: candidate, metadata: metadata, mode: .referenced)).inserted
+                ))
             }
-            result.files.append(ScannedFile(
-                candidate: candidate, metadata: metadata,
-                isDuplicateWhenCopied: !copiedKeys.insert(Self.dedupeKey(for: candidate, metadata: metadata, mode: .managed)).inserted,
-                isDuplicateWhenAdded: !addedKeys.insert(Self.dedupeKey(for: candidate, metadata: metadata, mode: .referenced)).inserted
-            ))
+            return result
         }
-        return result
     }
 
     /// Whether `urls` hold photos the catalog doesn't have, judged by file name and size: no metadata is
@@ -398,7 +466,10 @@ final class ImportService {
                 sources.append(ImportSource(url: url.standardizedFileURL, anchor: anchor))
             }
         }
-        let sorted = sources.sorted { $0.url.path().localizedStandardCompare($1.url.path()) == .orderedAscending }
+        // Each path is made once rather than in every comparison: a volume can hold 100,000 photos.
+        let sorted = sources.map { ($0.url.path(), $0) }
+            .sorted { $0.0.localizedStandardCompare($1.0) == .orderedAscending }
+            .map(\.1)
         return separateJPEGs ? sorted : pairSidecars(sorted)
     }
 
