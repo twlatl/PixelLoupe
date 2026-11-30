@@ -5,8 +5,8 @@ import AppKit
 /// rotation handle. On a brush mask, dragging paints (⌥-dragging erases) and the pointer shows the brush; on a
 /// Subject or Background mask, the brush refines it (adds, or with ⌥ takes away). On a Color, Luminance or Depth
 /// Range mask the pointer is an eyedropper: a click samples the photo there, a drag the rectangle dragged out. While
-/// the brush is active, swiping up or down with two fingers sizes it (with ⇧, softens it), and holding Space turns the
-/// pointer into a hand that moves a zoomed photo around. Holding ⌘⇧ turns the pointer into a magnifier, and dragging
+/// the brush is active, swiping up or down with two fingers sizes it (with ⇧, softens it). Holding Space turns the
+/// pointer into a hand that moves a zoomed photo around, whatever the mask. Holding ⌘⇧ turns the pointer into a magnifier, and dragging
 /// right zooms in and left zooms out around where the drag began (Lightroom's scrubby zoom), whatever the mask.
 final class MaskOverlayView: NSView {
     /// Where the photo's whole frame is, which the masks are placed on: past the photo shown when it's
@@ -28,17 +28,23 @@ final class MaskOverlayView: NSView {
     var onPan: ((CGVector) -> Void)?
     /// Whether the photo is zoomed: a drag off the handles moves it, and the pointer there is a hand.
     var isZoomed: () -> Bool = { false }
-    /// Space is held while the brush is active: the pointer is a hand, and dragging pans instead of painting.
+    /// Space is held: the pointer is a hand, and dragging pans instead of painting, sampling or moving a handle.
     var isHandHeld = false {
         didSet {
             guard isHandHeld != oldValue else { return }
-            // Where the pointer is now: it may not have moved since the brush became active.
+            // Where the pointer is now: it may not have moved since Space went down.
             if let window { pointer = convert(window.mouseLocationOutsideOfEventStream, from: nil) }
-            if paints, let pointer, bounds.contains(pointer), !isHidden {
-                (isHandHeld ? NSCursor.openHand : NSCursor.crosshair).set()
-            }
+            if let pointer, bounds.contains(pointer), !isHidden { setPointerCursor(at: pointer) }
             needsDisplay = true
         }
+    }
+    /// Whether the hand has moved the photo since Space went down (a tap without a drag toggles the zoom).
+    private(set) var didPanWithHand = false
+
+    /// Space went down: the hand, until it's let go.
+    func beginHand() {
+        didPanWithHand = false
+        isHandHeld = true
     }
     /// Whether Space is still down (it can be let go in another window, out of sight of the key handler).
     var isSpaceDown: () -> Bool = { CGEventSource.keyState(.combinedSessionState, key: 49) }
@@ -256,6 +262,8 @@ final class MaskOverlayView: NSView {
     override func cursorUpdate(with event: NSEvent) {
         if isScrubbing {
             Self.scrubZoomCursor.set()
+        } else if isHandHeld {
+            NSCursor.openHand.set()
         } else if samples {
             NSCursor.eyedropper.set()
         } else if paints {
@@ -278,8 +286,10 @@ final class MaskOverlayView: NSView {
     private func setPointerCursor(at pointer: CGPoint) {
         if isScrubbing {
             Self.scrubZoomCursor.set()
+        } else if isHandHeld {
+            NSCursor.openHand.set()
         } else if paints {
-            (isHandHeld ? NSCursor.openHand : NSCursor.crosshair).set()
+            NSCursor.crosshair.set()
         } else {
             (samples && previewFrame.visible.contains(pointer) ? NSCursor.eyedropper
                 : pansZoomed(at: pointer) ? NSCursor.openHand : NSCursor.arrow).set()
@@ -338,7 +348,7 @@ final class MaskOverlayView: NSView {
             return
         }
         if isHandHeld, !isSpaceDown() { isHandHeld = false }
-        if isHandHeld, paints {
+        if isHandHeld {
             drag = .hand(last: convert(event.locationInWindow, from: nil))
             NSCursor.closedHand.set()
             return
@@ -426,7 +436,7 @@ final class MaskOverlayView: NSView {
         if case .hand = drag {
             update(with: event, isFinal: true)
             drag = nil
-            if paints { (isHandHeld ? NSCursor.openHand : NSCursor.crosshair).set() } else { NSCursor.openHand.set() }
+            setPointerCursor(at: convert(event.locationInWindow, from: nil))
             return
         }
         update(with: event, isFinal: true)
@@ -440,6 +450,7 @@ final class MaskOverlayView: NSView {
         }
         if case .hand(let last) = drag {
             let point = convert(event.locationInWindow, from: nil)
+            if point != last { didPanWithHand = true }
             onPan?(CGVector(dx: point.x - last.x, dy: point.y - last.y))
             drag = .hand(last: point)
             return

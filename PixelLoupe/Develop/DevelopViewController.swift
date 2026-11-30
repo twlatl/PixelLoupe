@@ -1930,10 +1930,11 @@ final class DevelopViewController: NSViewController, MTKViewDelegate {
     /// The masks the Masking panel shows.
     var shownMasks: [PhotoAdjustments.LocalAdjustment] { maskPanel.masks }
 
-    /// Whether Space is held for the brush's hand.
-    var isBrushHandHeld: Bool { maskOverlay.isHandHeld }
+    /// Whether Space is held for Masking's hand.
+    var isMaskHandHeld: Bool { maskOverlay.isHandHeld }
 
-    /// Space held while the brush is active: a hand that moves the photo (as in Lightroom), not Toggle Zoom.
+    /// Space held in Masking or Remove: a hand that moves the photo (as in Lightroom), not Toggle Zoom. A tap
+    /// without a drag still toggles the zoom.
     func handleHandKey(_ event: NSEvent) -> Bool {
         let spaceKeyCode: UInt16 = 49
         guard event.keyCode == spaceKeyCode, event.window === view.window,
@@ -1948,6 +1949,7 @@ final class DevelopViewController: NSViewController, MTKViewDelegate {
             }
             guard maskOverlay.isHandHeld else { return false }
             maskOverlay.isHandHeld = false
+            if !maskOverlay.didPanWithHand { state.zoom.toggle() }
             return true
         }
         guard event.modifierFlags.intersection(.deviceIndependentFlagsMask).subtracting(.capsLock).isEmpty else { return false }
@@ -1956,8 +1958,9 @@ final class DevelopViewController: NSViewController, MTKViewDelegate {
             if !event.isARepeat, !removeOverlay.isHandHeld { removeOverlay.beginHand() }
             return true
         }
-        guard isBrushing else { return false }
-        maskOverlay.isHandHeld = true
+        // In Masking, whatever the mask (or none).
+        guard state.developTool == .mask, source != nil else { return false }
+        if !event.isARepeat, !maskOverlay.isHandHeld { maskOverlay.beginHand() }
         return true
     }
 

@@ -1039,4 +1039,40 @@ struct ScrubZoomTests {
         #expect(zooms.map(\.1) == [0, 50, -30] && zooms.map(\.2) == [false, false, true])
         #expect(zooms.allSatisfy { $0.0 == CGPoint(x: 100, y: 60) })
     }
+
+    @Test("Space held, a drag pans the photo whatever the mask: no sampling, painting or handles")
+    @MainActor
+    func spaceHandPans() {
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 420, height: 220), styleMask: [.borderless], backing: .buffered, defer: false)
+        let overlay = MaskOverlayView(frame: NSRect(x: 0, y: 0, width: 420, height: 220))
+        window.contentView?.addSubview(overlay)
+        overlay.frameRect = CGRect(x: 10, y: 10, width: 400, height: 200)
+        overlay.isSpaceDown = { true }
+        var pans: [CGVector] = []
+        overlay.onPan = { pans.append($0) }
+        var sampled = false, changed = false
+        overlay.onSample = { _, _ in sampled = true }
+        overlay.onChange = { _, _, _ in changed = true }
+        func event(_ type: NSEvent.EventType, _ x: Double, _ y: Double) -> NSEvent {
+            NSEvent.mouseEvent(with: type, location: NSPoint(x: x, y: y), modifierFlags: [], timestamp: 0,
+                               windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1)!
+        }
+        var color = PhotoAdjustments.LocalAdjustment()
+        color.components = [.init(shape: .colorRange(.init()))]
+        var linear = PhotoAdjustments.LocalAdjustment()
+        linear.components = [.init(shape: .linear(.init(zero: .init(x: 0.5, y: 0.3), full: .init(x: 0.5, y: 0.8))))]
+        for mask in [color, linear, nil] as [PhotoAdjustments.LocalAdjustment?] {
+            pans = []
+            overlay.adjustment = mask
+            overlay.beginHand()
+            #expect(overlay.isHandHeld && !overlay.didPanWithHand)
+            // Starting on the linear gradient's line, which would otherwise move it.
+            overlay.mouseDown(with: event(.leftMouseDown, 150, 170))
+            overlay.mouseDragged(with: event(.leftMouseDragged, 170, 160))
+            overlay.mouseUp(with: event(.leftMouseUp, 170, 160))
+            overlay.isHandHeld = false
+            #expect(pans.first == CGVector(dx: 20, dy: -10) && overlay.didPanWithHand)
+        }
+        #expect(!sampled && !changed)
+    }
 }

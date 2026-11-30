@@ -279,7 +279,7 @@ final class CatalogWindowController: NSWindowController, NSWindowDelegate, NSToo
         if eventWindow === secondaryWindowController?.window, let secondary = secondaryWindowController {
             return performInSecondaryWindow(command, secondary)
         }
-        // While the brush is active, Space is its hand, not Toggle Zoom. This monitor can see the key before
+        // In Masking and Remove, Space is a hand, not Toggle Zoom. This monitor can see the key before
         // Develop's, so it hands it over rather than swallowing it (Develop's sees the key coming up).
         if state.mode == .develop, rootViewController.main.develop.handleHandKey(event) { return true }
         return perform(command)
