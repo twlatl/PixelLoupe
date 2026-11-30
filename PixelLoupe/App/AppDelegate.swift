@@ -12,6 +12,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var lightroomImport: LightroomImportCoordinator?
     private var settingsWindowController: SettingsWindowController?
     private var aboutWindowController: AboutWindowController?
+    private var keyboardShortcutsWindowController: KeyboardShortcutsWindowController?
 
     private static let lastCatalogKey = "LastCatalogPath"
     /// Launch argument (`-PixelLoupeSkipRestore YES`) that starts at the welcome window, used by UI tests.
@@ -160,6 +161,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             settingsWindowController = SettingsWindowController()
         }
         settingsWindowController?.showWindow(nil)
+    }
+
+    /// Help ▸ Keyboard Shortcuts (⌘/): see ``KeyboardShortcutsWindowController``.
+    @objc func showKeyboardShortcuts(_ sender: Any?) {
+        if keyboardShortcutsWindowController == nil {
+            keyboardShortcutsWindowController = KeyboardShortcutsWindowController()
+        }
+        keyboardShortcutsWindowController?.showWindow(nil)
+    }
+
+    /// The PixelLoupe support page on pixegen.net.
+    static let supportURL = URL(string: "https://pixegen.net/pixelloupe/support")!
+
+    /// Help ▸ Support PixelLoupe: opens ``supportURL`` in the default browser.
+    @objc func openSupportPage(_ sender: Any?) {
+        NSWorkspace.shared.open(Self.supportURL)
     }
 
     /// PixelLoupe ▸ Catalog Settings… (⌥⌘,): the open catalog's settings. Unavailable with no catalog open.

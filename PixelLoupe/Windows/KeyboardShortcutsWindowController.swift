@@ -1,0 +1,256 @@
+import AppKit
+import SwiftUI
+
+/// One row of Help ▸ Keyboard Shortcuts: the keys (or gesture) and what they do.
+struct ShortcutEntry: Identifiable, Hashable {
+    let keys: String
+    let action: String
+    var id: String { keys + "\u{1F}" + action }
+
+    init(_ keys: String, _ action: String) {
+        self.keys = keys
+        self.action = action
+    }
+
+    /// Whether `query` is in the action or the keys, ignoring case and diacritics (empty matches everything).
+    func matches(_ query: String) -> Bool {
+        let query = query.trimmingCharacters(in: .whitespaces)
+        guard !query.isEmpty else { return true }
+        let options: String.CompareOptions = [.caseInsensitive, .diacriticInsensitive]
+        return action.range(of: query, options: options) != nil || keys.range(of: query, options: options) != nil
+    }
+}
+
+/// A titled group of shortcuts in Help ▸ Keyboard Shortcuts.
+struct ShortcutSection: Identifiable, Hashable {
+    let title: String
+    let entries: [ShortcutEntry]
+    var id: String { title }
+}
+
+/// Every keyboard shortcut in the app, grouped the way the menus and modules are, for Help ▸ Keyboard
+/// Shortcuts. The README's shortcut table documents the same keys (a test keeps the two in step).
+enum ShortcutGuide {
+    static let sections: [ShortcutSection] = [
+        ShortcutSection(title: "Modules and Windows", entries: [
+            ShortcutEntry("G / D", "Library / Develop (also ⌘1 / ⌘2, ⌥⌘1 / ⌥⌘2)"),
+            ShortcutEntry("⌘3", "Map (also ⌥⌘3)"),
+            ShortcutEntry("Tab", "Show or hide both sidebars"),
+            ShortcutEntry("F6", "Show or hide the filmstrip"),
+            ShortcutEntry("⌃⌘F", "Enter or exit full screen"),
+            ShortcutEntry("⌘,", "Settings"),
+            ShortcutEntry("⌥⌘,", "Catalog Settings"),
+            ShortcutEntry("⌘/", "Keyboard Shortcuts (this window)"),
+            ShortcutEntry("⌘Q", "Quit"),
+        ]),
+        ShortcutSection(title: "Viewing Photos", entries: [
+            ShortcutEntry("E, Return or double-click", "Enlarge the photo to fill the grid area (Return or Esc to go back)"),
+            ShortcutEntry("Z or Space", "Toggle zoom between fit and the Navigator's zoom"),
+            ShortcutEntry("F", "View the photo full screen (Esc returns to the grid)"),
+            ShortcutEntry("← / →", "Previous / next photo"),
+            ShortcutEntry("= / -", "Larger / smaller thumbnails"),
+            ShortcutEntry("Shift-click", "Select every photo between the last one clicked and this one (⌘⇧-click adds the range)"),
+            ShortcutEntry("C", "Compare the two selected photos (C or Esc to leave)"),
+            ShortcutEntry("N", "Survey: every selected photo side by side (N or Esc to leave)"),
+            ShortcutEntry("\\", "Show or hide the Library Filter bar"),
+            ShortcutEntry("⌘F", "Search the Library Filter bar's text"),
+            ShortcutEntry("⌘K", "Add keywords to the selected photos"),
+        ]),
+        ShortcutSection(title: "Rating, Flags and Labels", entries: [
+            ShortcutEntry("0–5", "Set rating"),
+            ShortcutEntry("[ / ]", "Decrease / increase rating"),
+            ShortcutEntry("P / U / X", "Flagged / Unflagged / Rejected"),
+            ShortcutEntry("6 / 7 / 8 / 9", "Color label red / yellow / green / blue (again to clear)"),
+            ShortcutEntry("B", "Add to or remove from the target collection"),
+        ]),
+        ShortcutSection(title: "Photos", entries: [
+            ShortcutEntry("⇧⌘I", "Import Photos (in the import window, Space checks or unchecks the selected photos)"),
+            ShortcutEntry("⇧⌘E", "Export…"),
+            ShortcutEntry("⌥⇧⌘E", "Export with Previous"),
+            ShortcutEntry("⌘E / ⌥⌘E", "Edit in the primary / additional external editor"),
+            ShortcutEntry("⌘[ / ⌘]", "Rotate left / right"),
+            ShortcutEntry("⌘G / ⇧⌘G", "Group into a stack / unstack"),
+            ShortcutEntry("S / ⇧S", "Collapse or expand the stack / move the photo to the top of its stack"),
+            ShortcutEntry("⌘'", "Create Virtual Copy"),
+            ShortcutEntry("⇧⌘C / ⇧⌘V", "Copy Settings / Paste Settings"),
+            ShortcutEntry("⇧⌘R", "Revert to Original"),
+            ShortcutEntry("⌘N", "New Collection"),
+            ShortcutEntry("⌫", "Remove Photo"),
+            ShortcutEntry("⇧⌫", "Remove Selected Photos"),
+            ShortcutEntry("⌥⇧⌘⌫", "Remove and Trash Photos"),
+            ShortcutEntry("⌘⌫", "Delete Rejected Photos"),
+        ]),
+        ShortcutSection(title: "Photo Merge", entries: [
+            ShortcutEntry("⌃H", "HDR…"),
+            ShortcutEntry("⌃⇧H", "HDR with Previous Settings"),
+            ShortcutEntry("⌃M", "Panorama…"),
+            ShortcutEntry("⌃⇧M", "Panorama with Previous Settings"),
+            ShortcutEntry("⌃F", "Focus Stack…"),
+            ShortcutEntry("⌃⇧F", "Focus Stack with Previous Settings"),
+        ]),
+        ShortcutSection(title: "Develop", entries: [
+            ShortcutEntry("⌘U", "Auto Light"),
+            ShortcutEntry("R", "Crop & Straighten (Return applies, Esc cancels)"),
+            ShortcutEntry("X", "In the crop tool: flip the crop's orientation"),
+            ShortcutEntry("O / ⇧O", "In the crop tool: cycle / turn the guide overlay"),
+            ShortcutEntry("⌥-scroll", "In the crop tool: size the Grid guide"),
+            ShortcutEntry("W", "White Balance Selector"),
+            ShortcutEntry("J", "Show or hide clipping"),
+            ShortcutEntry("Y / ⌥Y / ⇧Y", "Before/After left-right / top-bottom / Split Screen"),
+            ShortcutEntry("\\", "Before Only (again to show the edited photo)"),
+            ShortcutEntry("`", "Show or hide the loupe"),
+            ShortcutEntry("Double-click a slider's label", "Reset the slider, color wheel or curve"),
+        ]),
+        ShortcutSection(title: "Masking and Remove", entries: [
+            ShortcutEntry("⇧W", "Masking"),
+            ShortcutEntry("M / ⇧M / K", "Add a linear gradient / radial gradient / brush mask"),
+            ShortcutEntry("O", "Show the selected mask in red"),
+            ShortcutEntry("[ / ]", "With a brush mask: smaller / larger brush"),
+            ShortcutEntry("⇧[ / ⇧]", "With a brush mask: harder / softer brush"),
+            ShortcutEntry("Two-finger swipe up / down (or scroll wheel)", "While brushing: larger / smaller brush (with ⇧, softer / harder)"),
+            ShortcutEntry("Space (held)", "While brushing or zoomed in Remove: drag to move the zoomed photo"),
+            ShortcutEntry("Q", "Remove (with Detect Objects, Return removes and Esc cancels)"),
+            ShortcutEntry("⇧Q", "Spot Removal: heal and clone spots, and red eyes"),
+            ShortcutEntry("⌥-drag", "In Remove: paint with the opposite of Add / Subtract"),
+        ]),
+        ShortcutSection(title: "Secondary Display", entries: [
+            ShortcutEntry("⌘F11 / ⇧⌘F11", "Show or hide the secondary window / make it full screen"),
+            ShortcutEntry("⇧G / ⇧E / ⇧C / ⇧N", "Secondary window: Grid / Loupe / Compare / Survey"),
+            ShortcutEntry("⇧⌘Return", "Secondary window: Loupe – Locked"),
+        ]),
+        ShortcutSection(title: "Slideshow and Output", entries: [
+            ShortcutEntry("⌘Return", "Impromptu Slideshow (Space pauses, ← / → step, Esc stops)"),
+            ShortcutEntry("⌥⇧⌘Return", "Slideshow on the secondary display"),
+            ShortcutEntry("⌃⌥⌘C", "Contact Sheet"),
+            ShortcutEntry("⌃⌥⌘W", "Web Gallery"),
+        ]),
+    ]
+
+    /// The sections with only the entries matching `query`, leaving out sections with none. A query
+    /// matching a section's title keeps the whole section.
+    static func sections(matching query: String) -> [ShortcutSection] {
+        let trimmed = query.trimmingCharacters(in: .whitespaces)
+        guard !trimmed.isEmpty else { return sections }
+        return sections.compactMap { section in
+            if section.title.range(of: trimmed, options: [.caseInsensitive, .diacriticInsensitive]) != nil { return section }
+            let entries = section.entries.filter { $0.matches(trimmed) }
+            return entries.isEmpty ? nil : ShortcutSection(title: section.title, entries: entries)
+        }
+    }
+}
+
+/// Help ▸ Keyboard Shortcuts (⌘/): every shortcut in the app, grouped by where it's used, with a search
+/// field to find one. Esc or ⌘W closes it.
+final class KeyboardShortcutsWindowController: NSWindowController {
+    /// `savesFrame` false leaves the saved size and place alone (for tests, which mustn't touch the user's defaults).
+    init(savesFrame: Bool = true) {
+        let hosting = NSHostingController(rootView: KeyboardShortcutsView())
+        let window = ShortcutsWindow(contentViewController: hosting)
+        window.title = "Keyboard Shortcuts"
+        window.styleMask = [.titled, .closable, .miniaturizable, .resizable]
+        window.identifier = NSUserInterfaceItemIdentifier("keyboardShortcutsWindow")
+        window.isReleasedWhenClosed = false
+        window.setContentSize(NSSize(width: 640, height: 680))
+        window.contentMinSize = NSSize(width: 480, height: 320)
+        if !savesFrame || !window.setFrameUsingName(Self.frameName) { window.center() }
+        if savesFrame { window.setFrameAutosaveName(Self.frameName) }
+        // Open over a full-screen catalog window, rather than in a separate space.
+        window.collectionBehavior = [.fullScreenAuxiliary, .moveToActiveSpace]
+        super.init(window: window)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
+
+    /// The window keeps its size and place from one opening to the next.
+    private static let frameName = "KeyboardShortcuts"
+}
+
+/// Closes on Esc, as a reference panel does (an Esc in the search field clears it first).
+private final class ShortcutsWindow: NSWindow {
+    override func cancelOperation(_ sender: Any?) {
+        performClose(sender)
+    }
+}
+
+struct KeyboardShortcutsView: View {
+    @State private var query = ""
+
+    var body: some View {
+        let sections = ShortcutGuide.sections(matching: query)
+        VStack(spacing: 0) {
+            ShortcutSearchField(text: $query)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 10)
+            Divider()
+            if sections.isEmpty {
+                ContentUnavailableView.search(text: query)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else {
+                List {
+                    ForEach(sections) { section in
+                        Section(section.title) {
+                            ForEach(section.entries) { entry in
+                                ShortcutRow(entry: entry)
+                            }
+                        }
+                    }
+                }
+                .listStyle(.inset(alternatesRowBackgrounds: true))
+                .accessibilityIdentifier("keyboardShortcutsList")
+            }
+        }
+        .frame(minWidth: 480, minHeight: 320)
+    }
+}
+
+private struct ShortcutRow: View {
+    let entry: ShortcutEntry
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 16) {
+            Text(entry.keys)
+                .font(.body.monospaced().weight(.medium))
+                .frame(width: 170, alignment: .leading)
+                .fixedSize(horizontal: false, vertical: true)
+            Text(entry.action)
+                .foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(.vertical, 2)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("\(entry.action): \(entry.keys)")
+    }
+}
+
+/// The native search field, which SwiftUI only offers in a toolbar (`searchable`).
+private struct ShortcutSearchField: NSViewRepresentable {
+    @Binding var text: String
+
+    func makeNSView(context: Context) -> NSSearchField {
+        let field = NSSearchField()
+        field.placeholderString = "Search Shortcuts"
+        field.setAccessibilityLabel("Search Shortcuts")
+        field.setAccessibilityIdentifier("keyboardShortcutsSearch")
+        field.sendsSearchStringImmediately = true
+        field.delegate = context.coordinator
+        return field
+    }
+
+    func updateNSView(_ field: NSSearchField, context: Context) {
+        if field.stringValue != text { field.stringValue = text }
+    }
+
+    func makeCoordinator() -> Coordinator { Coordinator(text: $text) }
+
+    final class Coordinator: NSObject, NSSearchFieldDelegate {
+        var text: Binding<String>
+        init(text: Binding<String>) { self.text = text }
+
+        func controlTextDidChange(_ notification: Notification) {
+            guard let field = notification.object as? NSSearchField else { return }
+            text.wrappedValue = field.stringValue
+        }
+    }
+}
