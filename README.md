@@ -126,6 +126,7 @@ Developer ID, as notarization requires. The disk image is APFS with LZFSE compre
 | Two-finger swipe up / down (or scroll wheel) | While the brush is active in Masking (a brush, Subject or Background mask): a larger / smaller brush; with `⇧` held, softer / harder |
 | `Space` (held) | While the brush is active in Masking, or in Remove with the photo zoomed: the pointer becomes a hand, and dragging moves the zoomed photo around (instead of Toggle Zoom; in Remove a tap still toggles it). Zoomed in Masking without a brush, dragging off the gradients' handles moves the photo too |
 | `M` / `⇧M` / `K` | Develop Masking: add a linear gradient / radial gradient / brush mask (`O` shows the selected mask in red) |
+| `⇧`-click (or `⇧`-drag) | Develop Masking, on a Color Range mask: add the sampled color to the mask's colors (up to five) instead of replacing them |
 | `Q` | Develop Remove: paint to remove, heal or clone (with Detect Objects, Return removes the area found and Esc cancels; Delete removes the selected spot) |
 | `⇧Q` | Develop Spot Removal: click heal and clone spots, and red eyes |
 | `⌥`-drag | In Remove, while a detected area waits for Remove: paint with the opposite of the Selected card's Add / Subtract (the brush shows a minus while it takes away) |
@@ -710,8 +711,8 @@ clone) and red eyes; generative or AI removals can't be imported and are reporte
 ## Masking (Develop)
 
 The **Masking** tool (⇧W, or its button in the Develop sidebar) adjusts part of a photo. **M** adds a linear gradient, **⇧M** a
-radial one, **K** a brush, and **O** shows the selected mask in red (the picker at the top of the panel adds each kind of mask and highlights the selected mask's kind; Subject and Background
-are also in the View menu). On the photo, drag a linear gradient's lines (or its middle to move it),
+radial one, **K** a brush, and **O** shows the selected mask in red (the Mask Tool pop-up at the top of the panel adds each kind of mask and shows the selected mask's kind; Subject, Sky and
+Background are also in the View menu). On the photo, drag a linear gradient's lines (or its middle to move it),
 or a radial gradient's handles (edge, feather ring, center, and the outer handle to turn it). On a brush mask, drag to paint and
 ⌥-drag to erase; the pointer shows the brush's edge and where its feather starts. The brush's Size (a share of the photo's long
 edge), Feather, Flow (how much each pass adds) and Density (the most a stroke reaches) apply to the next stroke, and `[` `]` and
@@ -731,7 +732,17 @@ to add to the selection and ⌥-drag to take away (the latest stroke wins where 
 the strokes). The subject is found once per photo (it takes
 a moment the first time, and the panel says "Finding the subject…") and kept in the app's caches, not the catalog; it's found
 again only when Lens Corrections, Rotate/Flip or Transform change, and pasted settings find each photo's own subject (see
-`docs/adr/0003-subject-matte-cache.md`). Range, sky and people masks aren't available yet; a Lightroom import brings in linear and radial gradients (the old graduated and radial filters and the newer
+`docs/adr/0003-subject-matte-cache.md`). **Sky** (the pop-up, or View ▸ Select Sky) selects the sky, found once per photo
+and kept the same way, with the same Feather and Edge. **Color Range**, **Luminance Range** and **Depth Range** turn the
+pointer into an eyedropper: click the photo to sample one spot, or drag a rectangle to sample everything in it. Color Range
+selects colors near the sample (a swatch of it shows beside the title; ⇧-click adds up to five colors), and Refine (0–100)
+narrows or widens the range. Luminance and Depth Range set a range around what was sampled on a range bar: its box's
+handles set what's selected in full, the triangles under it how far the selection falls off, and dragging the box moves the
+whole range; the numbers either side read falloff/full, from 0 to 100. Before sampling, Luminance Range affects the
+highlights most and the shadows least, and Depth Range everything. Show Luminance Map and Show Depth Map show the map in
+place of the photo, with the selection in red. Depth comes from the depth map the camera saved in the file when it has one
+and Use Device Depth is on; otherwise it's estimated from the photo (the sky farthest, the ground receding to the horizon,
+each subject Vision finds as far as where it stands). Invert flips any of them. People masks aren't available yet; a Lightroom import brings in linear and radial gradients (the old graduated and radial filters and the newer
 masks) and reports the rest.
 
 ## Crop import

@@ -622,6 +622,11 @@ final class CatalogWindowController: NSWindowController, NSWindowDelegate, NSToo
         rootViewController.main.develop.addMask(.subject)
     }
 
+    @objc func addSkyMask(_ sender: Any?) {
+        guard state.mode == .develop else { return }
+        rootViewController.main.develop.addMask(.sky)
+    }
+
     @objc func addBackgroundMask(_ sender: Any?) {
         guard state.mode == .develop else { return }
         rootViewController.main.develop.addMask(.background)
@@ -1313,7 +1318,7 @@ final class CatalogWindowController: NSWindowController, NSWindowDelegate, NSToo
             (item as? NSMenuItem)?.state = state.mode == .develop && state.developTool == .retouch ? .on : .off
             return !typing && (state.mode == .develop || !state.selectedPhotoIDs.isEmpty)
         case #selector(addLinearMask(_:)), #selector(addRadialMask(_:)), #selector(addBrushMask(_:)), #selector(addSubjectMask(_:)),
-             #selector(addBackgroundMask(_:)):
+             #selector(addSkyMask(_:)), #selector(addBackgroundMask(_:)):
             let typing = (window?.firstResponder as? NSText)?.isEditable ?? false
             return !typing && state.mode == .develop
         case #selector(showMaskOverlay(_:)):

@@ -6,16 +6,43 @@ import CoreImage.CIFilterBuiltins
 /// (`BrushRasterizer`), so a mask costs one blend and the adjustments it asks for; spatial ones (clarity,
 /// texture, dehaze) run only when used.
 nonisolated enum LocalAdjustmentRenderer {
+    /// What masks are made from besides their own settings: what was found in the photo (each a gray matte over
+    /// the frame, at any size; ``SubjectMatteStore``), and the photo itself. A shape whose matte hasn't been found
+    /// adds nothing.
+    struct Sources {
+        /// White over the subject (Subject and Background).
+        var subject: CIImage?
+        /// White over the sky (Sky).
+        var sky: CIImage?
+        /// Depth estimated from the photo, black nearest and white farthest (Depth Range).
+        var depth: CIImage?
+        /// The depth map the camera saved in the file, the same way round, when it has one (Use Device Depth).
+        var deviceDepth: CIImage?
+        /// The photo Color and Luminance Range measure, over the frame; `apply` uses the image it's given.
+        var photo: CIImage?
+
+        init(subject: CIImage? = nil, sky: CIImage? = nil, depth: CIImage? = nil, deviceDepth: CIImage? = nil, photo: CIImage? = nil) {
+            self.subject = subject
+            self.sky = sky
+            self.depth = depth
+            self.deviceDepth = deviceDepth
+            self.photo = photo
+        }
+    }
+
     /// `subject` is the photo's subject matte (``SubjectMatteStore``), when a mask needs it and it's been
-    /// found; a Subject or Background shape adds nothing without it.
+    /// found; a Subject or Background shape adds nothing without it. `sources` has the rest a mask may need.
     /// `shadowsReference` is the photo's bright end, which a mask's per-pixel Shadows measures against.
-    static func apply(_ masks: [PhotoAdjustments.LocalAdjustment], to image: CIImage, subject: CIImage? = nil, scale: CGFloat = 1,
-                      shadowsReference: Double = ColorLUT.Transform.defaultShadowsReference) -> CIImage {
+    static func apply(_ masks: [PhotoAdjustments.LocalAdjustment], to image: CIImage, subject: CIImage? = nil, sources: Sources = Sources(),
+                      scale: CGFloat = 1, shadowsReference: Double = ColorLUT.Transform.defaultShadowsReference) -> CIImage {
         var result = image
         let extent = image.extent
         guard !extent.isEmpty, !extent.isInfinite else { return image }
+        // Range masks measure the photo as it came in, not as earlier masks left it, so their order doesn't matter.
+        var sources = sources
+        sources.photo = sources.photo ?? image
         for mask in masks where mask.isActive {
-            guard let selection = self.mask(for: mask, extent: extent, subject: subject) else { continue }
+            guard let selection = self.mask(for: mask, extent: extent, subject: subject, sources: sources) else { continue }
             let adjusted = adjust(result, with: mask.settings, scale: scale, shadowsReference: shadowsReference)
             let blend = CIFilter.blendWithMask()
             blend.inputImage = adjusted
@@ -29,10 +56,13 @@ nonisolated enum LocalAdjustmentRenderer {
     // MARK: - Masks
 
     /// The mask as a gray image over `extent` (white where the adjustment applies in full), scaled by the amount.
-    static func mask(for adjustment: PhotoAdjustments.LocalAdjustment, extent: CGRect, subject: CIImage? = nil) -> CIImage? {
+    static func mask(for adjustment: PhotoAdjustments.LocalAdjustment, extent: CGRect, subject: CIImage? = nil,
+                     sources: Sources = Sources()) -> CIImage? {
+        var sources = sources
+        if let subject { sources.subject = subject }
         var selection: CIImage?
         for component in adjustment.components {
-            guard var shape = shape(component.shape, extent: extent, subject: subject) else { continue }
+            guard var shape = shape(component.shape, extent: extent, sources: sources) else { continue }
             if component.isInverted { shape = invert(shape) }
             guard let current = selection else {
                 // The first shape starts the mask (subtracting from nothing leaves nothing).
@@ -69,7 +99,8 @@ nonisolated enum LocalAdjustmentRenderer {
         image.applyingFilter("CIColorInvert").cropped(to: image.extent)
     }
 
-    private static func shape(_ shape: PhotoAdjustments.MaskShape, extent: CGRect, subject: CIImage?) -> CIImage? {
+    private static func shape(_ shape: PhotoAdjustments.MaskShape, extent: CGRect, sources: Sources) -> CIImage? {
+        let subject = sources.subject
         func point(_ p: PhotoAdjustments.UnitPoint) -> CGPoint {
             CGPoint(x: extent.minX + CGFloat(p.x) * extent.width, y: extent.minY + CGFloat(p.y) * extent.height)
         }
@@ -107,10 +138,21 @@ nonisolated enum LocalAdjustmentRenderer {
             return subject.map { refine(placed($0, in: extent), selection, extent: extent) }
         case .background(let selection):
             return subject.map { refine(invert(placed($0, in: extent)), selection, extent: extent) }
+        case .sky(let selection):
+            return sources.sky.map { refine(placed($0, in: extent), selection, extent: extent) }
+        case .colorRange(let range):
+            // Nothing sampled yet selects nothing.
+            return sources.photo.map { RangeMaskRenderer.colorRange(range, photo: placed($0, in: extent)) ?? black(extent) }
+        case .luminanceRange(let luminance):
+            return sources.photo.flatMap { RangeMaskRenderer.luminanceRange(luminance.range, photo: placed($0, in: extent)) }
+        case .depthRange(let depth):
+            let map = depth.usesDeviceDepth ? sources.deviceDepth ?? sources.depth : sources.depth
+            return map.flatMap { RangeMaskRenderer.range(depth.range, of: placed($0, in: extent)) }
         }
     }
 
-    /// The subject matte stretched over the frame (it was found on the same frame, smaller).
+    /// A matte (or the photo a range mask measures) stretched over the frame: it was found on the same frame, at
+    /// another size.
     private static func placed(_ matte: CIImage, in extent: CGRect) -> CIImage {
         let size = matte.extent
         guard size.width > 0, size.height > 0 else { return black(extent) }

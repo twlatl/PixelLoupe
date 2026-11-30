@@ -55,3 +55,22 @@ disk as small JSON files in `~/Library/Caches/<bundle id>/Faces`, under the subj
 only when Studio or Contour renders, never on import, and nothing goes in the catalog (Assisted Culling's faces are
 stored only as scores). Turn and tilt come from the landmarks (where the nose sits across the face, the line through
 the eyes) rather than Vision's yaw and roll, so their direction in the frame is unambiguous.
+
+## Sky and depth (RAW-318)
+
+Sky masks need the sky, and Depth Range masks a depth map. Both are kept by `SubjectMatteStore` like the subject, as
+more kinds of matte on the same 1536-pixel detection frame, in the same memory and disk caches; nothing goes in the
+catalog. Their kinds (with the finder's version, so changing how they're found finds them again) are part of the key.
+
+- **The sky** (`SkyFinder`): Vision has no sky segmentation, so it's the smooth, fairly bright color reaching down from
+  the top of the frame, grown while the color changes gradually, with the gaps it leaves that match the sky around them
+  filled in, then pulled onto the photo's edges with `GuidedMatte`. Less than 2% of the frame counts as no sky.
+- **The estimated depth** (`DepthMap.estimate`): with no depth model available, it's built from the sky (farthest), a
+  ground plane receding from the bottom of the frame to the horizon where the sky ends, and each subject Vision finds
+  standing as far as the ground at its foot, then pulled onto the photo's edges. It's found after the sky, which it uses.
+- **The device depth** (`DepthMap.deviceDepth`): the depth or disparity map the camera saved in the file (iPhone
+  Portrait photos), read with Core Image, placed on the frame with Rotate/Flip and Transform (not Lens Corrections'
+  distortion, a pixel or two at this size), and spread over the depths in the photo, nearest black and farthest white.
+
+Color and Luminance Range masks need no cache: they're computed from the photo's pixels where masks apply, on the GPU,
+every render.

@@ -304,8 +304,8 @@ struct BrushMaskTests {
         radial.components = [.init(shape: .radial(MaskGeometry.defaultRadial()))]
         panel.display(masks: [radial, brush], selecting: radial.id)
 
-        let picker = try #require(subview("addMask", of: NSSegmentedControl.self, in: panel.view))
-        picker.selectedSegment = 2
+        let picker = try #require(subview("addMask", of: NSPopUpButton.self, in: panel.view))
+        picker.selectItem(withTitle: "Brush")
         picker.sendAction(picker.action, to: picker.target)
         #expect(added == [.brush])
 

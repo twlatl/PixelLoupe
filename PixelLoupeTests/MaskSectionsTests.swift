@@ -296,8 +296,8 @@ struct CatalogWindowMaskUndoTests {
         }
 
         // A new Background mask.
-        let picker = try #require(find("addMask", NSSegmentedControl.self, in: content))
-        picker.selectedSegment = 4
+        let picker = try #require(find("addMask", NSPopUpButton.self, in: content))
+        picker.selectItem(withTitle: "Background")
         action { picker.sendAction(picker.action, to: picker.target) }
         try await settle()
         #expect(photo.adjustments.masks.count == 1)
@@ -305,7 +305,7 @@ struct CatalogWindowMaskUndoTests {
         #expect(photo.adjustments.masks.isEmpty && develop.shownMasks.isEmpty, "the new mask is undone")
 
         // A brush stroke, then Exposure under the mask.
-        picker.selectedSegment = 2
+        picker.selectItem(withTitle: "Brush")
         action { picker.sendAction(picker.action, to: picker.target) }
         try await settle()
         let overlay = try #require(find("maskOverlay", MaskOverlayView.self, in: content))

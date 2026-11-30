@@ -286,9 +286,9 @@ struct SubjectMaskTests {
         panel.onAdd = { added.append($0) }
         let subject = mask(.subject(.init()))
         panel.display(masks: [subject])
-        let picker = try #require(subview("addMask", of: NSSegmentedControl.self, in: panel.view))
-        for segment in [3, 4] {
-            picker.selectedSegment = segment
+        let picker = try #require(subview("addMask", of: NSPopUpButton.self, in: panel.view))
+        for title in ["Subject", "Background"] {
+            picker.selectItem(withTitle: title)
             picker.sendAction(picker.action, to: picker.target)
         }
         #expect(added == [.subject, .background])
@@ -321,10 +321,11 @@ struct SubjectMaskTests {
     }
 
     @MainActor
-    @Test("View has Select Subject and Select Background, with no keys (Lightroom has none)")
+    @Test("View has Select Subject, Select Sky and Select Background, with no keys (Lightroom has none)")
     func menu() throws {
         let view = try #require(MainMenu.make().items.first { $0.title == "View" }?.submenu)
         for (title, action) in [("Select Subject", #selector(PixelLoupeActions.addSubjectMask(_:))),
+                                ("Select Sky", #selector(PixelLoupeActions.addSkyMask(_:))),
                                 ("Select Background", #selector(PixelLoupeActions.addBackgroundMask(_:)))] {
             let item = try #require(view.items.first { $0.action == action })
             #expect(item.title == title && item.keyEquivalent.isEmpty)
