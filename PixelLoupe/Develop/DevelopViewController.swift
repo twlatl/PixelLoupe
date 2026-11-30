@@ -1350,6 +1350,7 @@ final class DevelopViewController: NSViewController, MTKViewDelegate {
         subjectObserver = NotificationCenter.default.addObserver(forName: SubjectMatteStore.didFind, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated {
                 self?.refreshSubjectStatus()
+                if self?.state.developTool == .mask { self?.scheduleMaskThumbnails() }
                 self?.refreshLightingStatus()
                 self?.refreshBlemishes()
                 self?.metalView.needsDisplay = true
@@ -1382,12 +1383,85 @@ final class DevelopViewController: NSViewController, MTKViewDelegate {
         return nil
     }
 
+    // MARK: Mask thumbnails
+
+    private var maskThumbnailWork: DispatchWorkItem?
+    /// What each mask's thumbnail was drawn from, so an unchanged mask isn't drawn again.
+    private var maskThumbnailKeys: [UUID: Data] = [:]
+
+    /// Draws the Masking panel's thumbnails a moment after the last change (not on every step of a drag).
+    private func scheduleMaskThumbnails() {
+        maskThumbnailWork?.cancel()
+        let work = DispatchWorkItem { [weak self] in self?.drawMaskThumbnails() }
+        maskThumbnailWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.25, execute: work)
+    }
+
+    /// Each mask as it selects, white on black, cropped as the photo is, at the size of its row's thumbnail.
+    private func drawMaskThumbnails() {
+        guard let source, let ciContext, state.developTool == .mask else { return }
+        let backing = view.window?.backingScaleFactor ?? 2
+        let box = CGSize(width: MaskPanelViewController.thumbnailSize.width * backing,
+                         height: MaskPanelViewController.thumbnailSize.height * backing)
+        // Masks are made over the whole frame at the preview's scale (its decode is already there).
+        let scale = lastPreviewScale ?? source.scale(toFit: 1024)
+        let frame = source.frameSize(adjustments)
+        let frameExtent = CGRect(x: 0, y: 0, width: (frame.width * scale).rounded(), height: (frame.height * scale).rounded())
+        var withoutMasks = adjustments
+        withoutMasks.masks = []
+        let photoKey = (try? JSONEncoder().encode(withoutMasks)) ?? Data()
+        var photo: CIImage?
+        var thumbnails: [UUID: NSImage] = [:]
+        var keys: [UUID: Data] = [:]
+        struct Key: Encodable {
+            var components: [PhotoAdjustments.MaskComponent]
+            var amount: Double
+            var found: [Bool]
+            var photo: Data?
+            var width: Double
+        }
+        for mask in adjustments.masks {
+            var sources = source.subjectMattes.maskSources(for: source, adjustments: adjustments, needs: mask.needs, waiting: false)
+            let usesPixels = mask.needs.contains(.pixels)
+            let key = (try? JSONEncoder().encode(Key(
+                components: mask.components, amount: mask.amount,
+                found: [sources.subject, sources.sky, sources.depth, sources.deviceDepth].map { $0 != nil },
+                photo: usesPixels ? photoKey : nil, width: Double(box.width)
+            ))) ?? Data()
+            keys[mask.id] = key
+            if maskThumbnailKeys[mask.id] == key, let drawn = maskPanel.thumbnails[mask.id] {
+                thumbnails[mask.id] = drawn
+                continue
+            }
+            if usesPixels {
+                if photo == nil { photo = source.maskedImage(with: adjustments, scale: scale) }
+                sources.photo = photo
+            }
+            guard let frameMask = LocalAdjustmentRenderer.mask(for: mask, extent: frameExtent, sources: sources) else { continue }
+            let cropped = CropRenderer.apply(adjustments.crop, to: frameMask, frame: frameExtent, rendering: .cropped)
+            let extent = cropped.extent
+            guard extent.width >= 1, extent.height >= 1, !extent.isInfinite else { continue }
+            let fit = min(box.width / extent.width, box.height / extent.height)
+            let small = cropped
+                .transformed(by: CGAffineTransform(translationX: -extent.minX, y: -extent.minY))
+                .applyingFilter("CILanczosScaleTransform", parameters: [kCIInputScaleKey: fit, kCIInputAspectRatioKey: 1])
+            let bounds = CGRect(x: 0, y: 0, width: (extent.width * fit).rounded(.down), height: (extent.height * fit).rounded(.down))
+            guard !bounds.isEmpty,
+                  let image = ciContext.createCGImage(small, from: bounds, format: .RGBA8, colorSpace: CGColorSpace(name: CGColorSpace.sRGB))
+            else { continue }
+            thumbnails[mask.id] = NSImage(cgImage: image, size: CGSize(width: bounds.width / backing, height: bounds.height / backing))
+        }
+        maskThumbnailKeys = keys
+        maskPanel.thumbnails = thumbnails
+    }
+
     /// Shows the photo's masks in the Masking panel and on the preview.
     private func showMasks() {
         maskPanel.isEditingEnabled = source != nil
         maskPanel.display(masks: adjustments.masks)
         maskOverlay.adjustment = adjustments.masks.first { $0.id == maskPanel.selectedID }
         refreshSubjectStatus()
+        scheduleMaskThumbnails()
     }
 
     private func masksChanged(_ masks: [PhotoAdjustments.LocalAdjustment], isFinal: Bool, actionName: String) {
@@ -2003,6 +2077,7 @@ final class DevelopViewController: NSViewController, MTKViewDelegate {
         if state.developTool == .crop { showCrop(newValue.crop) }
         if lensChanged { showLens() }
         metalView.needsDisplay = true
+        if state.developTool == .mask { scheduleMaskThumbnails() }
         guard isFinal, let photo = displayedPhoto, photo.adjustments != newValue else { return }
         if recordsHistory { recordHistory(before: photo.adjustments, after: newValue, name: actionName, photo: photo) }
         photo.adjustments = newValue

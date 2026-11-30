@@ -397,6 +397,56 @@ struct MaskHandleTests {
     }
 
     @MainActor
+    @Test("Each row has an eye, the mask's thumbnail, its name and delete, in that order; the eye shows or hides it")
+    func rowEyeAndThumbnail() throws {
+        let panel = MaskPanelViewController()
+        let window = TestWindow(contentRect: NSRect(x: 0, y: 0, width: 340, height: 900), styleMask: [.titled], backing: .buffered, defer: false)
+        window.contentView = panel.view
+        let first = radialMask("Radial Gradient 1")
+        var second = radialMask("Radial Gradient 2", center: (0.3, 0.3))
+        second.isEnabled = false
+        panel.display(masks: [first, second], selecting: first.id)
+        window.layoutIfNeeded()
+
+        let table = try #require(subview("maskList", of: NSTableView.self, in: panel.view))
+        #expect(table.rowHeight >= MaskPanelViewController.thumbnailSize.height + 8)
+        #expect(try #require(table.enclosingScrollView).frame.height >= table.rowHeight * 4, "room for four masks")
+        let row = try #require(table.view(atColumn: 0, row: 0, makeIfNecessary: true))
+        let eye = try #require(subview("maskVisibility.0", of: NSButton.self, in: row))
+        let thumbnail = try #require(subview("maskThumbnail.0", of: NSImageView.self, in: row))
+        let name = try #require(subview("maskName.0", of: NSTextField.self, in: row))
+        let delete = try #require(subview("deleteMask.0", of: NSButton.self, in: row))
+        row.layoutSubtreeIfNeeded()
+        let order = [eye, thumbnail, name, delete].map { $0.convert($0.bounds, to: row).midX }
+        #expect(order == order.sorted(), "\(order)")
+        #expect(name.stringValue == "Radial Gradient 1" && eye.accessibilityLabel() == "Hide Radial Gradient 1")
+        #expect(thumbnail.frame.size == MaskPanelViewController.thumbnailSize)
+        #expect(thumbnail.layer?.borderColor == NSColor.white.cgColor, "the selected mask's thumbnail is outlined")
+
+        // The hidden mask's eye is slashed and it's dimmed.
+        let hiddenRow = try #require(table.view(atColumn: 0, row: 1, makeIfNecessary: true))
+        let hiddenEye = try #require(subview("maskVisibility.1", of: NSButton.self, in: hiddenRow))
+        #expect(hiddenEye.accessibilityLabel() == "Show Radial Gradient 2")
+        #expect(try #require(subview("maskThumbnail.1", of: NSImageView.self, in: hiddenRow)).alphaValue < 1)
+
+        var sent: [PhotoAdjustments.LocalAdjustment]?
+        var action: String?
+        panel.onChange = { masks, isFinal, name in if isFinal { sent = masks; action = name } }
+        eye.performClick(nil)
+        #expect(sent?.map(\.isEnabled) == [false, false] && action == "Hide Mask")
+        let toggled = try #require(table.view(atColumn: 0, row: 0, makeIfNecessary: true))
+        #expect(try #require(subview("maskVisibility.0", of: NSButton.self, in: toggled)).accessibilityLabel() == "Show Radial Gradient 1")
+
+        // Thumbnails Develop draws go into their rows.
+        let image = NSImage(size: NSSize(width: 52, height: 36))
+        panel.thumbnails = [second.id: image]
+        #expect(try #require(subview("maskThumbnail.1", of: NSImageView.self, in: hiddenRow)).image === image)
+        panel.select(second.id)
+        let selectedRow = try #require(table.view(atColumn: 0, row: 1, makeIfNecessary: true))
+        #expect(try #require(subview("maskThumbnail.1", of: NSImageView.self, in: selectedRow)).image === image, "kept when the rows are rebuilt")
+    }
+
+    @MainActor
     @Test("The row's delete button shows at the right edge of the mask list")
     func rowDeleteButtonIsVisible() throws {
         let panel = MaskPanelViewController()

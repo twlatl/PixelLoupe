@@ -723,8 +723,9 @@ panel's own sections for the masked area: White Balance (Temp and Tint, warmer o
 Color Grading, Black & White, Tone Curve, Levels, Definition, Color Mixer, Noise Reduction, Sharpen and Effects (grain), each with its switch
 and reset as in the Adjust panel; they render just as the photo's do. Light starts open, and which sections are open is
 remembered for masks apart from the Adjust panel. Masks from before these sections open with their sliders in Light and
-Presence. the red ⊗ button
-at the end of its row in the mask list deletes it; all of it is undoable, one step per brush stroke. Masks are stored as shapes and
+Presence. Each row in the mask list shows the mask's eye (click it to hide or show the mask's adjustment), a thumbnail of what it
+selects, white on black, and its name; the red ⊗ button
+at the end of its row deletes it; all of it is undoable, one step per brush stroke. Masks are stored as shapes and
 brush strokes, not bitmaps, in the photo's coordinates before cropping, so they stay on the subject if the crop changes and are as
 sharp in an export as on screen. Delete All Empty Masks also removes brushes that were never painted. **Subject** and
 **Background** (the picker, or View ▸ Select Subject / Select Background) select what Vision finds as the photo's subject, or

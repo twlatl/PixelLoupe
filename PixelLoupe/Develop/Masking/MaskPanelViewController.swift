@@ -218,7 +218,8 @@ final class MaskPanelViewController: NSViewController, NSTableViewDataSource, NS
         column.resizingMask = .autoresizingMask
         table.addTableColumn(column)
         table.headerView = nil
-        table.rowHeight = 24
+        // Tall enough for each mask's thumbnail.
+        table.rowHeight = Self.rowHeight
         table.dataSource = self
         table.delegate = self
         table.allowsEmptySelection = true
@@ -229,7 +230,8 @@ final class MaskPanelViewController: NSViewController, NSTableViewDataSource, NS
         scroll.hasVerticalScroller = true
         scroll.drawsBackground = false
         scroll.borderType = .bezelBorder
-        scroll.heightAnchor.constraint(equalToConstant: 96).isActive = true
+        // Room for four masks.
+        scroll.heightAnchor.constraint(equalToConstant: Self.rowHeight * 4 + 4).isActive = true
 
         emptyLabel.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
         emptyLabel.textColor = .secondaryLabelColor
@@ -717,6 +719,7 @@ final class MaskPanelViewController: NSViewController, NSTableViewDataSource, NS
     private func reloadRowOnly(_ index: Int) {
         table.reloadData(forRowIndexes: [index], columnIndexes: [0])
         table.selectRowIndexes([index], byExtendingSelection: false)
+        updateThumbnailBorders()
     }
 
     var overlayVisible: Bool {
@@ -739,21 +742,75 @@ final class MaskPanelViewController: NSViewController, NSTableViewDataSource, NS
 
     func numberOfRows(in tableView: NSTableView) -> Int { masks.count }
 
+    static let rowHeight: CGFloat = 46
+    /// A mask's thumbnail in its row, points.
+    static let thumbnailSize = CGSize(width: 52, height: 36)
+
+    /// Each mask's thumbnail (what it selects, white on black), by mask; Develop renders them.
+    var thumbnails: [UUID: NSImage] = [:] {
+        didSet {
+            guard isViewLoaded else { return }
+            for (row, mask) in masks.enumerated() where thumbnails[mask.id] !== oldValue[mask.id] {
+                guard let cell = table.view(atColumn: 0, row: row, makeIfNecessary: false),
+                      let view = Self.find("maskThumbnail.\(row)", in: cell) as? NSImageView else { continue }
+                view.image = thumbnails[mask.id]
+            }
+        }
+    }
+
+    private static func find(_ identifier: String, in view: NSView) -> NSView? {
+        if view.accessibilityIdentifier() == identifier { return view }
+        return view.subviews.lazy.compactMap { find(identifier, in: $0) }.first
+    }
+
     func tableView(_ tableView: NSTableView, viewFor tableColumn: NSTableColumn?, row: Int) -> NSView? {
         let mask = masks[row]
-        let checkbox = NSButton(checkboxWithTitle: mask.name, target: nil, action: nil)
-        checkbox.state = mask.isEnabled ? .on : .off
-        checkbox.controlSize = .small
-        checkbox.setAccessibilityLabel("\(mask.name), \(mask.isEnabled ? "on" : "off")")
         let id = mask.id
-        let target = ActionTarget { [weak self] button in
+        // An eye to show or hide the mask's adjustment (eye.slash while it's off).
+        let eye = NSButton(image: NSImage(systemSymbolName: mask.isEnabled ? "eye" : "eye.slash",
+                                          accessibilityDescription: nil)!, target: nil, action: nil)
+        eye.isBordered = false
+        eye.imagePosition = .imageOnly
+        eye.symbolConfiguration = NSImage.SymbolConfiguration(pointSize: 13, weight: .regular)
+        eye.contentTintColor = mask.isEnabled ? .labelColor : .tertiaryLabelColor
+        eye.setAccessibilityLabel(mask.isEnabled ? "Hide \(mask.name)" : "Show \(mask.name)")
+        eye.toolTip = mask.isEnabled ? "Hide this mask's adjustment" : "Show this mask's adjustment"
+        eye.setAccessibilityIdentifier("maskVisibility.\(row)")
+        eye.isEnabled = isEditingEnabled
+        let target = ActionTarget { [weak self] _ in
             self?.selectedID = id
-            self?.edit("Mask On/Off", isFinal: true) { $0.isEnabled = (button as! NSButton).state == .on }
+            self?.edit(mask.isEnabled ? "Hide Mask" : "Show Mask", isFinal: true) { $0.isEnabled.toggle() }
             self?.onSelectionChange?(id)
         }
-        checkbox.target = target
-        checkbox.action = #selector(ActionTarget.fire(_:))
+        eye.target = target
+        eye.action = #selector(ActionTarget.fire(_:))
         rowTargets[id] = target
+        eye.widthAnchor.constraint(equalToConstant: 22).isActive = true
+
+        // What the mask selects, white on black (Develop renders it; blank until then).
+        let thumbnail = NSImageView()
+        thumbnail.image = thumbnails[id]
+        thumbnail.imageScaling = .scaleProportionallyUpOrDown
+        thumbnail.wantsLayer = true
+        thumbnail.layer?.backgroundColor = NSColor.black.cgColor
+        thumbnail.layer?.cornerRadius = 4
+        thumbnail.layer?.masksToBounds = true
+        thumbnail.layer?.borderWidth = 1
+        thumbnail.layer?.borderColor = (id == selectedID ? NSColor.white : NSColor.separatorColor).cgColor
+        thumbnail.alphaValue = mask.isEnabled ? 1 : 0.45
+        thumbnail.setAccessibilityElement(true)
+        thumbnail.setAccessibilityRole(.image)
+        thumbnail.setAccessibilityLabel("\(mask.name) mask")
+        thumbnail.setAccessibilityIdentifier("maskThumbnail.\(row)")
+        thumbnail.widthAnchor.constraint(equalToConstant: Self.thumbnailSize.width).isActive = true
+        thumbnail.heightAnchor.constraint(equalToConstant: Self.thumbnailSize.height).isActive = true
+
+        let name = NSTextField(labelWithString: mask.name)
+        name.font = .systemFont(ofSize: NSFont.systemFontSize)
+        name.textColor = mask.isEnabled ? .labelColor : .tertiaryLabelColor
+        name.lineBreakMode = .byTruncatingTail
+        name.setAccessibilityIdentifier("maskName.\(row)")
+        name.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
 
         let delete = NSButton(image: NSImage(systemSymbolName: "xmark.circle.fill", accessibilityDescription: "Delete \(mask.name)")!,
                               target: nil, action: nil)
@@ -767,9 +824,11 @@ final class MaskPanelViewController: NSViewController, NSTableViewDataSource, NS
         delete.action = #selector(ActionTarget.fire(_:))
         rowDeleteTargets[id] = deleteTarget
 
-        checkbox.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
-        let cell = NSStackView(views: [checkbox, NSView(), delete])
-        cell.edgeInsets = NSEdgeInsets(top: 0, left: 0, bottom: 0, right: 4)
+        let cell = NSStackView(views: [eye, thumbnail, name, NSView(), delete])
+        cell.spacing = 8
+        cell.setCustomSpacing(10, after: eye)
+        cell.setCustomSpacing(10, after: thumbnail)
+        cell.edgeInsets = NSEdgeInsets(top: 0, left: 6, bottom: 0, right: 4)
         return cell
     }
 
@@ -781,6 +840,16 @@ final class MaskPanelViewController: NSViewController, NSTableViewDataSource, NS
         refreshers.forEach { $0() }
         showSelectedKind()
         detail.isHidden = false
+        updateThumbnailBorders()
         onSelectionChange?(id)
+    }
+
+    /// The selected mask's thumbnail is outlined in white, the others in the separator color.
+    private func updateThumbnailBorders() {
+        for (row, mask) in masks.enumerated() {
+            guard let cell = table.view(atColumn: 0, row: row, makeIfNecessary: false),
+                  let view = Self.find("maskThumbnail.\(row)", in: cell) else { continue }
+            view.layer?.borderColor = (mask.id == selectedID ? NSColor.white : NSColor.separatorColor).cgColor
+        }
     }
 }
