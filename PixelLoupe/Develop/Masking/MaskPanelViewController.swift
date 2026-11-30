@@ -760,7 +760,9 @@ final class MaskPanelViewController: NSViewController, NSTableViewDataSource, NS
     var thumbnails: [UUID: NSImage] = [:] {
         didSet {
             guard isViewLoaded else { return }
-            for (row, mask) in masks.enumerated() where thumbnails[mask.id] !== oldValue[mask.id] {
+            // Only the rows the table has: `update(masks:)` changes `masks` without reloading it, and asking it for a
+            // row it doesn't have throws.
+            for (row, mask) in masks.enumerated() where row < table.numberOfRows && thumbnails[mask.id] !== oldValue[mask.id] {
                 guard let cell = table.view(atColumn: 0, row: row, makeIfNecessary: false),
                       let view = Self.find("maskThumbnail.\(row)", in: cell) as? NSImageView else { continue }
                 view.image = thumbnails[mask.id]
@@ -774,6 +776,8 @@ final class MaskPanelViewController: NSViewController, NSTableViewDataSource, NS
     }
 
     func tableView(_ tableView: NSTableView, viewFor tableColumn: NSTableColumn?, row: Int) -> NSView? {
+        // The table may lay out rows before it's reloaded after `update(masks:)` changed how many there are.
+        guard masks.indices.contains(row) else { return nil }
         let mask = masks[row]
         let id = mask.id
         // An eye to show or hide the mask's adjustment (eye.slash while it's off).
@@ -856,7 +860,7 @@ final class MaskPanelViewController: NSViewController, NSTableViewDataSource, NS
 
     /// The selected mask's thumbnail is outlined in white, the others in the separator color.
     private func updateThumbnailBorders() {
-        for (row, mask) in masks.enumerated() {
+        for (row, mask) in masks.enumerated() where row < table.numberOfRows {
             guard let cell = table.view(atColumn: 0, row: row, makeIfNecessary: false),
                   let view = Self.find("maskThumbnail.\(row)", in: cell) else { continue }
             view.layer?.borderColor = (mask.id == selectedID ? NSColor.white : NSColor.separatorColor).cgColor
