@@ -67,9 +67,11 @@ catalog. Their kinds (with the finder's version, so changing how they're found f
   smooth, fairly bright color reaching down from the top, grown while the color changes gradually; that gives the
   sky's color row by row. Smooth pixels of that color (or clear blue) a little below it count wherever they are (sky
   between fronds, wires, strings of flags), as do bright neutral clouds joined to it, and never the photo's subject
-  (found first, so a blown-out white dome against white clouds stays out). It's pulled onto the photo's edges with
-  `GuidedMatte`. Less than 2% of the frame counts as no sky. Sky depends on the subject, so the sky's key changes with
-  `SkyFinder.version` (2 since the classifier and subject were added).
+  (found first, so a blown-out white dome against white clouds stays out). That's at 640 px; the matte itself is made
+  pixel by pixel at the detection size, near that sky: each pixel is sky as far as its color is the sky's in its row (or
+  clear blue, or a smooth cloud), so gaps between palm fronds count and wires don't, with a hard edge (new Sky masks
+  start at Feather 0, as Lightroom's do). Less than 2% of the frame counts as no sky. The sky's key changes with
+  `SkyFinder.version`.
 - **The estimated depth** (`DepthMap.estimate`): with no depth model available, it's built from the sky (farthest), a
   ground plane receding from the bottom of the frame to the horizon where the sky ends, and each subject Vision finds
   standing as far as the ground at its foot, then pulled onto the photo's edges. It's found after the sky, which it uses.

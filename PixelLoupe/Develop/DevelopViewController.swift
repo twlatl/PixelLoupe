@@ -1497,7 +1497,8 @@ final class DevelopViewController: NSViewController, MTKViewDelegate {
             mask.components = [.init(shape: .background(.init()))]
             mask.name = "Background \(number)"
         case .sky:
-            mask.components = [.init(shape: .sky(.init()))]
+            // A hard edge, as Lightroom's Select Sky starts (the sky is found to the pixel).
+            mask.components = [.init(shape: .sky(.init(feather: 0)))]
             mask.name = "Sky \(number)"
         case .colorRange:
             mask.components = [.init(shape: .colorRange(.init()))]

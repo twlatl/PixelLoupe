@@ -11,7 +11,7 @@ import Vision
 /// It looks at a small copy of the photo (`workingLongEdge`), so it takes a few tens of milliseconds.
 nonisolated enum SkyFinder {
     /// Part of the cache key: change it when the way the sky is found changes, so old mattes aren't kept.
-    static let version = 2
+    static let version = 3
     static let workingLongEdge = 640
     /// Less sky than this share of the frame counts as none.
     static let minimumShare = 0.02
@@ -27,7 +27,111 @@ nonisolated enum SkyFinder {
         let mask = skyMask(small, excluding: excluded)
         let covered = mask.reduce(0) { $0 + ($1 ? 1 : 0) }
         guard Double(covered) >= Double(mask.count) * minimumShare else { return .noSubject }
-        return refined(mask, width: small.width, height: small.height, onto: image)
+        guard let full = Pixels(image, longEdge: max(image.width, image.height)) else {
+            return refined(mask, width: small.width, height: small.height, onto: image)
+        }
+        let fullExcluded = subject.flatMap { SubjectMatteStore.scaled($0, width: full.width, height: full.height) }?.bytes.map { $0 >= 128 }
+        return fullResolution(mask, small: small, full: full, excluding: fullExcluded)
+    }
+
+    /// The sky pixel by pixel at the image's own size: the small mask says where the sky is and what color it is in
+    /// each row; near it, each pixel is sky as far as its color is the sky's. That finds the sky in gaps too small to
+    /// see at the small size (between palm fronds) and leaves out what crosses it (wires, branches), with an edge
+    /// that's soft only where a pixel is part sky.
+    static func fullResolution(_ mask: [Bool], small: Pixels, full: Pixels, excluding excluded: [Bool]?) -> SubjectMatteStore.Matte {
+        let w = small.width, h = small.height, W = full.width, H = full.height
+        // How busy the small image is over a few pixels, to tell clouds (smooth) from white flags or walls.
+        let broad = GuidedMatte.box(gradient(small.lab, width: w, height: h), width: w, height: h, radius: max(2, w / 160))
+        // The small sky's core (sky all around), whose colors are the sky's own, not mixed with an edge.
+        var core = [Bool](repeating: false, count: w * h)
+        for y in 1..<max(1, h - 1) {
+            for x in 1..<max(1, w - 1) where mask[y * w + x] {
+                core[y * w + x] = mask[y * w + x - 1] && mask[y * w + x + 1] && mask[(y - 1) * w + x] && mask[(y + 1) * w + x]
+            }
+        }
+        // The sky's color and spread in each small row, over a few rows, carried down below the last.
+        var sums = [(l: Double, a: Double, b: Double, ll: Double, aa: Double, bb: Double, n: Double)](repeating: (0, 0, 0, 0, 0, 0, 0), count: h)
+        for y in 0..<h {
+            for x in 0..<w where core[y * w + x] {
+                let i = (y * w + x) * 3
+                let l = Double(small.lab[i]), a = Double(small.lab[i + 1]), b = Double(small.lab[i + 2])
+                sums[y].l += l; sums[y].a += a; sums[y].b += b
+                sums[y].ll += l * l; sums[y].aa += a * a; sums[y].bb += b * b; sums[y].n += 1
+            }
+        }
+        let reach = max(3, h / 30)
+        var model = [(l: Float, a: Float, b: Float, tolerance: Float)?](repeating: nil, count: h)
+        for y in 0..<h {
+            var s: (l: Double, a: Double, b: Double, ll: Double, aa: Double, bb: Double, n: Double) = (0, 0, 0, 0, 0, 0, 0)
+            for r in max(0, y - reach)...min(h - 1, y + reach) {
+                s.l += sums[r].l; s.a += sums[r].a; s.b += sums[r].b; s.ll += sums[r].ll; s.aa += sums[r].aa; s.bb += sums[r].bb
+                s.n += sums[r].n
+            }
+            guard s.n >= 8 else { continue }
+            let l = s.l / s.n, a = s.a / s.n, b = s.b / s.n
+            // How much the sky's own color varies in these rows (as the distance below measures it).
+            let variance = max(0, s.ll / s.n - l * l) * 0.25 + max(0, s.aa / s.n - a * a) + max(0, s.bb / s.n - b * b)
+            let tolerance = Float((2.5 * variance.squareRoot() + 5).clamped(to: 7...16))
+            model[y] = (Float(l), Float(a), Float(b), tolerance)
+        }
+        for y in 1..<h where model[y] == nil { model[y] = model[y - 1] }
+        // Near the sky: within a short reach of the small mask, or in the band just below it where the sky can still be
+        // seen (as for the small mask: below the sky in each column or its neighbors, and a fifth of the frame further).
+        var lowest = [Int](repeating: -1, count: w)
+        for y in 0..<h { for x in 0..<w where mask[y * w + x] { lowest[x] = y } }
+        let spread = max(1, w / 10), margin = h / 5
+        var band = [Int](repeating: -1, count: w)
+        for x in 0..<w {
+            var deepest = -1
+            for n in max(0, x - spread)...min(w - 1, x + spread) { deepest = max(deepest, lowest[n]) }
+            band[x] = deepest < 0 ? -1 : deepest + margin
+        }
+        let radius = max(2, w / 40)
+        var near = [Bool](repeating: false, count: w * h)
+        var horizontal = [Bool](repeating: false, count: w * h)
+        for y in 0..<h {
+            var last = -10_000
+            for x in 0..<w { if mask[y * w + x] { last = x }; if x - last <= radius { horizontal[y * w + x] = true } }
+            last = 10_000
+            for x in stride(from: w - 1, through: 0, by: -1) { if mask[y * w + x] { last = x }; if last - x <= radius { horizontal[y * w + x] = true } }
+        }
+        for x in 0..<w {
+            var last = -10_000
+            for y in 0..<h { if horizontal[y * w + x] { last = y }; if y - last <= radius { near[y * w + x] = true } }
+            last = 10_000
+            for y in stride(from: h - 1, through: 0, by: -1) { if horizontal[y * w + x] { last = y }; if last - y <= radius { near[y * w + x] = true } }
+            for y in 0..<min(h, band[x] + 1) { near[y * w + x] = true }
+        }
+
+        var bytes = Data(count: W * H)
+        bytes.withUnsafeMutableBytes { raw in
+            let out = raw.bindMemory(to: UInt8.self)
+            for Y in 0..<H {
+                let y = min(h - 1, Y * h / H)
+                guard let color = model[y] else { continue }
+                for X in 0..<W {
+                    let x = min(w - 1, X * w / W), i = Y * W + X
+                    guard near[y * w + x], excluded?[i] != true else { continue }
+                    let l = full.lab[i * 3], a = full.lab[i * 3 + 1], b = full.lab[i * 3 + 2]
+                    let dl = (l - color.l) * 0.5, da = a - color.a, db = b - color.b
+                    let d = (dl * dl + da * da + db * db).squareRoot()
+                    // Sky's color: in full; fading out to a little past the tolerance (part sky, part not).
+                    var value = 1 - smoothstep(color.tolerance * 0.75, color.tolerance * 1.35, d)
+                    // Clear blue, whatever the rows' color (a cloudy sky's rows are mostly cloud).
+                    if l > 45, abs(a) < 14 { value = max(value, smoothstep(-10, -18, b)) }
+                    // Clouds in the small sky: bright, nearly neutral and smooth.
+                    if mask[y * w + x], l > 68, (a * a + b * b).squareRoot() < 14, broad[y * w + x] < 2 { value = 1 }
+                    if a < -12, b > 8 { value = 0 }   // Foliage.
+                    out[i] = UInt8((value * 255).rounded())
+                }
+            }
+        }
+        return .init(width: W, height: H, bytes: bytes)
+    }
+
+    private static func smoothstep(_ edge0: Float, _ edge1: Float, _ x: Float) -> Float {
+        let t = ((x - edge0) / (edge1 - edge0)).clamped(to: 0...1)
+        return t * t * (3 - 2 * t)
     }
 
     /// How sure Vision's image classifier is that `image` shows sky (or clouds, or a sunrise or sunset), 0…1; nil if
