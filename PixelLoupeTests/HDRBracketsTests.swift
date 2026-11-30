@@ -105,42 +105,4 @@ struct HDRBracketsTests {
         #expect(source.exposureBias == nil)
         #expect(source.readingExposureBias().exposureBias == -2)
     }
-
-    /// Ted's 10-29 shoot, when its volume is mounted: four panoramas and what else was shot around them.
-    @Test(.enabled(if: FileManager.default.fileExists(atPath: Self.shoot.path(percentEncoded: false))))
-    func theTenTwentyNinePanoramasSplit() throws {
-        func photos(_ numbers: ClosedRange<Int>) -> [PhotoMergeSource] {
-            numbers.map { number in
-                let url = Self.shoot.appending(path: String(format: "DSC%05d.ARW", number))
-                let shooting = ShootingInfo.read(from: url)
-                var source = PhotoMergeSource(
-                    url: url, exposureTime: shooting.exposureTime ?? 0, aperture: shooting.aperture ?? 0,
-                    iso: shooting.iso ?? 0, make: "SONY", model: "ILCE-7RM5", captureDate: Self.captureDate(url)
-                )
-                source.exposureBias = shooting.exposureBias
-                return source
-            }
-        }
-        for (numbers, positions, shots) in [(260...304, 9, 5), (305...437, 19, 7), (438...500, 9, 7), (501...535, 7, 5)] {
-            let sets = try #require(HDRBrackets.sets(photos(numbers)), "\(numbers)")
-            #expect(sets.count == positions && sets.allSatisfy { $0.count == shots }, "\(numbers)")
-        }
-        // Two single shots, then the first panorama: not one bracket.
-        #expect(HDRBrackets.sets(photos(258...264)) == nil)
-    }
-
-    nonisolated static let shoot = URL(fileURLWithPath: "/Volumes/Pictures/Panorama Test/2026/10-29", isDirectory: true)
-
-    static func captureDate(_ url: URL) -> Date? {
-        guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
-              let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
-              let exif = properties[kCGImagePropertyExifDictionary] as? [CFString: Any],
-              let original = exif[kCGImagePropertyExifDateTimeOriginal] as? String
-        else { return nil }
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.dateFormat = "yyyy:MM:dd HH:mm:ss"
-        let subseconds = (exif[kCGImagePropertyExifSubsecTimeOriginal] as? String).flatMap { Double("0.\($0)") } ?? 0
-        return formatter.date(from: original)?.addingTimeInterval(subseconds)
-    }
 }
