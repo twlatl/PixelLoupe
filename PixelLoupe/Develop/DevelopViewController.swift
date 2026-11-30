@@ -131,6 +131,14 @@ final class DevelopViewController: NSViewController, MTKViewDelegate {
     private var histogramTask: Task<Void, Never>?
     /// A newer image to compute once the current computation finishes (drags only ever wait for one).
     private var pendingHistogram: (key: HistogramKey, input: HistogramCalculator.Input)?
+    /// The edited photo the histogram was last asked for, read for the color under the pointer.
+    private var histogramInput: HistogramCalculator.Input?
+    /// Where the pointer is over the photo (0…1 across and up it), while the color under it is shown.
+    private var pointerFraction: CGPoint?
+    private var pointerColorTask: Task<Void, Never>?
+    /// The pointer moved during a read: read again once it finishes.
+    private var pointerColorPending = false
+    private var pointerTrackingArea: NSTrackingArea?
     /// The photo's grid thumbnail, shown while the full decode loads so switching to Develop never
     /// flashes an empty preview.
     private var placeholder: CIImage?
@@ -485,6 +493,11 @@ final class DevelopViewController: NSViewController, MTKViewDelegate {
                 view.trailingAnchor.constraint(equalTo: sidebar.trailingAnchor),
                 view.bottomAnchor.constraint(equalTo: sidebar.bottomAnchor),
             ])
+            // On a short screen the tool's panel keeps room to work in; the vectorscope gives way first
+            // (VectorscopeView.Priority). Below the window's own size, so neither ever grows the window.
+            let room = view.heightAnchor.constraint(greaterThanOrEqualToConstant: 240)
+            room.priority = VectorscopeView.Priority.panelRoom
+            room.isActive = true
         }
         // Only the current tool's panel shows (the rest are stacked in the same place). Without this,
         // the Mask, Spot Removal and History panels drew over Adjust until a tool was chosen.
@@ -554,6 +567,19 @@ final class DevelopViewController: NSViewController, MTKViewDelegate {
             self?.clippingDisplay = (shadows, highlights)
             self?.metalView.needsDisplay = true
         }
+        histogramView.settings = HistogramSettings.load()
+        histogramView.onSettingsChange = { [weak self] settings in
+            guard let self else { return }
+            settings.save()
+            if !settings.showsVectorscope { histogramView.vectorscope = nil }
+            // Redraw, which recomputes the vectorscope if it's newly shown or in another color space.
+            metalView.needsDisplay = true
+            readPointerColor()
+        }
+        let tracking = NSTrackingArea(rect: .zero, options: [.mouseMoved, .mouseEnteredAndExited, .activeInKeyWindow, .inVisibleRect],
+                                      owner: self, userInfo: nil)
+        metalView.addTrackingArea(tracking)
+        pointerTrackingArea = tracking
     }
 
     /// J (Lightroom's Show Clipping): both clipping overlays on, or off if they already are.
@@ -567,16 +593,23 @@ final class DevelopViewController: NSViewController, MTKViewDelegate {
         let photo: NSManagedObjectID
         let adjustments: PhotoAdjustments
         let cropping: Bool
+        /// The vectorscope's color space, or nil when it's hidden.
+        let vectorscope: VectorscopeColorSpace?
     }
 
     /// Computes the histogram of the photo as drawn, off the main thread. While one is computing,
     /// only the newest request waits, so slider and histogram drags stay live.
     private func requestHistogram(for image: CIImage, adjustments: PhotoAdjustments, cropping: Bool) {
         guard let photo = displayedPhotoID else { return }
-        let key = HistogramKey(photo: photo, adjustments: adjustments, cropping: cropping)
+        let settings = histogramView.settings ?? HistogramSettings()
+        let key = HistogramKey(photo: photo, adjustments: adjustments, cropping: cropping,
+                               vectorscope: settings.showsVectorscope ? settings.vectorscopeColorSpace : nil)
         guard key != histogramKey else { return }
+        let photoChanged = key.photo != histogramKey?.photo || key.adjustments != histogramKey?.adjustments || key.cropping != histogramKey?.cropping
         histogramKey = key
         let input = HistogramCalculator.Input(image: image)
+        histogramInput = cropping ? nil : input
+        if photoChanged { readPointerColor() }
         if histogramTask != nil {
             pendingHistogram = (key, input)
             return
@@ -593,13 +626,80 @@ final class DevelopViewController: NSViewController, MTKViewDelegate {
 
     private func computeHistogram(_ input: HistogramCalculator.Input, key: HistogramKey) {
         histogramTask = Task { [weak self] in
-            let histogram = await HistogramCalculator.histogram(of: input)
+            async let computedHistogram = HistogramCalculator.histogram(of: input)
+            let vectorscope: Vectorscope? = if let space = key.vectorscope {
+                await VectorscopeCalculator.vectorscope(of: input, in: space)
+            } else {
+                nil
+            }
+            let histogram = await computedHistogram
             guard let self else { return }
             histogramTask = nil
-            if key.photo == displayedPhotoID { showHistogram(histogram) }
+            if key.photo == displayedPhotoID {
+                showHistogram(histogram)
+                histogramView.vectorscope = vectorscope
+            }
             if let pending = pendingHistogram {
                 pendingHistogram = nil
                 computeHistogram(pending.input, key: pending.key)
+            }
+        }
+    }
+
+    // MARK: - Color under the pointer
+
+    override func mouseMoved(with event: NSEvent) {
+        super.mouseMoved(with: event)
+        updatePointer(event)
+    }
+
+    override func mouseEntered(with event: NSEvent) {
+        guard event.trackingArea === pointerTrackingArea else { return super.mouseEntered(with: event) }
+        updatePointer(event)
+    }
+
+    override func mouseExited(with event: NSEvent) {
+        guard event.trackingArea === pointerTrackingArea else { return super.mouseExited(with: event) }
+        pointerFraction = nil
+        readPointerColor()
+    }
+
+    /// Follows the pointer over the photo (the after, side by side). Elsewhere, nothing is shown.
+    private func updatePointer(_ event: NSEvent) {
+        let point = metalView.convert(event.locationInWindow, from: nil)
+        var fraction: CGPoint?
+        if let rect = geometry?.imageRect, rect.width > 0, rect.height > 0,
+           metalView.visibleRect.contains(point), rect.contains(point) {
+            fraction = CGPoint(x: (point.x - rect.minX) / rect.width, y: (point.y - rect.minY) / rect.height)
+        }
+        guard fraction != pointerFraction else { return }
+        pointerFraction = fraction
+        readPointerColor()
+    }
+
+    /// Reads the color under the pointer off the main thread; while one read runs, only the newest waits.
+    private func readPointerColor() {
+        guard let settings = histogramView.settings, settings.showsInfo,
+              let fraction = pointerFraction, let input = histogramInput, state.developTool != .crop else {
+            pointerColorPending = false
+            histogramView.pointerColor = nil
+            return
+        }
+        if pointerColorTask != nil {
+            pointerColorPending = true
+            return
+        }
+        let extent = input.image.extent
+        let point = CGPoint(x: extent.minX + fraction.x * extent.width, y: extent.minY + fraction.y * extent.height)
+        let photo = displayedPhotoID
+        pointerColorTask = Task { [weak self] in
+            let color = await PointerColorSampler.color(of: input, at: point, in: settings.vectorscopeColorSpace)
+            guard let self else { return }
+            pointerColorTask = nil
+            if photo == displayedPhotoID, pointerFraction != nil { histogramView.pointerColor = color }
+            if pointerColorPending {
+                pointerColorPending = false
+                readPointerColor()
             }
         }
     }
@@ -2445,6 +2545,9 @@ final class DevelopViewController: NSViewController, MTKViewDelegate {
             closeColorWells()
             histogramView.isEditingEnabled = false
             showHistogram(nil)
+            histogramView.vectorscope = nil
+            histogramInput = nil
+            readPointerColor()
             histogramView.shootingInfo = ShootingInfo()
             histogramView.sourceStatus = nil
             histogramKey = nil
@@ -2476,6 +2579,9 @@ final class DevelopViewController: NSViewController, MTKViewDelegate {
         presetsPanel.isEditingEnabled = false
         histogramView.isEditingEnabled = false
         showHistogram(nil)
+        histogramView.vectorscope = nil
+        histogramInput = nil
+        readPointerColor()
         histogramView.shootingInfo = ShootingInfo()
         histogramView.sourceStatus = store.sourceStatus(of: photo)
         histogramKey = nil

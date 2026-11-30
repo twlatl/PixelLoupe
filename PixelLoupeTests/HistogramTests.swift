@@ -163,7 +163,7 @@ struct HistogramViewTests {
     @Test func showsTheShootingInfoAndClippingState() throws {
         let view = HistogramView(frame: NSRect(x: 0, y: 0, width: 272, height: 120))
         view.shootingInfo = ShootingInfo(iso: 640, focalLength: 12, aperture: 4.5, exposureTime: 1.0 / 400)
-        let labels = view.subviews.flatMap { $0.subviews }.compactMap { $0 as? NSTextField }.map(\.stringValue)
+        let labels = view.descendants.compactMap { $0 as? NSTextField }.map(\.stringValue)
         #expect(labels.contains("ISO 640") && labels.contains("12 mm") && labels.contains("ƒ / 4.5") && labels.contains("1/400 sec"))
 
         var shown: (Bool, Bool)?
