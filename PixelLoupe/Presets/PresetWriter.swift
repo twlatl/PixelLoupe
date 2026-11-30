@@ -14,7 +14,7 @@ nonisolated enum PresetSection: String, CaseIterable, Codable, Sendable {
         case .colorMixer: "Color Mixer"
         case .colorGrading: "Color Grading"
         case .blackAndWhite: "Black & White"
-        case .detail: "Detail (Sharpening and Noise Reduction)"
+        case .detail: "Detail (Sharpening, Noise Reduction and Denoise)"
         case .effects: "Effects (Vignette and Grain)"
         case .lens: "Lens Corrections"
         case .transform: "Transform"
@@ -47,6 +47,22 @@ nonisolated enum RimLightPreset {
 
     static func rimLight(_ text: String?) -> PhotoAdjustments.RimLight? {
         text.flatMap { try? JSONDecoder().decode(PhotoAdjustments.RimLight.self, from: Data($0.utf8)) }
+    }
+}
+
+/// AI Denoise in a preset (RAW-316): Lightroom keeps Denoise out of its develop settings (it makes a new DNG), so
+/// it's PixelLoupe's own setting, written with the Detail section as JSON like ``RimLightPreset``.
+nonisolated enum DenoisePreset {
+    static let key = "PixelLoupeDenoise"
+
+    static func text(_ denoise: PhotoAdjustments.Denoise) -> String? {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = .sortedKeys
+        return (try? encoder.encode(denoise)).flatMap { String(data: $0, encoding: .utf8) }
+    }
+
+    static func denoise(_ text: String?) -> PhotoAdjustments.Denoise? {
+        text.flatMap { try? JSONDecoder().decode(PhotoAdjustments.Denoise.self, from: Data($0.utf8)) }
     }
 }
 
@@ -172,6 +188,7 @@ nonisolated enum PresetWriter {
             number("LuminanceSmoothing", a.noiseReduction.amount * 100)
             number("ColorNoiseReduction", a.noiseReduction.color * 100)
             number("LuminanceNoiseReductionDetail", a.noiseReduction.detail * 100)
+            if let text = DenoisePreset.text(a.denoise) { out[DenoisePreset.key] = .text(text) }
         }
         if sections.contains(.effects) {
             let vignette = a.vignette

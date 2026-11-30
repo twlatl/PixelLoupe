@@ -1329,6 +1329,7 @@ final class DevelopViewController: NSViewController, MTKViewDelegate {
             masksChanged(masks, isFinal: isFinal, actionName: actionName)
         }
         maskOverlay.onClickEmpty = { }
+        observeDenoise()
         // The subject a Subject or Background mask needs, found in the background: draw it now.
         subjectObserver = NotificationCenter.default.addObserver(forName: SubjectMatteStore.didFind, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated {
@@ -1341,6 +1342,28 @@ final class DevelopViewController: NSViewController, MTKViewDelegate {
     }
 
     private var subjectObserver: NSObjectProtocol?
+    private var denoiseObservers: [NSObjectProtocol] = []
+
+    /// Redraws when AI Denoise's model arrives (the photo is then denoised) or a photo has been denoised (RAW-316).
+    private func observeDenoise() {
+        denoiseObservers = [DenoiseStore.didDenoise, DenoiseModel.didChange].map { name in
+            NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated {
+                    self?.refreshDenoiseStatus()
+                    if self?.adjustments.denoise.isActive == true { self?.metalView.needsDisplay = true }
+                }
+            }
+        }
+        // Progress only moves the Denoise section's bar.
+        denoiseObservers.append(NotificationCenter.default.addObserver(forName: DenoiseStore.didProgress, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.refreshDenoiseStatus() }
+        })
+    }
+
+    /// Tells the Adjust panel's Denoise section where the photo stands.
+    private func refreshDenoiseStatus() {
+        panel.denoiseStatus = source.map { $0.denoiser.status(for: $0, adjustments: adjustments) }
+    }
 
     /// Tells the Masking panel whether the photo's subject has been found, and starts finding it if a mask
     /// needs it.
@@ -1874,6 +1897,7 @@ final class DevelopViewController: NSViewController, MTKViewDelegate {
         if actionName != "Revert to Original", !replacesEverything { newValue.crop = adjustments.crop }
         let lensChanged = newValue.lens != adjustments.lens
         adjustments = newValue
+        refreshDenoiseStatus()
         if state.developTool == .crop { showCrop(newValue.crop) }
         if lensChanged { showLens() }
         metalView.needsDisplay = true
@@ -2198,6 +2222,7 @@ final class DevelopViewController: NSViewController, MTKViewDelegate {
             panel.isEditingEnabled = false
             presetsPanel.isEditingEnabled = false
             panel.display(PhotoAdjustments(), asShotWhiteBalance: (6500, 0))
+            panel.denoiseStatus = nil
             lensContext = nil
             lensPanel.isEditingEnabled = false
             lensPanel.display(.init(), status: .unavailable, catalog: LensCatalog())
@@ -2298,6 +2323,7 @@ final class DevelopViewController: NSViewController, MTKViewDelegate {
             }
             self.source = source
             panel.display(adjustments, asShotWhiteBalance: source.asShotWhiteBalance, isRaw: source.isRaw)
+            refreshDenoiseStatus()
             panel.isEditingEnabled = true
             presetsPanel.isEditingEnabled = true
             histogramView.isEditingEnabled = true
