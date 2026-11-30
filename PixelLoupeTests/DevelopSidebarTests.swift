@@ -76,8 +76,13 @@ struct DevelopSidebarTests {
         #expect(panelFrame.maxY <= lineTop + 1 && lineTop - panelFrame.maxY < 20, "starts just below the line: \(panelFrame.maxY) vs \(lineTop)")
         #expect(panelFrame.height > 100)
         #expect(!adjustPanel.hasAmbiguousLayout && !histogram.hasAmbiguousLayout)
-        // The plot, the shooting settings and what the photo is drawn from.
-        #expect(abs(histogram.frame.height - (HistogramView.plotHeight + 6 + 16 + 16)) < 0.5)
+        // RAW-324: in Lightroom's proportions, the plot (0.4 of the width), the shooting settings (no photo, so
+        // no note of what it's drawn from), then the vectorscope (0.8 of the width).
+        let width = histogram.frame.width
+        let vectorscope = try #require(histogram.descendants.first { $0.accessibilityIdentifier() == "vectorscope" })
+        #expect(abs(vectorscope.frame.height - width * 0.8) < 0.5, "vectorscope \(vectorscope.frame)")
+        #expect(abs(histogram.frame.height - (width * HistogramView.developPlotProportion + 4 + 18 + 6 + width * 0.8)) < 0.5,
+                "histogram \(histogram.frame)")
     }
 
     /// RAW-260: Profile is the Adjust panel's first section, Presets its second and Lens Corrections its last, the

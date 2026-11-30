@@ -2,13 +2,18 @@ import AppKit
 
 /// Lightroom-style histogram at the top of Develop's sidebar: overlapping red, green and blue
 /// channels, clipping indicators in the top corners, and the shooting settings underneath, then
-/// what the photo is drawn from ("Original + Smart Preview").
+/// what the photo is drawn from ("Original + Smart Preview"), then the vectorscope.
 ///
 /// Dragging across the histogram adjusts the zone under the pointer (Black Point, Shadows,
 /// Exposure, Highlights, White Point); hovering names the zone and its value in place of the
-/// shooting settings.
+/// shooting settings, as the pointer over the photo shows the color under it.
+///
+/// In Develop, right-clicking offers what to show (``HistogramSettings``), like Lightroom Classic's.
 final class HistogramView: NSView {
+    /// The Library's histogram height.
     static let plotHeight: CGFloat = 96
+    /// Develop's histogram is as tall as this fraction of its width, as Lightroom Classic's is.
+    static let developPlotProportion: CGFloat = 0.4
 
     var histogram: Histogram? {
         didSet {
@@ -24,7 +29,11 @@ final class HistogramView: NSView {
 
     /// Nil when there's no photo, or for a video.
     var sourceStatus: PhotoSourceStatus? {
-        didSet { statusLabel.stringValue = sourceStatus?.title ?? "" }
+        didSet {
+            // A photo drawn from its original needs no note; only Smart Previews and missing originals do.
+            statusLabel.stringValue = sourceStatus == .original ? "" : sourceStatus?.title ?? ""
+            applySettings()
+        }
     }
 
     /// Whether there's a photo to adjust; dragging does nothing otherwise.
@@ -37,9 +46,31 @@ final class HistogramView: NSView {
 
     /// The clipping triangles (Develop only; the Library's histogram just shows the photo).
     var showsClippingIndicators = true {
+        didSet { applySettings() }
+    }
+
+    /// What to show, chosen from the right-click menu. Nil (the Library's) offers no menu and shows
+    /// only the histogram and its info.
+    var settings: HistogramSettings? {
         didSet {
-            shadowButton.isHidden = !showsClippingIndicators
-            highlightButton.isHidden = !showsClippingIndicators
+            guard settings != oldValue else { return }
+            applySettings()
+        }
+    }
+
+    /// The right-click menu or the vectorscope's pop-up changed the settings.
+    var onSettingsChange: (HistogramSettings) -> Void = { _ in }
+
+    var vectorscope: Vectorscope? {
+        get { vectorscopeView.vectorscope }
+        set { vectorscopeView.vectorscope = newValue }
+    }
+
+    /// The color under the pointer on the photo, shown in place of the shooting settings.
+    var pointerColor: PointerColor? {
+        didSet {
+            guard pointerColor != oldValue else { return }
+            updateInfo()
         }
     }
 
@@ -64,7 +95,17 @@ final class HistogramView: NSView {
     private let infoLabels = (0..<4).map { _ in NSTextField(labelWithString: "") }
     private let infoRow = NSStackView()
     private let zoneLabel = NSTextField(labelWithString: "")
+    private let colorValuesLabel = NSTextField(labelWithString: "")
     private let statusLabel = NSTextField(labelWithString: "")
+    private let plotArea = NSView()
+    private let infoArea = NSView()
+    private let vectorscopeView = VectorscopeView()
+    /// The constraints stacking the shown areas, rebuilt when one is shown or hidden.
+    private var stackConstraints: [NSLayoutConstraint] = []
+    private lazy var fixedPlotHeight = plot.heightAnchor.constraint(equalToConstant: Self.plotHeight)
+    private lazy var proportionalPlotHeight = plot.heightAnchor.constraint(equalTo: plot.widthAnchor, multiplier: Self.developPlotProportion)
+    private static let infoFont = NSFont.systemFont(ofSize: NSFont.systemFontSize)
+    private static let infoRowHeight: CGFloat = 18
     private var hoveredZone: HistogramZone? {
         didSet {
             guard hoveredZone != oldValue else { return }
@@ -95,14 +136,14 @@ final class HistogramView: NSView {
         }
 
         for (index, label) in infoLabels.enumerated() {
-            label.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
+            label.font = Self.infoFont
             label.textColor = .secondaryLabelColor
             label.alignment = index == 0 ? .left : index == infoLabels.count - 1 ? .right : .center
             label.setAccessibilityIdentifier(["histogramISO", "histogramFocalLength", "histogramAperture", "histogramShutter"][index])
             infoRow.addArrangedSubview(label)
         }
         infoRow.distribution = .equalSpacing
-        zoneLabel.font = .monospacedDigitSystemFont(ofSize: NSFont.smallSystemFontSize, weight: .regular)
+        zoneLabel.font = .monospacedDigitSystemFont(ofSize: NSFont.systemFontSize, weight: .regular)
         zoneLabel.textColor = .labelColor
         zoneLabel.alignment = .center
         zoneLabel.isHidden = true
@@ -111,34 +152,57 @@ final class HistogramView: NSView {
         statusLabel.textColor = .secondaryLabelColor
         statusLabel.alignment = .center
         statusLabel.setAccessibilityIdentifier("histogramSourceStatus")
+        colorValuesLabel.font = .monospacedDigitSystemFont(ofSize: NSFont.systemFontSize, weight: .regular)
+        colorValuesLabel.textColor = .labelColor
+        colorValuesLabel.alignment = .center
+        colorValuesLabel.isHidden = true
+        colorValuesLabel.setAccessibilityIdentifier("histogramColorValues")
 
-        for view in [plot, shadowButton, highlightButton, infoRow, zoneLabel, statusLabel] as [NSView] {
+        vectorscopeView.onColorSpaceChange = { [weak self] space in
+            guard let self, var settings else { return }
+            settings.vectorscopeColorSpace = space
+            changeSettings(to: settings)
+        }
+
+        // The histogram with its triangles, the info under it, then the vectorscope; each can be hidden.
+        for view in [plot, shadowButton, highlightButton] as [NSView] {
+            view.translatesAutoresizingMaskIntoConstraints = false
+            plotArea.addSubview(view)
+        }
+        for view in [infoRow, zoneLabel, colorValuesLabel, statusLabel] as [NSView] {
+            view.translatesAutoresizingMaskIntoConstraints = false
+            infoArea.addSubview(view)
+        }
+        for view in [plotArea, infoArea, vectorscopeView] {
             view.translatesAutoresizingMaskIntoConstraints = false
             addSubview(view)
+            view.leadingAnchor.constraint(equalTo: leadingAnchor).isActive = true
+            view.trailingAnchor.constraint(equalTo: trailingAnchor).isActive = true
         }
         NSLayoutConstraint.activate([
-            plot.topAnchor.constraint(equalTo: topAnchor),
-            plot.leadingAnchor.constraint(equalTo: leadingAnchor),
-            plot.trailingAnchor.constraint(equalTo: trailingAnchor),
-            plot.heightAnchor.constraint(equalToConstant: Self.plotHeight),
+            plot.topAnchor.constraint(equalTo: plotArea.topAnchor),
+            plot.leadingAnchor.constraint(equalTo: plotArea.leadingAnchor),
+            plot.trailingAnchor.constraint(equalTo: plotArea.trailingAnchor),
+            plot.bottomAnchor.constraint(equalTo: plotArea.bottomAnchor),
             shadowButton.topAnchor.constraint(equalTo: plot.topAnchor, constant: 4),
             shadowButton.leadingAnchor.constraint(equalTo: plot.leadingAnchor, constant: 4),
             highlightButton.topAnchor.constraint(equalTo: plot.topAnchor, constant: 4),
             highlightButton.trailingAnchor.constraint(equalTo: plot.trailingAnchor, constant: -4),
-            infoRow.topAnchor.constraint(equalTo: plot.bottomAnchor, constant: 6),
-            infoRow.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 2),
-            infoRow.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -2),
+            infoRow.topAnchor.constraint(equalTo: infoArea.topAnchor),
+            infoRow.leadingAnchor.constraint(equalTo: infoArea.leadingAnchor, constant: 2),
+            infoRow.trailingAnchor.constraint(equalTo: infoArea.trailingAnchor, constant: -2),
             // Fixed heights, so the histogram never stretches to take the sidebar's space.
-            infoRow.heightAnchor.constraint(equalToConstant: 16),
+            infoRow.heightAnchor.constraint(equalToConstant: Self.infoRowHeight),
             statusLabel.topAnchor.constraint(equalTo: infoRow.bottomAnchor),
-            statusLabel.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 2),
-            statusLabel.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -2),
-            statusLabel.bottomAnchor.constraint(equalTo: bottomAnchor),
-            statusLabel.heightAnchor.constraint(equalToConstant: 16),
-            zoneLabel.centerXAnchor.constraint(equalTo: centerXAnchor),
+            statusLabel.leadingAnchor.constraint(equalTo: infoArea.leadingAnchor, constant: 2),
+            statusLabel.trailingAnchor.constraint(equalTo: infoArea.trailingAnchor, constant: -2),
+            statusLabel.bottomAnchor.constraint(equalTo: infoArea.bottomAnchor),
+            zoneLabel.centerXAnchor.constraint(equalTo: infoArea.centerXAnchor),
             zoneLabel.centerYAnchor.constraint(equalTo: infoRow.centerYAnchor),
+            colorValuesLabel.centerXAnchor.constraint(equalTo: infoArea.centerXAnchor),
+            colorValuesLabel.centerYAnchor.constraint(equalTo: infoRow.centerYAnchor),
         ])
-        updateInfo()
+        applySettings()
         updateClipIndicators()
     }
 
@@ -162,14 +226,147 @@ final class HistogramView: NSView {
     private func updateInfo() {
         let texts = [shootingInfo.isoText, shootingInfo.focalLengthText, shootingInfo.apertureText, shootingInfo.exposureTimeText]
         for (label, text) in zip(infoLabels, texts) { label.stringValue = text ?? "" }
+        let shown = effectiveSettings
         if let zone = drag?.zone ?? hoveredZone {
             zoneLabel.stringValue = "\(zone.title)   \(zone.displayValue(in: adjustments()))"
             zoneLabel.isHidden = false
+            colorValuesLabel.isHidden = true
+            infoRow.isHidden = true
+        } else if let pointerColor, settings != nil {
+            colorValuesLabel.stringValue = pointerColor.text(shown.colorValues, percentages: shown.showsValuesAsPercentages)
+            colorValuesLabel.isHidden = false
+            zoneLabel.isHidden = true
             infoRow.isHidden = true
         } else {
             zoneLabel.isHidden = true
+            colorValuesLabel.isHidden = true
             infoRow.isHidden = false
         }
+    }
+
+    /// The settings in force: the Library's histogram shows only itself and its info.
+    private var effectiveSettings: HistogramSettings {
+        settings ?? {
+            var library = HistogramSettings()
+            library.showsVectorscope = false
+            return library
+        }()
+    }
+
+    private func applySettings() {
+        let shown = effectiveSettings
+        plotArea.isHidden = !shown.showsHistogram
+        infoArea.isHidden = !shown.showsInfo
+        vectorscopeView.isHidden = !shown.showsVectorscope
+        statusLabel.isHidden = statusLabel.stringValue.isEmpty
+        // Develop's panel takes Lightroom's proportions; the Library's histogram stays compact.
+        fixedPlotHeight.isActive = settings == nil
+        proportionalPlotHeight.isActive = settings != nil
+        stackShownAreas()
+        vectorscopeView.colorSpace = shown.vectorscopeColorSpace
+        let indicators = showsClippingIndicators && shown.showsClippingIndicators
+        shadowButton.isHidden = !indicators
+        highlightButton.isHidden = !indicators
+        if !shown.showsClippingOnIndicatorHover || !indicators, previewedClipping != (false, false) {
+            previewedClipping = (false, false)
+            clippingDisplayChanged()
+        }
+        updateInfo()
+    }
+
+    /// Stacks the shown areas top to bottom; hidden ones take no space.
+    private func stackShownAreas() {
+        NSLayoutConstraint.deactivate(stackConstraints)
+        stackConstraints = []
+        var above: NSLayoutYAxisAnchor = topAnchor
+        var gap: CGFloat = 0
+        for (view, after) in [(plotArea, 4), (infoArea, 6), (vectorscopeView, 0)] as [(NSView, CGFloat)] {
+            if view.isHidden {
+                // Out of the way: pinned to the top, under whatever is shown.
+                stackConstraints.append(view.topAnchor.constraint(equalTo: topAnchor))
+                continue
+            }
+            stackConstraints.append(view.topAnchor.constraint(equalTo: above, constant: gap))
+            above = view.bottomAnchor
+            gap = after
+        }
+        stackConstraints.append(above.constraint(equalTo: bottomAnchor))
+        // The status line under the info collapses when there's nothing to say.
+        stackConstraints.append(statusLabel.heightAnchor.constraint(equalToConstant: statusLabel.isHidden ? 0 : 16))
+        NSLayoutConstraint.activate(stackConstraints)
+    }
+
+    private func changeSettings(to newValue: HistogramSettings) {
+        guard newValue != settings else { return }
+        settings = newValue
+        onSettingsChange(newValue)
+    }
+
+    // MARK: - Menu
+
+    override func menu(for event: NSEvent) -> NSMenu? {
+        settings == nil ? nil : makeSettingsMenu()
+    }
+
+    /// The right-click menu: Lightroom Classic's, item for item.
+    func makeSettingsMenu() -> NSMenu {
+        let menu = NSMenu(title: "Histogram")
+        let shown = effectiveSettings
+        func add(_ title: String, _ action: Selector, on: Bool = false, enabled: Bool = true, object: Any? = nil) {
+            let item = NSMenuItem(title: title, action: enabled ? action : nil, keyEquivalent: "")
+            item.target = self
+            item.state = on ? .on : .off
+            item.representedObject = object
+            menu.addItem(item)
+        }
+        func toggle(_ title: String, _ keyPath: WritableKeyPath<HistogramSettings, Bool>, enabled: Bool = true) {
+            add(title, #selector(toggleSetting(_:)), on: shown[keyPath: keyPath], enabled: enabled, object: keyPath)
+        }
+        add("Reset All", #selector(resetSettings(_:)))
+        menu.addItem(.separator())
+        let clipping = NSMenuItem(title: "Show Clipping", action: #selector(toggleClippingOverlays(_:)), keyEquivalent: "j")
+        clipping.keyEquivalentModifierMask = []
+        clipping.target = self
+        clipping.state = showsShadowClipping && showsHighlightClipping ? .on : .off
+        menu.addItem(clipping)
+        menu.addItem(.separator())
+        toggle("Show Clipping Indicators", \.showsClippingIndicators)
+        toggle("Show Clipping When Mouse is Over Indicator", \.showsClippingOnIndicatorHover, enabled: shown.showsClippingIndicators)
+        menu.addItem(.separator())
+        toggle("Show Info", \.showsInfo)
+        menu.addItem(.separator())
+        add("Show RGB Color Values", #selector(chooseColorValues(_:)), on: shown.colorValues == .rgb, object: HistogramSettings.ColorValues.rgb.rawValue)
+        add("Show Lab Color Values", #selector(chooseColorValues(_:)), on: shown.colorValues == .lab, object: HistogramSettings.ColorValues.lab.rawValue)
+        menu.addItem(.separator())
+        toggle("Show Values as Percentages", \.showsValuesAsPercentages, enabled: shown.colorValues == .rgb)
+        menu.addItem(.separator())
+        // One of the two plots always stays, so there's something to right-click.
+        toggle("Show Histogram", \.showsHistogram, enabled: !shown.showsHistogram || shown.showsVectorscope)
+        toggle("Show Vectorscope", \.showsVectorscope, enabled: !shown.showsVectorscope || shown.showsHistogram)
+        return menu
+    }
+
+    @objc private func toggleSetting(_ sender: NSMenuItem) {
+        guard var settings, let keyPath = sender.representedObject as? WritableKeyPath<HistogramSettings, Bool> else { return }
+        settings[keyPath: keyPath].toggle()
+        changeSettings(to: settings)
+    }
+
+    @objc private func chooseColorValues(_ sender: NSMenuItem) {
+        guard var settings, let raw = sender.representedObject as? String,
+              let values = HistogramSettings.ColorValues(rawValue: raw) else { return }
+        settings.colorValues = values
+        changeSettings(to: settings)
+    }
+
+    @objc private func resetSettings(_ sender: Any?) {
+        showsShadowClipping = false
+        showsHighlightClipping = false
+        changeSettings(to: HistogramSettings())
+    }
+
+    @objc private func toggleClippingOverlays(_ sender: Any?) {
+        toggleBothClippingOverlays()
     }
 
     private func updateClipIndicators() {
@@ -182,6 +379,7 @@ final class HistogramView: NSView {
     }
 
     private func previewClipping(_ button: ClippingButton, _ hovering: Bool) {
+        guard !hovering || effectiveSettings.showsClippingOnIndicatorHover else { return }
         if button.isShadows { previewedClipping.shadows = hovering } else { previewedClipping.highlights = hovering }
         clippingDisplayChanged()
     }
@@ -197,7 +395,7 @@ final class HistogramView: NSView {
 
     private func zone(at event: NSEvent) -> HistogramZone? {
         let point = plot.convert(event.locationInWindow, from: nil)
-        guard isEditingEnabled, plot.bounds.contains(point), plot.bounds.width > 0 else { return nil }
+        guard isEditingEnabled, !plotArea.isHidden, plot.bounds.contains(point), plot.bounds.width > 0 else { return nil }
         return HistogramZone.at(fraction: Double(point.x / plot.bounds.width))
     }
 
@@ -221,6 +419,10 @@ final class HistogramView: NSView {
     }
 
     override func mouseDown(with event: NSEvent) {
+        if event.modifierFlags.contains(.control), let menu = menu(for: event) {
+            NSMenu.popUpContextMenu(menu, with: event, for: self)
+            return
+        }
         guard let zone = zone(at: event) else { return }
         drag = (zone, convert(event.locationInWindow, from: nil).x, adjustments(), false)
         hoveredZone = zone
