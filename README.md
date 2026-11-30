@@ -637,7 +637,13 @@ have it.
 
 **Sharpen** has Amount, Radius, Detail and Masking; hold Option while dragging Masking to see the mask in the preview.
 It works the same on RAW and other files (an active sharpen replaces the RAW engine's default). **Noise Reduction** has
-Amount, Color and Detail (Detail applies to non-RAW files). **Post-Crop Vignette** has Amount, Midpoint, Roundness,
+Amount, Color and Detail (Detail applies to non-RAW files). **Denoise**, under Sharpen, is AI Denoise (RAW-316): an
+on-device model (NAFNet, trained on the SIDD dataset) takes the noise out of a RAW photo, and Amount (Lightroom's 0–100)
+sets how much of it stays out. The model is downloaded the first time Denoise is used, and each photo is denoised once,
+at full size, in the background (a few seconds on Apple silicon); the preview shows it when it's ready, and exports and
+thumbnails wait for it. White balance, exposure and every other edit apply on top without denoising again. While
+Denoise is on, the RAW engine's own noise reduction (the Noise Reduction section) is off for that photo. The denoised
+pixels are kept in the app's caches, not the catalog (`docs/adr/0005-denoise-cache.md`). **Post-Crop Vignette** has Amount, Midpoint, Roundness,
 Feather and Highlights, and Highlight Priority, Color Priority and Paint Overlay styles. **Effects** has Grain with
 Amount, Size and Roughness, fitted to Lightroom Classic's (RAW-284): monochrome, the same strength in every tone, and
 belonging to the photo's full-size pixels, so a fitted preview or a smaller export shows it averaged down as Lightroom's

@@ -126,6 +126,10 @@
 	<string>https://github.com/twlatl/PixelLoupe/releases/download/models-detr-sky-v1/Sky-DETR-ResNet50-v1.zip</string>
 	<key>PLSkyModelSHA256</key>
 	<string>f9ea431b4a0aa73e94ecf7b66892687702ac47b7bcee1464a19f4826cc7b238d</string>
+	<key>PLDenoiseModelURL</key>
+	<string>https://github.com/twlatl/PixelLoupe/releases/download/models-nafnet-sidd-32-v1/Denoise-NAFNet-SIDD-32-v1.zip</string>
+	<key>PLDenoiseModelSHA256</key>
+	<string>df2d2754ed5400b9a2d57dc695d690348f89f6a8eb908be184f64b8748890330</string>
 	<key>SUFeedURL</key>
 	<string>https://github.com/twlatl/PixelLoupe/releases/latest/download/appcast.xml</string>
 	<key>SUPublicEDKey</key>

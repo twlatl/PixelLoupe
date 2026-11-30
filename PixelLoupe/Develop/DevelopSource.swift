@@ -53,6 +53,8 @@ nonisolated final class DevelopSource {
     var blemishes = BlemishStore.shared
     /// Where a DNG camera profile the photo's settings name is found.
     var profiles = AdobeProfileLibrary.shared
+    /// Where AI Denoise's denoised pixels are made and kept (RAW-316).
+    var denoiser = DenoiseStore.shared
 
     private struct RawDefaults {
         var neutralTemperature: Float
@@ -285,17 +287,23 @@ nonisolated final class DevelopSource {
             // engine's linear stage, so Exposure and White Balance come before them and every other setting after,
             // as they do without one (RAW-126).
             let cameraProfile = self.cameraProfile(adjustments.profile, temperature: Double(temperature))
-            rawFilter.linearSpaceFilter = cameraProfile?.filter
+            // AI Denoise works in the same stage, before the profile (RAW-316): rendering off the main thread waits for the
+            // denoised pixels, Develop's preview draws without them until they're ready.
+            let denoised = denoiser.denoised(for: self, adjustments: adjustments, waiting: !Thread.isMainThread)
+            rawFilter.linearSpaceFilter = denoised.map {
+                DenoiseStageFilter(denoised: $0, strength: PhotoAdjustments.Denoise.strength(adjustments.denoise.amount), next: cameraProfile?.filter)
+            } ?? cameraProfile?.filter
             rawFilter.boostAmount = cameraProfile?.replacesTone == true ? 0 : rawDefaults.boost
             rawFilter.exposure = (light.isEnabled ? Float(light.exposure) : 0) + Float(correction) + Float(cameraProfile?.exposureOffset ?? 0)
 
             let noise = adjustments.noiseReduction
+            // The engine's noise reduction comes before the stage, and the denoised pixels were made without it.
             if rawFilter.isLuminanceNoiseReductionSupported {
-                rawFilter.luminanceNoiseReductionAmount = noise.isActive && noise.amount > 0
+                rawFilter.luminanceNoiseReductionAmount = denoised != nil ? 0 : noise.isActive && noise.amount > 0
                     ? Float(noise.amount) : rawDefaults.luminanceNoiseReduction
             }
             if rawFilter.isColorNoiseReductionSupported {
-                rawFilter.colorNoiseReductionAmount = noise.isActive && noise.color > 0
+                rawFilter.colorNoiseReductionAmount = denoised != nil ? 0 : noise.isActive && noise.color > 0
                     ? Float(noise.color) : rawDefaults.colorNoiseReduction
             }
 
@@ -317,6 +325,25 @@ nonisolated final class DevelopSource {
             }
         }
         return Self.enlarged(scaledBaseImage(scale: decodeScale), by: enlargement)
+    }
+
+    /// The RAW engine's linear stage, which AI Denoise works on (RAW-316): the file decoded at full size with As Shot
+    /// white balance, no exposure and no noise reduction, before the engine's tone curve and the camera's orientation.
+    /// `builtInLens` applies the camera's lens profile as the photo's settings do. Nil for files the engine doesn't decode.
+    func denoiseStage(builtInLens: Bool) -> CIImage? {
+        guard let rawFilter, let rawDefaults else { return nil }
+        rawFilter.scaleFactor = 1
+        rawFilter.neutralTemperature = rawDefaults.neutralTemperature
+        rawFilter.neutralTint = rawDefaults.neutralTint
+        rawFilter.exposure = 0
+        if rawFilter.isLuminanceNoiseReductionSupported { rawFilter.luminanceNoiseReductionAmount = 0 }
+        if rawFilter.isColorNoiseReductionSupported { rawFilter.colorNoiseReductionAmount = 0 }
+        if rawFilter.isLensCorrectionSupported { rawFilter.isLensCorrectionEnabled = builtInLens }
+        let capture = StageCapture()
+        rawFilter.linearSpaceFilter = capture
+        defer { rawFilter.linearSpaceFilter = nil }
+        guard let output = rawFilter.outputImage, !output.extent.isEmpty else { return nil }
+        return capture.captured
     }
 
     /// The camera the file says it's from: a camera profile's hue/saturation map is for its own camera only.
@@ -442,7 +469,9 @@ nonisolated enum AdjustmentPipeline {
         }
         // Noise reduction where the RAW engine doesn't do it (on a Smart Preview of a RAW file the camera's
         // default is already in the pixels; this approximates the original's more), then tone and color.
-        image = applyTone(adjustments, to: image, longEdge: max(extent.width, extent.height), reducesNoise: source.reducesNoiseInPipeline,
+        // AI Denoise takes the noise reduction's place on a RAW photo (RAW-316).
+        let reducesNoise = source.reducesNoiseInPipeline && !(source.isRaw && adjustments.denoise.isActive)
+        image = applyTone(adjustments, to: image, longEdge: max(extent.width, extent.height), reducesNoise: reducesNoise,
                           shadowsReference: shadowsReference)
 
         image = SharpenRenderer.apply(adjustments.sharpen, to: image, scale: scale)

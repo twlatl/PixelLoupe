@@ -132,6 +132,7 @@ nonisolated struct DevelopPreset: Identifiable, Equatable, Sendable {
             result.portraitLighting = portraitLighting
         }
         if let rimLight = RimLightPreset.rimLight(settings[RimLightPreset.key]?.string) { result.rimLight = rimLight }
+        if let denoise = DenoisePreset.denoise(settings[DenoisePreset.key]?.string) { result.denoise = denoise }
         return result
     }
 

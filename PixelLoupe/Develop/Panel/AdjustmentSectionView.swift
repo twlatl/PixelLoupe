@@ -15,6 +15,7 @@ final class AdjustmentSectionView: NSView {
     private let autoButton = NSButton(title: "AUTO", target: nil, action: nil)
     private let toggleButton = NSButton()
     private let separator = NSBox()
+    private var header: NSStackView?
 
     /// Set apart from the photo's sections (a mask's are "Mask."), so each remembers its own.
     private let scope: String
@@ -89,6 +90,7 @@ final class AdjustmentSectionView: NSView {
         let header = NSStackView(views: [disclosureButton, icon, titleButton, spacer, resetButton, autoButton, toggleButton])
         header.spacing = 6
         header.setCustomSpacing(10, after: icon)
+        self.header = header
 
         contentStack.orientation = .vertical
         contentStack.alignment = .leading
@@ -123,6 +125,12 @@ final class AdjustmentSectionView: NSView {
         NSImage(systemSymbolName: name, accessibilityDescription: nil)
             ?? NSImage(systemSymbolName: fallback, accessibilityDescription: nil)
             ?? NSImage()
+    }
+
+    /// Puts `view` in the header, right of the title (such as Denoise's progress bar).
+    func addHeaderAccessory(_ view: NSView) {
+        guard let header, let index = header.arrangedSubviews.firstIndex(where: { $0 is NSButton && $0 !== disclosureButton }) else { return }
+        header.insertArrangedSubview(view, at: index + 1)
     }
 
     /// Adds a control spanning the width of the section.

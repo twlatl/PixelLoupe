@@ -58,6 +58,11 @@ final class AdjustmentsPanelViewController: NSViewController {
     var onDropGradingColor: ((ColorGradingTab, NSPoint) -> Void)?
     /// Option-dragging the Masking slider asks for the mask to be shown in the preview.
     var onSharpenMaskPreview: ((Bool) -> Void)?
+    /// Where AI Denoise stands for the photo shown (RAW-316); nil hides the note.
+    var denoiseStatus: DenoiseStore.Status? {
+        didSet { if denoiseStatus != oldValue { refreshDenoiseNote?() } }
+    }
+    private var refreshDenoiseNote: (() -> Void)?
 
     private let stack = NSStackView()
     /// The other panels' views in embedded sections (``addEmbeddedSection(_:symbol:content:atTop:)``).
@@ -323,6 +328,7 @@ final class AdjustmentsPanelViewController: NSViewController {
         buildSelectiveColor()
         buildNoiseReduction()
         buildSharpen()
+        buildDenoise()
         buildVignette()
         buildEffects()
         buildTransform()
@@ -1663,6 +1669,71 @@ final class AdjustmentsPanelViewController: NSViewController {
         masking.onChange = { [weak self] value, isFinal in
             change?(value, isFinal)
             self?.onSharpenMaskPreview?(!isFinal && NSEvent.modifierFlags.contains(.option))
+        }
+    }
+
+    /// AI Denoise (RAW-316), under Sharpening: one Amount, and a note saying where the model and the photo stand.
+    private func buildDenoise() {
+        let title = "Denoise"
+        let section = addSection(
+            title, symbol: "wand.and.sparkles", keyPath: \.denoise, enabled: \.isEnabled, defaultValue: .init(),
+            isApplied: { $0.denoise.isActive }
+        )
+        addSlider(to: section, title, "Amount", keyPath: \.denoise, enabled: \.isEnabled, range: 0...1, format: Self.percent,
+                  get: { $0.denoise.amount }, set: { $0.denoise.amount = $1 })
+            .toolTip = "Takes the noise out of a RAW photo with an on-device model. Lightroom's default is 50."
+        let note = NSTextField(wrappingLabelWithString: "")
+        note.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
+        note.textColor = .secondaryLabelColor
+        note.setAccessibilityIdentifier("denoiseNote")
+        section.addControl(note)
+        // Right of the title, so it shows with the section closed too: the model downloading, then the photo denoising.
+        let bar = NSProgressIndicator()
+        bar.style = .bar
+        bar.controlSize = .small
+        bar.isIndeterminate = false
+        bar.minValue = 0
+        bar.maxValue = 1
+        bar.isHidden = true
+        bar.setAccessibilityLabel("Denoise progress")
+        bar.setAccessibilityIdentifier("denoiseProgress")
+        bar.widthAnchor.constraint(equalToConstant: 80).isActive = true
+        section.addHeaderAccessory(bar)
+        refreshDenoiseNote = { [weak self, weak note, weak bar] in
+            guard let self, let note, let bar else { return }
+            let text = Self.denoiseNote(denoiseStatus, isApplied: adjustments.denoise.isActive)
+            note.stringValue = text ?? ""
+            note.isHidden = text == nil
+            let progress = Self.denoiseProgress(denoiseStatus, isApplied: adjustments.denoise.isActive)
+            bar.isHidden = progress == nil
+            bar.doubleValue = progress ?? 0
+            bar.toolTip = text
+        }
+        refreshers.append { [weak self] in self?.refreshDenoiseNote?() }
+    }
+
+    /// How far the Denoise section's progress bar is filled, or nil to hide it: while it's applied and the model is
+    /// downloading or the photo is being denoised.
+    nonisolated static func denoiseProgress(_ status: DenoiseStore.Status?, isApplied: Bool) -> Double? {
+        guard isApplied else { return nil }
+        switch status {
+        case .downloading(let progress)?, .denoising(let progress)?: return progress
+        default: return nil
+        }
+    }
+
+    /// The Denoise section's note: always for a photo it can't apply to, otherwise only while it's applied.
+    nonisolated static func denoiseNote(_ status: DenoiseStore.Status?, isApplied: Bool) -> String? {
+        switch status {
+        case nil: nil
+        case .notRaw: "Denoise works on RAW photos."
+        case .unavailable: isApplied ? "The denoise model isn't available in this version of PixelLoupe." : nil
+        case .downloading(let progress):
+            isApplied ? (progress > 0 ? "Downloading the denoise model… \(Int(progress * 100))%" : "Downloading the denoise model…") : nil
+        case .modelFailed(let message): isApplied ? "The denoise model couldn't be downloaded: \(message)" : nil
+        case .denoising: isApplied ? "Denoising…" : nil
+        case .denoised: nil
+        case .failed: isApplied ? "This photo couldn't be denoised." : nil
         }
     }
 

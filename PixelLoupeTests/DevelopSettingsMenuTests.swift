@@ -32,6 +32,7 @@ struct DevelopSettingsMenuTests {
         a.selectiveColor.isEnabled = false
         a.noiseReduction.amount = 0.3
         a.sharpen.intensity = 0.5
+        a.denoise.amount = 0.5
         a.vignette.strength = 0.4
         a.crop.angle = 3
         a.orientation.quarterTurns = 1
