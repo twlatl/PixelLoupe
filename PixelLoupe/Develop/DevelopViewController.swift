@@ -2045,7 +2045,7 @@ final class DevelopViewController: NSViewController, MTKViewDelegate {
             return true
         }
         // In Masking, whatever the mask (or none).
-        guard state.developTool == .mask, source != nil else { return false }
+        guard state.developTool == .mask else { return false }
         if !event.isARepeat, !maskOverlay.isHandHeld { maskOverlay.beginHand() }
         return true
     }

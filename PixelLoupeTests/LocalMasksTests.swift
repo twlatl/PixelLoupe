@@ -908,7 +908,8 @@ struct RangeMasksTests {
         let matte = try #require(DepthMap.deviceDepth(url: withDepth, geometry: PhotoAdjustments(), size: CGSize(width: 60, height: 40)))
         #expect(matte.width == 60 && matte.height == 40)
         func level(_ x: Int, _ y: Int) -> UInt8 { matte.bytes[y * matte.width + x] }
-        #expect(level(2, 20) < 20 && level(57, 20) > 235 && level(30, 5) > level(10, 5), "near dark, far light")
+        // Depth is 1 / disparity, so it rises faster toward the far side.
+        #expect(level(2, 20) < 20 && level(57, 20) > 200 && level(30, 5) > level(10, 5), "near dark, far light")
         // Mirrored with Rotate/Flip, near is on the right.
         var mirrored = PhotoAdjustments()
         mirrored.orientation.isMirrored = true
