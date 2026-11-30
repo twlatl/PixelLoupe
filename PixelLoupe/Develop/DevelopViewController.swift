@@ -1347,6 +1347,14 @@ final class DevelopViewController: NSViewController, MTKViewDelegate {
         }
         maskOverlay.onClickEmpty = { }
         // The subject a Subject or Background mask needs, found in the background: draw it now.
+        // The sky model downloading, or arrived: say so, and (once it's here) find the sky again with it.
+        skyModelObserver = NotificationCenter.default.addObserver(forName: SkyModel.didChange, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated {
+                self?.maskPanel.skyModelState = SkyModel.shared.state
+                self?.refreshSubjectStatus()
+                self?.metalView.needsDisplay = true
+            }
+        }
         subjectObserver = NotificationCenter.default.addObserver(forName: SubjectMatteStore.didFind, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated {
                 self?.refreshSubjectStatus()
@@ -1359,6 +1367,7 @@ final class DevelopViewController: NSViewController, MTKViewDelegate {
     }
 
     private var subjectObserver: NSObjectProtocol?
+    private var skyModelObserver: NSObjectProtocol?
 
     /// Tells the Masking panel whether what the selected mask needs found in the photo (its subject, sky or depth)
     /// has been found, and starts finding what any mask needs.
@@ -1500,6 +1509,8 @@ final class DevelopViewController: NSViewController, MTKViewDelegate {
             // A hard edge, as Lightroom's Select Sky starts (the sky is found to the pixel).
             mask.components = [.init(shape: .sky(.init(feather: 0)))]
             mask.name = "Sky \(number)"
+            // The sky model, the first time: until it's here the sky is found without it, then found again with it.
+            SkyModel.shared.download()
         case .colorRange:
             mask.components = [.init(shape: .colorRange(.init()))]
             mask.name = "Color Range \(number)"

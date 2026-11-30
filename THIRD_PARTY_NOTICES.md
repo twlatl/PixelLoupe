@@ -69,6 +69,19 @@ material from others.
 - **License:** [Apache License 2.0](https://github.com/advimman/lama/blob/main/LICENSE).
 - **Changes:** none to the model; the `.mlpackage` is re-zipped as published.
 
+### DETR semantic segmentation model
+
+- **What:** the model Sky masks start from (RAW-318): it labels the sky in a 448 × 448 copy of the photo, and PixelLoupe
+  finds the sky's edge itself. It isn't in the app: it's downloaded the first time a Sky mask is added, from the
+  `models-detr-sky-v1` release of this repository (`Sky-DETR-ResNet50-v1.zip`, checked against the SHA-256 in
+  `Config/Info.plist`), and kept in Application Support. `Scripts/package-sky-model.sh` makes the zip.
+- **From:** [DETR](https://github.com/facebookresearch/detr) (DETR-ResNet50, panoptic), "End-to-End Object Detection
+  with Transformers", © Facebook, Inc. and its affiliates; converted to Core ML by Apple, published as
+  [apple/coreml-detr-semantic-segmentation](https://huggingface.co/apple/coreml-detr-semantic-segmentation)
+  (`DETRResnet50SemanticSegmentationF16.mlpackage`, revision `7c771f88`).
+- **License:** [Apache License 2.0](https://github.com/facebookresearch/detr/blob/main/LICENSE).
+- **Changes:** none to the model; the `.mlpackage` is zipped as published, with DETR's license.
+
 ## Used but not bundled
 
 - **Adobe camera profiles and presets:** PixelLoupe reads profiles and Lightroom / Camera Raw presets that the user

@@ -19,34 +19,62 @@ nonisolated enum SkyFinder {
     /// The sky in `image` as a matte the image's size, `.noSubject` when there's none, or nil if it couldn't look.
     /// `subject` is what Vision found as the photo's subject (``SubjectMatteStore``): never sky, even where it looks
     /// like it (a blown-out white dome against white clouds).
-    @Sendable static func find(in image: CGImage, subject: SubjectMatteStore.Matte?) -> SubjectMatteStore.Matte? {
-        // A photo Vision doesn't see sky in has none: a pale wall or a canopy along the top isn't sky.
-        if skyConfidence(image).map({ $0 < minimumConfidence }) == true { return .noSubject }
+    /// `model` is where ``SkyModel`` sees sky, when it's been downloaded: it decides whether there's sky at all, and
+    /// where (with what's found here added, for gaps too small for it); the edge is found here either way.
+    @Sendable static func find(in image: CGImage, subject: SubjectMatteStore.Matte?,
+                               model: SubjectMatteStore.Matte? = nil) -> SubjectMatteStore.Matte? {
+        if let model {
+            // Hardly any sky to the model: none.
+            let covered = model.bytes.reduce(0) { $0 + ($1 >= 128 ? 1 : 0) }
+            guard Double(covered) >= Double(model.bytes.count) * minimumModelShare else { return .noSubject }
+        } else if skyConfidence(image).map({ $0 < minimumConfidence }) == true {
+            // A photo Vision doesn't see sky in has none: a pale wall or a canopy along the top isn't sky.
+            return .noSubject
+        }
         guard let small = Pixels(image, longEdge: workingLongEdge) else { return nil }
         let excluded = subject.flatMap { SubjectMatteStore.scaled($0, width: small.width, height: small.height) }?.bytes.map { $0 >= 128 }
-        let mask = skyMask(small, excluding: excluded)
+        let modelSky = model.flatMap { SubjectMatteStore.scaled($0, width: small.width, height: small.height) }?.bytes.enumerated()
+            .map { $0.element >= 128 && excluded?[$0.offset] != true }
+        let found = skyMask(small, excluding: excluded)
+        var mask = found
+        if let modelSky { for i in mask.indices where modelSky[i] { mask[i] = true } }
         let covered = mask.reduce(0) { $0 + ($1 ? 1 : 0) }
         guard Double(covered) >= Double(mask.count) * minimumShare else { return .noSubject }
         guard let full = Pixels(image, longEdge: max(image.width, image.height)) else {
             return refined(mask, width: small.width, height: small.height, onto: image)
         }
         let fullExcluded = subject.flatMap { SubjectMatteStore.scaled($0, width: full.width, height: full.height) }?.bytes.map { $0 >= 128 }
-        return fullResolution(mask, small: small, full: full, excluding: fullExcluded)
+        // The sky's colors are learned from the sky found here, which is all one sky's color; the model's is coarse
+        // (it takes in fronds, and can run on into hazy mountains).
+        let foundCount = found.reduce(0) { $0 + ($1 ? 1 : 0) }
+        return fullResolution(mask, small: small, full: full, excluding: fullExcluded, modelSky: modelSky,
+                              colorsFrom: foundCount >= found.count / 100 ? found : nil)
     }
+
+    /// Less of the frame than this that the model calls sky is none.
+    static let minimumModelShare = 0.005
 
     /// The sky pixel by pixel at the image's own size: the small mask says where the sky is and what color it is in
     /// each row; near it, each pixel is sky as far as its color is the sky's. That finds the sky in gaps too small to
     /// see at the small size (between palm fronds) and leaves out what crosses it (wires, branches), with an edge
     /// that's soft only where a pixel is part sky.
-    static func fullResolution(_ mask: [Bool], small: Pixels, full: Pixels, excluding excluded: [Bool]?) -> SubjectMatteStore.Matte {
+    /// `modelSky` is where ``SkyModel`` sees sky at the small size (already in `mask`), when it's there.
+    /// `colorsFrom` is the sky the sky's colors are learned from, when not all of `mask`.
+    static func fullResolution(_ mask: [Bool], small: Pixels, full: Pixels, excluding excluded: [Bool]?,
+                               modelSky: [Bool]? = nil, colorsFrom: [Bool]? = nil) -> SubjectMatteStore.Matte {
         let w = small.width, h = small.height, W = full.width, H = full.height
-        // How busy the small image is over a few pixels, to tell clouds (smooth) from white flags or walls.
-        let broad = GuidedMatte.box(gradient(small.lab, width: w, height: h), width: w, height: h, radius: max(2, w / 160))
-        // The small sky's core (sky all around), whose colors are the sky's own, not mixed with an edge.
+        // How busy the small image is over a pixel or two, and over a few, to tell the sky's own color from what crosses
+        // it, and clouds (smooth) from white flags or walls.
+        let gradient = gradient(small.lab, width: w, height: h)
+        let fine = GuidedMatte.box(gradient, width: w, height: h, radius: 1)
+        let broad = GuidedMatte.box(gradient, width: w, height: h, radius: max(2, w / 160))
+        // The small sky's smooth core (sky all around), whose colors are the sky's own, not mixed with an edge or with
+        // the fronds the model's coarse sky takes in.
+        let source = colorsFrom ?? mask
         var core = [Bool](repeating: false, count: w * h)
         for y in 1..<max(1, h - 1) {
-            for x in 1..<max(1, w - 1) where mask[y * w + x] {
-                core[y * w + x] = mask[y * w + x - 1] && mask[y * w + x + 1] && mask[(y - 1) * w + x] && mask[(y + 1) * w + x]
+            for x in 1..<max(1, w - 1) where source[y * w + x] && fine[y * w + x] < 3.5 {
+                core[y * w + x] = source[y * w + x - 1] && source[y * w + x + 1] && source[(y - 1) * w + x] && source[(y + 1) * w + x]
             }
         }
         // The sky's color and spread in each small row, over a few rows, carried down below the last.
@@ -100,8 +128,10 @@ nonisolated enum SkyFinder {
             for y in 0..<h { if horizontal[y * w + x] { last = y }; if y - last <= radius { near[y * w + x] = true } }
             last = 10_000
             for y in stride(from: h - 1, through: 0, by: -1) { if horizontal[y * w + x] { last = y }; if last - y <= radius { near[y * w + x] = true } }
-            for y in 0..<min(h, band[x] + 1) { near[y * w + x] = true }
         }
+        // Only the sky's own color counts in the band; near the sky, clear blue does too (not a pale blue shirt below).
+        let close = near
+        for x in 0..<w { for y in 0..<min(h, band[x] + 1) { near[y * w + x] = true } }
 
         var bytes = Data(count: W * H)
         bytes.withUnsafeMutableBytes { raw in
@@ -118,9 +148,12 @@ nonisolated enum SkyFinder {
                     // Sky's color: in full; fading out to a little past the tolerance (part sky, part not).
                     var value = 1 - smoothstep(color.tolerance * 0.75, color.tolerance * 1.35, d)
                     // Clear blue, whatever the rows' color (a cloudy sky's rows are mostly cloud).
-                    if l > 45, abs(a) < 14 { value = max(value, smoothstep(-10, -18, b)) }
+                    if close[y * w + x], l > 45, abs(a) < 14 { value = max(value, smoothstep(-10, -18, b)) }
                     // Clouds in the small sky: bright, nearly neutral and smooth.
-                    if mask[y * w + x], l > 68, (a * a + b * b).squareRoot() < 14, broad[y * w + x] < 2 { value = 1 }
+                    // (Where the model sees sky, a crisp-edged cloud too.)
+                    if mask[y * w + x], l > 68, (a * a + b * b).squareRoot() < 14, broad[y * w + x] < (modelSky?[y * w + x] == true ? 4 : 2) {
+                        value = 1
+                    }
                     if a < -12, b > 8 { value = 0 }   // Foliage.
                     out[i] = UInt8((value * 255).rounded())
                 }

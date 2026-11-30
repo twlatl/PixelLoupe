@@ -838,6 +838,29 @@ struct RangeMasksTests {
         #expect(!sky[60 * width + 20], "not the land")
     }
 
+    @Test("The sky model, once downloaded, decides whether there's sky; without it the sky is found without it")
+    func skyModel() throws {
+        let directory = FileManager.default.temporaryDirectory.appending(path: "RAW-318-sky-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: directory) }
+        // Nowhere to download from and nothing installed: unavailable, and no sky from it.
+        let none = SkyModel(downloadURL: nil, checksum: nil, directory: directory)
+        #expect(none.state == .unavailable && none.identifier == "none")
+        let image = try #require(CIContext().createCGImage(CIImage(color: .blue).cropped(to: CGRect(x: 0, y: 0, width: 64, height: 48)),
+                                                           from: CGRect(x: 0, y: 0, width: 64, height: 48)))
+        #expect(none.sky(in: image) == nil)
+        let configured = SkyModel(downloadURL: URL(string: "https://example.com/Sky.zip"), checksum: "AB", directory: directory)
+        #expect(configured.state == .notDownloaded && configured.file.checksum == "ab")
+        #expect(SkyModel.defaultSkyClass == 187)
+
+        // The model seeing hardly any sky means none, whatever the colors say.
+        let blank = SubjectMatteStore.Matte(width: 448, height: 448, bytes: Data(count: 448 * 448))
+        #expect(SkyFinder.find(in: image, subject: nil, model: blank)?.hasSubject == false)
+        // Seeing it everywhere, the blue frame is sky.
+        let everywhere = SubjectMatteStore.Matte(width: 448, height: 448, bytes: Data(repeating: 255, count: 448 * 448))
+        let sky = try #require(SkyFinder.find(in: image, subject: nil, model: everywhere))
+        #expect(sky.hasSubject && sky.width == 64 && sky.bytes[24 * 64 + 32] > 200)
+    }
+
     @Test("Estimated depth: the sky is farthest, the ground recedes to the horizon, a subject is as far as its foot")
     func estimatesDepth() {
         let width = 40, height = 60

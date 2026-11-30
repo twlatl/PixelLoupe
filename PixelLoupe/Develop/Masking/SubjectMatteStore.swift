@@ -66,8 +66,8 @@ nonisolated final class SubjectMatteStore: @unchecked Sendable {
             switch self {
             case .subject: nil
             case .person: "person"
-            case .sky: "sky-\(SkyFinder.version)"
-            case .depth: "depth-\(DepthMap.version)-sky-\(SkyFinder.version)"
+            case .sky: "sky-\(SkyFinder.version)-\(SkyModel.shared.identifier)"
+            case .depth: "depth-\(DepthMap.version)-sky-\(SkyFinder.version)-\(SkyModel.shared.identifier)"
             case .deviceDepth: "deviceDepth-\(DepthMap.version)"
             }
         }
@@ -76,7 +76,7 @@ nonisolated final class SubjectMatteStore: @unchecked Sendable {
     let directory: URL
     private let detect: @Sendable (CGImage) -> Matte?
     private let detectPeople: @Sendable (CGImage) -> Matte?
-    private let detectSky: @Sendable (CGImage, Matte?) -> Matte?
+    private let detectSky: @Sendable (CGImage, Matte?, Matte?) -> Matte?
     private let estimateDepth: @Sendable (CGImage, Matte?) -> Matte?
     private let lock = NSLock()
     private var mattes: [String: Matte] = [:]
@@ -85,11 +85,12 @@ nonisolated final class SubjectMatteStore: @unchecked Sendable {
     private var finding: [String: DispatchGroup] = [:]
     private static let memoryLimit = 24
 
-    /// `detect` finds the subject in an image, `detectPeople` the people, `detectSky` the sky (given the subject) and
+    /// `detect` finds the subject in an image, `detectPeople` the people, `detectSky` the sky (given the subject and the
+    /// sky model's sky) and
     /// `estimateDepth` the depth (given the sky), or return nil when they couldn't look (which isn't kept, so it's tried again).
     init(directory: URL, detect: @escaping @Sendable (CGImage) -> Matte? = SubjectMatteStore.detectWithVision,
          detectPeople: @escaping @Sendable (CGImage) -> Matte? = SubjectMatteStore.detectPeopleWithVision,
-         detectSky: @escaping @Sendable (CGImage, Matte?) -> Matte? = SkyFinder.find(in:subject:),
+         detectSky: @escaping @Sendable (CGImage, Matte?, Matte?) -> Matte? = SkyFinder.find(in:subject:model:),
          estimateDepth: @escaping @Sendable (CGImage, Matte?) -> Matte? = DepthMap.estimate(in:sky:)) {
         self.directory = directory
         self.detect = detect
@@ -207,7 +208,8 @@ nonisolated final class SubjectMatteStore: @unchecked Sendable {
                 var subjectRequest = request
                 subjectRequest.kind = .subject
                 let subject = find(subjectRequest)
-                return detectSky(image, subject?.hasSubject == true ? subject : nil)
+                // And with the sky model's sky, once it's been downloaded.
+                return detectSky(image, subject?.hasSubject == true ? subject : nil, SkyModel.shared.sky(in: image))
             case .depth:
                 // Estimated with the sky, which is found first (and kept for Sky masks).
                 var skyRequest = request

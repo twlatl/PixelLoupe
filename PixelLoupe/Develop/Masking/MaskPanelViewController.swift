@@ -122,6 +122,11 @@ final class MaskPanelViewController: NSViewController, NSTableViewDataSource, NS
         didSet { if subjectStatus != oldValue { refreshers.forEach { $0() } } }
     }
 
+    /// Where the sky model is (``SkyModel``), for a Sky mask: while it downloads, the panel says so.
+    var skyModelState = SkyModel.shared.state {
+        didSet { if skyModelState != oldValue { refreshers.forEach { $0() } } }
+    }
+
     /// Whether the photo's file has a depth map of its own, for Use Device Depth.
     var hasDeviceDepth = false {
         didSet { if hasDeviceDepth != oldValue { refresh() } }
@@ -408,7 +413,12 @@ final class MaskPanelViewController: NSViewController, NSTableViewDataSource, NS
             case .noSubject: isSky ? "No sky found" : "No subject found"
             case .found: ""
             }
-            status.isHidden = subjectStatus == .found
+            // The sky model on its way: the sky shown is found without it, and is found again when it's here.
+            if isSky, case .downloading(let progress) = skyModelState {
+                let note = "Downloading the sky model (\(Int((progress * 100).rounded()))%)…"
+                status.stringValue = status.stringValue.isEmpty ? note : status.stringValue + " " + note
+            }
+            status.isHidden = status.stringValue.isEmpty
             for slider in sliders { slider.isHidden = subjectStatus == .noSubject }
         }
         detail.addArrangedSubview(subjectControls)
