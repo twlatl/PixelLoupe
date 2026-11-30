@@ -69,6 +69,18 @@ material from others.
 - **License:** [Apache License 2.0](https://github.com/advimman/lama/blob/main/LICENSE).
 - **Changes:** none to the model; the `.mlpackage` is re-zipped as published.
 
+### NAFNet denoising model
+
+- **What:** the model Develop's Denoise runs (RAW-316). It isn't in the app: it's downloaded the first time Denoise is
+  used, from the `models-nafnet-sidd-32-v1` release of this repository (`Denoise-NAFNet-SIDD-32-v1.zip`, checked against
+  the SHA-256 in `Config/Info.plist`), and kept in Application Support.
+- **From:** [NAFNet](https://github.com/megvii-research/NAFNet), "Simple Baselines for Image Restoration", © 2022
+  megvii-model; the NAFNet-SIDD-width32 weights published in its README (trained on the
+  [SIDD](https://abdokamel.github.io/sidd/) smartphone denoising dataset).
+- **License:** [MIT License](https://github.com/megvii-research/NAFNet/blob/main/LICENSE), included in the zip.
+- **Changes:** converted to Core ML by `Scripts/convert-denoise-model.py` (16-bit floats, fixed 512 × 512 input); the
+  network's padding and LayerNorm are rewritten as plain operations so it converts, with the same results.
+
 ## Used but not bundled
 
 - **Adobe camera profiles and presets:** PixelLoupe reads profiles and Lightroom / Camera Raw presets that the user

@@ -47,3 +47,10 @@ tickets use. Where Lightroom has a name for something, PixelLoupe uses it.
   1:1 preview, which PixelLoupe doesn't have yet.
 - **Smart Preview**: a 2560 px Linear DNG stand-in for an original that's offline, so the photo can still be
   edited (`SmartPreviewStore`; see `docs/design/RAW-85-smart-previews.md`).
+
+## Detail
+
+- **Denoise**: AI Denoise (RAW-316), the Develop section under Sharpen. An on-device model takes the noise out of a RAW
+  photo once, as the RAW engine decodes it, and Amount blends it in. The denoised pixels are kept in the app's caches
+  (`DenoiseStore`, ADR 0005), not the catalog. *Not* an Enhanced DNG: Lightroom's Denoise writes a new file;
+  PixelLoupe's doesn't. *Not* Noise Reduction, the RAW engine's own smoothing, which is off while Denoise is on.

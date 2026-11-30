@@ -18,6 +18,8 @@ nonisolated struct PhotoAdjustments: Codable, Equatable, Sendable {
     var selectiveColor = SelectiveColor()
     var noiseReduction = NoiseReduction()
     var sharpen = Sharpen()
+    /// AI Denoise (RAW-316): RAW files only, under Sharpening.
+    var denoise = Denoise()
     var vignette = Vignette()
     var crop = Crop()
     var orientation = Orientation()
@@ -578,6 +580,24 @@ nonisolated struct PhotoAdjustments: Codable, Equatable, Sendable {
         var isActive: Bool { isEnabled && intensity != 0 }
     }
 
+    /// AI Denoise (RAW-316): a Core ML model takes the noise out of a RAW photo once, as decoded, and Amount says how
+    /// much of what it took out stays out. Only the settings are stored; the denoised pixels are kept in a cache
+    /// (``DenoiseStore``).
+    struct Denoise: Codable, Equatable, Sendable {
+        var isEnabled = true
+        /// 0…1 (Lightroom's 0…100); 0 is off.
+        var amount = 0.0
+
+        var isActive: Bool { isEnabled && amount > 0 }
+
+        /// The share of the noise removed at `amount`: all of it at 1, three quarters at Lightroom's default of 50,
+        /// and easing off toward 0, where a little Amount already makes a visible difference.
+        static func strength(_ amount: Double) -> Double {
+            let a = amount.clamped(to: 0...1)
+            return 1 - (1 - a) * (1 - a)
+        }
+    }
+
     /// Rotation and flipping applied on top of the camera's orientation (Photo ▸ Rotate/Flip).
     /// The photo is mirrored horizontally first (if `isMirrored`), then turned counterclockwise by
     /// `quarterTurns` × 90°.
@@ -693,7 +713,7 @@ nonisolated extension PhotoAdjustments {
 
     private enum CodingKeys: String, CodingKey {
         case light, color, blackAndWhite, redEye, whiteBalance, curves, levels, definition
-        case selectiveColor, noiseReduction, sharpen, vignette, crop, orientation, lens, presence, effects, transform, profile, calibration, portraitLighting, rimLight
+        case selectiveColor, noiseReduction, sharpen, denoise, vignette, crop, orientation, lens, presence, effects, transform, profile, calibration, portraitLighting, rimLight
         case masks, spots, redEyes, blemishRemoval
     }
 
@@ -715,6 +735,7 @@ nonisolated extension PhotoAdjustments {
         selectiveColor = try decode(.selectiveColor, selectiveColor)
         noiseReduction = try decode(.noiseReduction, noiseReduction)
         sharpen = try decode(.sharpen, sharpen)
+        denoise = try decode(.denoise, denoise)
         vignette = try decode(.vignette, vignette)
         crop = try decode(.crop, crop)
         orientation = try decode(.orientation, orientation)
@@ -904,6 +925,17 @@ nonisolated extension PhotoAdjustments.Sharpen {
         try container.encode(radius, forKey: .radius)
         try container.encode(detail, forKey: .detail)
         try container.encode(masking, forKey: .masking)
+    }
+}
+
+nonisolated extension PhotoAdjustments.Denoise {
+    private enum CodingKeys: String, CodingKey { case isEnabled, amount }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.init()
+        isEnabled = try container.decodeIfPresent(Bool.self, forKey: .isEnabled) ?? isEnabled
+        amount = try container.decodeIfPresent(Double.self, forKey: .amount) ?? amount
     }
 }
 

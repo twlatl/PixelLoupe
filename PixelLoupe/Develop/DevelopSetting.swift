@@ -9,7 +9,7 @@ nonisolated enum DevelopSetting: String, CaseIterable, Codable, Sendable {
     case toneCurve, levels, definition
     case colorMixer, colorGrading
     case blackAndWhite
-    case sharpening, noiseReduction
+    case sharpening, noiseReduction, denoise
     case lensCorrections, transform
     case vignette, grain
     case portraitLighting, rimLight
@@ -40,6 +40,7 @@ nonisolated enum DevelopSetting: String, CaseIterable, Codable, Sendable {
         case .blackAndWhite: "Black & White"
         case .sharpening: "Sharpening"
         case .noiseReduction: "Noise Reduction"
+        case .denoise: "Denoise"
         case .lensCorrections: "Lens Corrections"
         case .transform: "Transform"
         case .vignette: "Vignette"
@@ -71,7 +72,7 @@ nonisolated enum DevelopSetting: String, CaseIterable, Codable, Sendable {
         Group(title: "Tone", settings: [.toneCurve, .levels, .definition]),
         Group(title: "Color", settings: [.colorMixer, .colorGrading]),
         Group(title: "Black & White", settings: [.blackAndWhite]),
-        Group(title: "Detail", settings: [.sharpening, .noiseReduction]),
+        Group(title: "Detail", settings: [.sharpening, .noiseReduction, .denoise]),
         Group(title: "Lens Corrections", settings: [.lensCorrections]),
         Group(title: "Transform", settings: [.transform]),
         Group(title: "Effects", settings: [.vignette, .grain]),
@@ -121,6 +122,7 @@ nonisolated enum DevelopSetting: String, CaseIterable, Codable, Sendable {
             case .blackAndWhite: copy(\.blackAndWhite)
             case .sharpening: copy(\.sharpen)
             case .noiseReduction: copy(\.noiseReduction)
+            case .denoise: copy(\.denoise)
             case .lensCorrections: copy(\.lens)
             case .transform: copy(\.transform)
             case .vignette: copy(\.vignette)
