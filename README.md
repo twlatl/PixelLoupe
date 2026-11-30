@@ -738,8 +738,8 @@ pointer into an eyedropper: click the photo to sample one spot, or drag a rectan
 selects colors near the sample (a swatch of it shows beside the title; ⇧-click adds up to five colors), and Refine (0–100)
 narrows or widens the range. Luminance and Depth Range set a range around what was sampled on a range bar: its box's
 handles set what's selected in full, the triangles under it how far the selection falls off, and dragging the box moves the
-whole range; the numbers either side read falloff/full, from 0 to 100. Before sampling, Luminance Range affects the
-highlights most and the shadows least, and Depth Range everything. Show Luminance Map and Show Depth Map show the map in
+whole range; the numbers either side read falloff/full, from 0 to 100. Nothing is selected until the eyedropper samples
+the photo. Show Luminance Map and Show Depth Map show the map in
 place of the photo, with the selection in red. Depth comes from the depth map the camera saved in the file when it has one
 and Use Device Depth is on; otherwise it's estimated from the photo (the sky farthest, the ground receding to the horizon,
 each subject Vision finds as far as where it stands). Invert flips any of them. People masks aren't available yet; a Lightroom import brings in linear and radial gradients (the old graduated and radial filters and the newer

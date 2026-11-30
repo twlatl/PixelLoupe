@@ -593,11 +593,8 @@ struct RangeMasksTests {
     @Test("A range is full between its inner ends and falls off smoothly to its outer ones")
     func rangeWeights() {
         #expect(Range.all.weight(0) == 1 && Range.all.weight(0.5) == 1 && Range.all.weight(1) == 1)
-        // Until sampled, Luminance Range affects the highlights most and the shadows least, smoothly between.
-        let unsampled = PhotoAdjustments.LuminanceRange().range
-        let levels = stride(from: 0.0, through: 1.0, by: 0.1).map(unsampled.weight)
-        #expect(levels.first == 0 && levels.last == 1 && abs(unsampled.weight(0.5) - 0.5) < 1e-9)
-        #expect(zip(levels, levels.dropFirst()).allSatisfy { $0 < $1 }, "rises all the way: \(levels)")
+        // Nothing is selected until the eyedropper samples the photo.
+        #expect(PhotoAdjustments.LuminanceRange().range == nil && PhotoAdjustments.DepthRange().range == nil)
 
         let range = Range(lower: 0.2, lowerFull: 0.4, upperFull: 0.6, upper: 0.7)
         #expect(range.weight(0.1) == 0 && range.weight(0.5) == 1 && range.weight(0.8) == 0)
@@ -623,18 +620,22 @@ struct RangeMasksTests {
     func luminanceRange() throws {
         let photo = halves((0.15, 0.15, 0.15), (0.85, 0.85, 0.85))
         let sources = LocalAdjustmentRenderer.Sources(photo: photo)
-        // Until sampled: the light half far more than the dark one.
-        let unsampled = mask(.luminanceRange(.init()))
-        let dark = value(unsampled, 20, sources: sources), light = value(unsampled, 180, sources: sources)
-        #expect(dark < 0.2 && light > 0.8, "dark \(dark) light \(light)")
-        // The kernel agrees with the model's weight for that level.
+        // Until sampled: nothing (and inverted, everything).
+        var unsampled = mask(.luminanceRange(.init()))
+        #expect(value(unsampled, 20, sources: sources) == 0 && value(unsampled, 180, sources: sources) == 0)
+        unsampled.setInverted(true)
+        #expect(value(unsampled, 180, sources: sources) == 1)
+        // The kernel agrees with the model's weight for a level in a range's falloff.
         let level = RangeMaskRenderer.luminanceLevels(fromLinearRGBA: linearPixels(photo, CGRect(x: 180, y: 50, width: 1, height: 1)))[0]
-        #expect(abs(Double(light) - PhotoAdjustments.LuminanceRange().range.weight(level)) < 0.02)
         #expect(abs(level - 0.88) < 0.02, "L* of 85% gray: \(level)")
+        let falloff = Range(lower: 0.7, lowerFull: 0.95, upperFull: 1, upper: 1)
+        let weight = value(mask(.luminanceRange(.init(range: falloff))), 180, sources: sources)
+        #expect(weight > 0.1 && weight < 0.9 && abs(Double(weight) - falloff.weight(level)) < 0.02, "\(weight)")
 
         // Sampling the dark half selects it and not the light one.
         let levels = RangeMaskRenderer.luminanceLevels(fromLinearRGBA: linearPixels(photo, CGRect(x: 10, y: 10, width: 20, height: 20)))
-        let sampled = mask(.luminanceRange(.init(range: try #require(RangeMaskRenderer.range(sampling: levels)))))
+        let range: Range = try #require(RangeMaskRenderer.range(sampling: levels))
+        let sampled = mask(.luminanceRange(.init(range: range)))
         #expect(value(sampled, 20, sources: sources) > 0.99 && value(sampled, 180, sources: sources) < 0.01)
 
         // The map Show Luminance Map shows.
@@ -690,6 +691,7 @@ struct RangeMasksTests {
         let device = estimated.transformed(by: CGAffineTransform(scaleX: -0.5, y: 0.5).translatedBy(x: -extent.width, y: 0))
         let middle = PhotoAdjustments.DepthRange(range: .sampled(low: 0.5, high: 0.5), usesDeviceDepth: false)
         let sources = LocalAdjustmentRenderer.Sources(depth: estimated, deviceDepth: device)
+        #expect(value(mask(.depthRange(.init())), 100, sources: sources) == 0, "nothing until sampled")
         #expect(value(mask(.depthRange(middle)), 100, sources: sources) > 0.99)
         #expect(value(mask(.depthRange(middle)), 10, sources: sources) < 0.01 && value(mask(.depthRange(middle)), 190, sources: sources) < 0.01)
 
@@ -902,7 +904,12 @@ struct RangeMasksTests {
         let deviceDepth = try #require(subview("maskUseDeviceDepth", of: NSButton.self, in: rangeControls))
         let rangeInfo = try #require(subview("rangeInfo", of: NSTextField.self, in: rangeControls))
         #expect(colorControls.isHidden && !rangeControls.isHidden)
-        #expect(lower.stringValue == "0/100" && upper.stringValue == "100/100")
+        // Nothing to edit until the eyedropper samples the photo.
+        #expect(lower.stringValue == "0/0" && upper.stringValue == "100/100" && !bar.isEnabled)
+        var sampledLuminance = luminance
+        sampledLuminance.components = [.init(shape: .luminanceRange(.init(range: .init(lower: 0.2, lowerFull: 0.3, upperFull: 0.4, upper: 0.6))))]
+        panel.display(masks: [sampled, sampledLuminance, depth, sky], selecting: luminance.id)
+        #expect(lower.stringValue == "20/30" && upper.stringValue == "40/60" && bar.isEnabled)
         #expect(showMap.title == "Show Luminance Map" && deviceDepth.isHidden)
         #expect(rangeInfo.stringValue == "Click anywhere to sample luminance. To remove areas, create a subtract tool.")
         let moved = Range(lower: 0.1, lowerFull: 0.2, upperFull: 0.5, upper: 0.7)

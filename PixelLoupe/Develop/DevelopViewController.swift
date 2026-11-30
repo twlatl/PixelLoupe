@@ -2644,7 +2644,7 @@ final class DevelopViewController: NSViewController, MTKViewDelegate {
                         if selectedMask.needs.contains(.pixels) { sources.photo = source.maskedImage(with: adjustments, scale: scale) }
                     }
                     // Show Luminance Map / Show Depth Map: the map in place of the photo.
-                    if showsMaskMap, let shape = selectedMask?.components.first?.shape, shape.range != nil {
+                    if showsMaskMap, let shape = selectedMask?.components.first?.shape, shape.isLevelRange {
                         let map: CIImage? = switch shape {
                         case .luminanceRange: sources.photo.flatMap(RangeMaskRenderer.luminanceMap)
                         case .depthRange(let depth): (depth.usesDeviceDepth ? sources.deviceDepth ?? sources.depth : sources.depth)

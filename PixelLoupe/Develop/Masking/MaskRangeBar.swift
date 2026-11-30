@@ -8,6 +8,9 @@ final class MaskRangeBar: NSControl {
     var range = PhotoAdjustments.RangeSelection.all {
         didSet { if range != oldValue { needsDisplay = true; updateAccessibilityValue() } }
     }
+    override var isEnabled: Bool {
+        didSet { needsDisplay = true }
+    }
     /// While dragging (`isFinal` false), and once when let go.
     var onChange: ((_ range: PhotoAdjustments.RangeSelection, _ isFinal: Bool) -> Void)?
 
@@ -47,6 +50,8 @@ final class MaskRangeBar: NSControl {
     // MARK: Drawing
 
     override func draw(_ dirtyRect: NSRect) {
+        // Dimmed until there's a range to edit.
+        if !isEnabled { NSGraphicsContext.current?.cgContext.setAlpha(0.5) }
         let bar = barRect
         let range = range.normalized
         let outline = NSBezierPath(roundedRect: bar, xRadius: 3, yRadius: 3)

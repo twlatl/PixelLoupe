@@ -530,12 +530,14 @@ final class MaskPanelViewController: NSViewController, NSTableViewDataSource, NS
             guard let self else { return }
             let shape = selected?.components.first?.shape
             let depth: PhotoAdjustments.DepthRange? = if case .depthRange(let depth)? = shape { depth } else { nil }
-            guard let range = shape?.range else {
+            guard shape?.isLevelRange == true else {
                 rangeControls.isHidden = true
                 return
             }
             rangeControls.isHidden = false
-            rangeBar.range = range
+            // Until the eyedropper samples the photo, the whole scale, and nothing to drag.
+            rangeBar.range = shape?.range ?? .all
+            rangeBar.isEnabled = isEditingEnabled && shape?.range != nil
             rangeBar.setAccessibilityLabel(depth == nil ? "Luminance Range" : "Depth Range")
             // Depth goes from near (dark) to far (light), as the depth map shows it.
             lowerLabel?.stringValue = rangeBar.lowerLabel
@@ -725,7 +727,10 @@ final class MaskPanelViewController: NSViewController, NSTableViewDataSource, NS
     private func setControlsEnabled(_ enabled: Bool, in view: NSView) {
         for subview in view.subviews {
             // Use Device Depth only for a file with a depth map of its own.
-            if let control = subview as? NSControl, control !== table { control.isEnabled = enabled && (control !== deviceDepthCheckbox || hasDeviceDepth) }
+            if let control = subview as? NSControl, control !== table {
+                control.isEnabled = enabled && (control !== deviceDepthCheckbox || hasDeviceDepth)
+                    && (control !== rangeBar || selected?.components.first?.shape.range != nil)
+            }
             setControlsEnabled(enabled, in: subview)
         }
     }

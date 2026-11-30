@@ -135,7 +135,15 @@ nonisolated extension PhotoAdjustments {
             }
         }
 
-        /// A Luminance or Depth Range shape's range.
+        /// Whether it's a Luminance or Depth Range shape, edited on the range bar.
+        var isLevelRange: Bool {
+            switch self {
+            case .luminanceRange, .depthRange: true
+            default: false
+            }
+        }
+
+        /// A Luminance or Depth Range shape's range, once something has been sampled.
         var range: RangeSelection? {
             switch self {
             case .luminanceRange(let luminance): luminance.range
@@ -245,17 +253,14 @@ nonisolated extension PhotoAdjustments {
         }
     }
 
-    /// A Luminance Range mask. Until something is sampled it affects the highlights most and the shadows least,
-    /// with a smooth falloff through the midtones.
+    /// A Luminance Range mask: a range of the photo's luminance, 0 black to 1 white. Nothing until sampled.
     struct LuminanceRange: Codable, Hashable, Sendable {
-        var range = LuminanceRange.unsampled
-
-        static let unsampled = RangeSelection(lower: 0, lowerFull: 1, upperFull: 1, upper: 1)
+        var range: RangeSelection?
     }
 
-    /// A Depth Range mask: a range of the photo's depth, 0 nearest to 1 farthest. Everything until sampled.
+    /// A Depth Range mask: a range of the photo's depth, 0 nearest to 1 farthest. Nothing until sampled.
     struct DepthRange: Codable, Hashable, Sendable {
-        var range = RangeSelection.all
+        var range: RangeSelection?
         /// Use the depth map the camera saved in the file (Use Device Depth) when it has one; otherwise, or off, the
         /// depth estimated from the photo.
         var usesDeviceDepth = true

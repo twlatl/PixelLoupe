@@ -144,10 +144,13 @@ nonisolated enum LocalAdjustmentRenderer {
             // Nothing sampled yet selects nothing.
             return sources.photo.map { RangeMaskRenderer.colorRange(range, photo: placed($0, in: extent)) ?? black(extent) }
         case .luminanceRange(let luminance):
-            return sources.photo.flatMap { RangeMaskRenderer.luminanceRange(luminance.range, photo: placed($0, in: extent)) }
+            // Nothing sampled yet selects nothing (so an inverted one selects everything).
+            guard let range = luminance.range else { return black(extent) }
+            return sources.photo.flatMap { RangeMaskRenderer.luminanceRange(range, photo: placed($0, in: extent)) }
         case .depthRange(let depth):
+            guard let range = depth.range else { return black(extent) }
             let map = depth.usesDeviceDepth ? sources.deviceDepth ?? sources.depth : sources.depth
-            return map.flatMap { RangeMaskRenderer.range(depth.range, of: placed($0, in: extent)) }
+            return map.flatMap { RangeMaskRenderer.range(range, of: placed($0, in: extent)) }
         }
     }
 
