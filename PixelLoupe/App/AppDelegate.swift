@@ -4,6 +4,8 @@ import UniformTypeIdentifiers
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private var catalogWindowController: CatalogWindowController?
+    /// Photos opened from the Finder before a catalog was open, imported once one is.
+    private var pendingImportURLs: [URL] = []
     private var watermarkEditor: WatermarkEditorWindowController?
     private var welcomeWindowController: WelcomeWindowController?
     private var newCatalogController: NewCatalogWindowController?
@@ -49,6 +51,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if let url = urls.first(where: CatalogPackage.isCatalog) {
             openCatalog(at: url)
         }
+        // RAW files opened from the Finder (RAW-320: PixelLoupe is registered as a RAW editor) open the
+        // import window with them, as in Lightroom; before a catalog is open, once one is.
+        let photos = Self.photosToImport(urls)
+        guard !photos.isEmpty else { return }
+        if let catalogWindowController {
+            NSApp.activate()
+            catalogWindowController.showImportWindow(source: ImportWindowSource(urls: photos))
+        } else {
+            pendingImportURLs += photos
+        }
+    }
+
+    /// Opened files that are photos to import (not catalogs).
+    static func photosToImport(_ urls: [URL]) -> [URL] {
+        urls.filter { !CatalogPackage.isCatalog($0) && SupportedImageTypes.isSupported($0) }
     }
 
     /// Settings ▸ Import ▸ Open the import window when a memory card is inserted.
@@ -254,6 +271,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         controller.fillScreen()
         controller.showWindow(nil)
         controller.restoreSecondaryWindow()
+        if !pendingImportURLs.isEmpty {
+            controller.showImportWindow(source: ImportWindowSource(urls: pendingImportURLs))
+            pendingImportURLs = []
+        }
 
         welcomeWindowController?.close()
         welcomeWindowController = nil
