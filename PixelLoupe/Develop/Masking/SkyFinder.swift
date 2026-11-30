@@ -1,5 +1,6 @@
 import CoreGraphics
 import Foundation
+import Vision
 
 /// Finds the sky in a photo for Sky masks (RAW-318). Vision has no sky segmentation, so this looks for it the way
 /// a person would: smooth, fairly bright color that reaches the top of the frame, grown downward from there while
@@ -10,54 +11,72 @@ import Foundation
 /// It looks at a small copy of the photo (`workingLongEdge`), so it takes a few tens of milliseconds.
 nonisolated enum SkyFinder {
     /// Part of the cache key: change it when the way the sky is found changes, so old mattes aren't kept.
-    static let version = 1
-    static let workingLongEdge = 384
+    static let version = 2
+    static let workingLongEdge = 640
     /// Less sky than this share of the frame counts as none.
     static let minimumShare = 0.02
 
     /// The sky in `image` as a matte the image's size, `.noSubject` when there's none, or nil if it couldn't look.
-    @Sendable static func find(in image: CGImage) -> SubjectMatteStore.Matte? {
+    /// `subject` is what Vision found as the photo's subject (``SubjectMatteStore``): never sky, even where it looks
+    /// like it (a blown-out white dome against white clouds).
+    @Sendable static func find(in image: CGImage, subject: SubjectMatteStore.Matte?) -> SubjectMatteStore.Matte? {
+        // A photo Vision doesn't see sky in has none: a pale wall or a canopy along the top isn't sky.
+        if skyConfidence(image).map({ $0 < minimumConfidence }) == true { return .noSubject }
         guard let small = Pixels(image, longEdge: workingLongEdge) else { return nil }
-        let mask = skyMask(small)
+        let excluded = subject.flatMap { SubjectMatteStore.scaled($0, width: small.width, height: small.height) }?.bytes.map { $0 >= 128 }
+        let mask = skyMask(small, excluding: excluded)
         let covered = mask.reduce(0) { $0 + ($1 ? 1 : 0) }
         guard Double(covered) >= Double(mask.count) * minimumShare else { return .noSubject }
         return refined(mask, width: small.width, height: small.height, onto: image)
     }
 
-    /// Which pixels of `pixels` are sky.
-    static func skyMask(_ pixels: Pixels) -> [Bool] {
+    /// How sure Vision's image classifier is that `image` shows sky (or clouds, or a sunrise or sunset), 0…1; nil if
+    /// it couldn't look. Photos with sky score about 0.5 and up, those without about 0.
+    static func skyConfidence(_ image: CGImage) -> Float? {
+        let request = VNClassifyImageRequest()
+        guard (try? VNImageRequestHandler(cgImage: image).perform([request])) != nil, let results = request.results else { return nil }
+        let labels: Set<String> = ["sky", "blue_sky", "cloudy", "sunset_sunrise"]
+        return results.filter { labels.contains($0.identifier) }.map(\.confidence).max() ?? 0
+    }
+
+    /// Below this, Vision doesn't see sky in the photo.
+    static let minimumConfidence: Float = 0.1
+
+    /// Which pixels of `pixels` are sky, in three steps:
+    ///
+    /// 1. **The open sky**: smooth, fairly bright color along the top of the frame, grown while the color changes
+    ///    only gradually. This is what the sky looks like in this photo, row by row (lighter toward the horizon).
+    /// 2. **Sky seen through things**: any smooth pixel close to that color, in the open sky's rows or a little below
+    ///    them, wherever it is: between palm fronds, wires, strings of flags.
+    /// 3. **Clouds**: bright, nearly neutral areas, smooth across a wider window (not a busy surface like a dome's
+    ///    facets), joined to the sky.
+    static func skyMask(_ pixels: Pixels, excluding excluded: [Bool]? = nil) -> [Bool] {
         let width = pixels.width, height = pixels.height, count = width * height
+        let excluded = excluded?.count == count ? excluded! : [Bool](repeating: false, count: count)
         let lab = pixels.lab
-        let texture = Self.texture(lab, width: width, height: height)
+        let gradient = Self.gradient(lab, width: width, height: height)
+        let fine = GuidedMatte.box(gradient, width: width, height: height, radius: 1)
+        let broad = GuidedMatte.box(gradient, width: width, height: height, radius: max(2, width / 160))
         func distance(_ i: Int, _ j: Int) -> Float {
             let dl = lab[i * 3] - lab[j * 3], da = lab[i * 3 + 1] - lab[j * 3 + 1], db = lab[i * 3 + 2] - lab[j * 3 + 2]
             return (dl * dl + da * da + db * db).squareRoot()
         }
-        // Could be sky: not dark, smooth, and not foliage green.
-        var candidate = [Bool](repeating: false, count: count)
-        for i in 0..<count {
-            let l = lab[i * 3], a = lab[i * 3 + 1], b = lab[i * 3 + 2]
-            let foliage = a < -12 && b > 8
-            candidate[i] = l > 22 && texture[i] < 3.5 && !foliage
-        }
+        func isFoliage(_ i: Int) -> Bool { lab[i * 3 + 1] < -12 && lab[i * 3 + 2] > 8 }
 
-        // Seeds: the smooth candidates along the top of the frame.
+        // 1. The open sky, grown from the smooth candidates along the top.
         var sky = [Bool](repeating: false, count: count)
+        let candidate = (0..<count).map { lab[$0 * 3] > 22 && fine[$0] < 3.5 && !isFoliage($0) && !excluded[$0] }
         var queue: [Int] = []
-        let seedRows = max(2, height / 40)
-        for y in 0..<seedRows {
+        for y in 0..<max(2, height / 40) {
             for x in 0..<width where candidate[y * width + x] {
                 sky[y * width + x] = true
                 queue.append(y * width + x)
             }
         }
         guard queue.count >= width / 8 else { return sky.map { _ in false } }
-
-        // The seeds' average color: grown pixels may drift from it gradually, but not far in hue.
         var mean: (a: Float, b: Float) = (0, 0)
         for i in queue { mean.a += lab[i * 3 + 1]; mean.b += lab[i * 3 + 2] }
         mean = (mean.a / Float(queue.count), mean.b / Float(queue.count))
-
         var head = 0
         while head < queue.count {
             let i = queue[head]
@@ -67,39 +86,91 @@ nonisolated enum SkyFinder {
                 guard nx >= 0, nx < width, ny >= 0, ny < height else { continue }
                 let j = ny * width + nx
                 guard !sky[j], candidate[j], distance(i, j) < 4.5 else { continue }
-                let hue = ((lab[j * 3 + 1] - mean.a) * (lab[j * 3 + 1] - mean.a) + (lab[j * 3 + 2] - mean.b) * (lab[j * 3 + 2] - mean.b)).squareRoot()
-                guard hue < 45 else { continue }
+                let da = lab[j * 3 + 1] - mean.a, db = lab[j * 3 + 2] - mean.b
+                guard (da * da + db * db).squareRoot() < 45 else { continue }
                 sky[j] = true
                 queue.append(j)
             }
         }
 
-        // Gaps the growing couldn't reach: sky seen through branches, or a cloud with a crisp edge. A smooth pixel
-        // whose color matches the sky found in its rows, above the lowest sky in its column, is sky too.
-        var rowColor = [(l: Float, a: Float, b: Float, n: Float)](repeating: (0, 0, 0, 0), count: height)
+        // The open sky's color in each row, smoothed over a few rows; below its last row, its last.
+        var sums = [(l: Float, a: Float, b: Float, n: Float)](repeating: (0, 0, 0, 0), count: height)
         var lowest = [Int](repeating: -1, count: width)
         for y in 0..<height {
             for x in 0..<width where sky[y * width + x] {
                 let i = y * width + x
-                rowColor[y].l += lab[i * 3]; rowColor[y].a += lab[i * 3 + 1]; rowColor[y].b += lab[i * 3 + 2]; rowColor[y].n += 1
+                sums[y].l += lab[i * 3]; sums[y].a += lab[i * 3 + 1]; sums[y].b += lab[i * 3 + 2]; sums[y].n += 1
                 lowest[x] = y
             }
         }
+        let reach = max(3, height / 40)
+        var rowColor = [(l: Float, a: Float, b: Float)?](repeating: nil, count: height)
         for y in 0..<height {
-            // The sky's color over a few rows around this one.
             var sum: (l: Float, a: Float, b: Float, n: Float) = (0, 0, 0, 0)
-            for r in max(0, y - 6)...min(height - 1, y + 6) {
-                sum.l += rowColor[r].l; sum.a += rowColor[r].a; sum.b += rowColor[r].b; sum.n += rowColor[r].n
+            for r in max(0, y - reach)...min(height - 1, y + reach) {
+                sum.l += sums[r].l; sum.a += sums[r].a; sum.b += sums[r].b; sum.n += sums[r].n
             }
-            guard sum.n >= 4 else { continue }
-            let color = (l: sum.l / sum.n, a: sum.a / sum.n, b: sum.b / sum.n)
-            for x in 0..<width where !sky[y * width + x] && y <= lowest[x] && texture[y * width + x] < 6 {
+            if sum.n >= 4 { rowColor[y] = (sum.l / sum.n, sum.a / sum.n, sum.b / sum.n) }
+        }
+        for y in 1..<height where rowColor[y] == nil { rowColor[y] = rowColor[y - 1] }
+
+        // How far down the sky can be seen: below the open sky in each column (and its neighbors, so sky between
+        // fronds beside it counts), and a little further.
+        let spread = max(1, width / 10), margin = height / 5
+        var lowestNear = [Int](repeating: -1, count: width)
+        for x in 0..<width {
+            for n in max(0, x - spread)...min(width - 1, x + spread) { lowestNear[x] = max(lowestNear[x], lowest[n]) }
+        }
+
+        // 2. Sky seen through things, and 3. clouds, wherever they join the sky (or each other's sky).
+        var reachable = [Bool](repeating: false, count: count)
+        var isCloud = [Bool](repeating: false, count: count)
+        for y in 0..<height {
+            for x in 0..<width {
                 let i = y * width + x
-                let dl = lab[i * 3] - color.l, da = lab[i * 3 + 1] - color.a, db = lab[i * 3 + 2] - color.b
-                if (dl * dl * 0.25 + da * da + db * db).squareRoot() < 7 { sky[i] = true }
+                guard !sky[i], !excluded[i], lowestNear[x] >= 0, y <= lowestNear[x] + margin, let color = rowColor[y] else { continue }
+                let l = lab[i * 3], a = lab[i * 3 + 1], b = lab[i * 3 + 2]
+                let dl = (l - color.l) * 0.4, da = a - color.a, db = b - color.b
+                // The open sky's color in this row, or (lower down, where a clear sky pales toward the horizon) any
+                // clear blue.
+                let matchesRow = (dl * dl + da * da + db * db).squareRoot() < 11
+                let clearBlue = l > 45 && b < -15 && abs(a) < 14
+                if fine[i] < 6, !isFoliage(i), matchesRow || clearBlue {
+                    reachable[i] = true
+                } else if l > 68, (a * a + b * b).squareRoot() < 14, b < 6, broad[i] < 1.2 {
+                    reachable[i] = true
+                    isCloud[i] = true
+                }
+            }
+        }
+        // Sky-colored patches count where they're big enough to be sky and not a speck of something blue; clouds only
+        // where they touch the sky (a white wall below it doesn't).
+        var seen = [Bool](repeating: false, count: count)
+        let minimumPatch = max(4, count / 20_000)
+        for start in 0..<count where reachable[start] && !seen[start] {
+            var region = [start], head = 0, touchesSky = false, clouds = 0
+            seen[start] = true
+            while head < region.count {
+                let i = region[head]
+                head += 1
+                if isCloud[i] { clouds += 1 }
+                let x = i % width, y = i / width
+                for (nx, ny) in [(x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1)] {
+                    guard nx >= 0, nx < width, ny >= 0, ny < height else { continue }
+                    let j = ny * width + nx
+                    if sky[j] { touchesSky = true }
+                    guard reachable[j], !seen[j] else { continue }
+                    seen[j] = true
+                    region.append(j)
+                }
+            }
+            let isAllCloud = clouds == region.count
+            if touchesSky || (!isAllCloud && region.count >= minimumPatch) {
+                for i in region where touchesSky || !isCloud[i] { sky[i] = true }
             }
         }
         fillSmallHoles(&sky, width: width, height: height, lab: lab)
+        for i in 0..<count where excluded[i] { sky[i] = false }
         return sky
     }
 
@@ -132,8 +203,8 @@ nonisolated enum SkyFinder {
         }
     }
 
-    /// How busy the photo is around each pixel: the lightness gradient (Sobel), averaged over a few pixels.
-    static func texture(_ lab: [Float], width: Int, height: Int) -> [Float] {
+    /// How sharply the lightness changes at each pixel (Sobel), in L per pixel.
+    static func gradient(_ lab: [Float], width: Int, height: Int) -> [Float] {
         var gradient = [Float](repeating: 0, count: width * height)
         func l(_ x: Int, _ y: Int) -> Float { lab[(min(height - 1, max(0, y)) * width + min(width - 1, max(0, x))) * 3] }
         for y in 0..<height {
@@ -143,7 +214,7 @@ nonisolated enum SkyFinder {
                 gradient[y * width + x] = (gx * gx + gy * gy).squareRoot() / 8
             }
         }
-        return GuidedMatte.box(gradient, width: width, height: height, radius: 2)
+        return gradient
     }
 
     /// The small mask enlarged to `image`'s size and pulled onto its edges.

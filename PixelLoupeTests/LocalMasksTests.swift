@@ -782,12 +782,15 @@ struct RangeMasksTests {
                 if y < skyRows {
                     lab += [55 + 15 * Float(y) / Float(max(skyRows, 1)), -4, -32]
                 } else {
-                    lab += [(x + y) % 2 == 0 ? 28 : 52, 4, 22]
+                    lab += land(x, y)
                 }
             }
         }
         return .init(width: width, height: height, lab: lab)
     }
+
+    /// Busy brown land: lightness varying from pixel to pixel.
+    private func land(_ x: Int, _ y: Int) -> [Float] { [Float(24 + ((x * 7 + y * 13) % 5) * 9), 4, 22] }
 
     @Test("The sky is the smooth color reaching down from the top, not the busy land below it")
     func findsSky() {
@@ -800,6 +803,39 @@ struct RangeMasksTests {
         // No smooth top: no sky.
         let busy = landscape(skyRows: 0)
         #expect(!SkyFinder.skyMask(busy).contains(true))
+
+        // The subject is never sky, even where it looks like it (a white dome against the clouds).
+        var subject = [Bool](repeating: false, count: pixels.width * pixels.height)
+        for y in 5..<12 { for x in 20..<30 { subject[y * pixels.width + x] = true } }
+        let around = SkyFinder.skyMask(pixels, excluding: subject)
+        #expect(!around[8 * pixels.width + 25] && around[8 * pixels.width + 5])
+    }
+
+    @Test("Sky seen past things that break it up, and clear blue lower down, count; bright neutral clouds join it")
+    func findsSkyBeyondGaps() {
+        // Open sky over the top 30 rows with a white cloud in it, a busy line across rows 30–31 (wires, a string of
+        // flags), paler blue below it to row 44, then land.
+        let width = 120, height = 80
+        var lab = [Float]()
+        for y in 0..<height {
+            for x in 0..<width {
+                if y < 30 {
+                    let isCloud = (4..<14).contains(y) && (50..<80).contains(x)
+                    lab += isCloud ? [96, -1, -2] : [58, -2, -40]
+                } else if y < 32 {
+                    lab += [x % 3 == 0 ? 20 : 60, 10, 10]
+                } else if y < 44 {
+                    lab += [76, -6, -26]
+                } else {
+                    lab += land(x, y)
+                }
+            }
+        }
+        let sky = SkyFinder.skyMask(.init(width: width, height: height, lab: lab))
+        #expect(sky[5 * width + 20], "open sky")
+        #expect(sky[9 * width + 65], "the cloud in it")
+        #expect(sky[36 * width + 20] && sky[40 * width + 100], "the paler sky past the line")
+        #expect(!sky[60 * width + 20], "not the land")
     }
 
     @Test("Estimated depth: the sky is farthest, the ground recedes to the horizon, a subject is as far as its foot")

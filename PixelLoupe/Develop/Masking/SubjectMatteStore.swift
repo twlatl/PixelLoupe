@@ -76,7 +76,7 @@ nonisolated final class SubjectMatteStore: @unchecked Sendable {
     let directory: URL
     private let detect: @Sendable (CGImage) -> Matte?
     private let detectPeople: @Sendable (CGImage) -> Matte?
-    private let detectSky: @Sendable (CGImage) -> Matte?
+    private let detectSky: @Sendable (CGImage, Matte?) -> Matte?
     private let estimateDepth: @Sendable (CGImage, Matte?) -> Matte?
     private let lock = NSLock()
     private var mattes: [String: Matte] = [:]
@@ -85,11 +85,11 @@ nonisolated final class SubjectMatteStore: @unchecked Sendable {
     private var finding: [String: DispatchGroup] = [:]
     private static let memoryLimit = 24
 
-    /// `detect` finds the subject in an image, `detectPeople` the people, `detectSky` the sky and `estimateDepth` the
-    /// depth (given the sky), or return nil when they couldn't look (which isn't kept, so it's tried again).
+    /// `detect` finds the subject in an image, `detectPeople` the people, `detectSky` the sky (given the subject) and
+    /// `estimateDepth` the depth (given the sky), or return nil when they couldn't look (which isn't kept, so it's tried again).
     init(directory: URL, detect: @escaping @Sendable (CGImage) -> Matte? = SubjectMatteStore.detectWithVision,
          detectPeople: @escaping @Sendable (CGImage) -> Matte? = SubjectMatteStore.detectPeopleWithVision,
-         detectSky: @escaping @Sendable (CGImage) -> Matte? = SkyFinder.find(in:),
+         detectSky: @escaping @Sendable (CGImage, Matte?) -> Matte? = SkyFinder.find(in:subject:),
          estimateDepth: @escaping @Sendable (CGImage, Matte?) -> Matte? = DepthMap.estimate(in:sky:)) {
         self.directory = directory
         self.detect = detect
@@ -202,7 +202,12 @@ nonisolated final class SubjectMatteStore: @unchecked Sendable {
             switch request.kind {
             case .subject: return detect(image)
             case .person: return detectPeople(image)
-            case .sky: return detectSky(image)
+            case .sky:
+                // Found with the subject, which is never sky (found first, and kept for Subject masks).
+                var subjectRequest = request
+                subjectRequest.kind = .subject
+                let subject = find(subjectRequest)
+                return detectSky(image, subject?.hasSubject == true ? subject : nil)
             case .depth:
                 // Estimated with the sky, which is found first (and kept for Sky masks).
                 var skyRequest = request
