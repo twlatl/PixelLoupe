@@ -13,6 +13,15 @@ struct KeyboardShortcutsWindowTests {
         #expect(item.keyEquivalentModifierMask == .command)
     }
 
+    @Test func helpSupportPixelLoupeFollowsKeyboardShortcutsAndOpensTheSupportPage() throws {
+        let help = try #require(MainMenu.make().items.first { $0.submenu?.title == "Help" }?.submenu)
+        #expect(help.items.map(\.title) == ["Keyboard Shortcuts", "Support PixelLoupe"])
+        let item = try #require(help.items.last)
+        #expect(item.action == #selector(AppDelegate.openSupportPage(_:)))
+        #expect(item.keyEquivalent.isEmpty)
+        #expect(AppDelegate.supportURL.absoluteString == "https://pixegen.net/pixelloupe/support")
+    }
+
     @Test func commandSlashIsNotUsedByAnyOtherMenuItem() {
         func items(_ menu: NSMenu) -> [NSMenuItem] {
             menu.items + menu.items.compactMap(\.submenu).flatMap(items)

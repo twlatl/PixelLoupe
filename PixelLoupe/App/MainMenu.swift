@@ -104,6 +104,7 @@ import AppKit
     @objc optional func revealInFinder(_ sender: Any?)
     @objc optional func showSettings(_ sender: Any?)
     @objc optional func showKeyboardShortcuts(_ sender: Any?)
+    @objc optional func openSupportPage(_ sender: Any?)
     @objc optional func showWatermarkEditor(_ sender: Any?)
     @objc optional func showCatalogSettings(_ sender: Any?)
     @objc optional func exportPhotos(_ sender: Any?)
@@ -237,6 +238,7 @@ enum MainMenu {
     private static func helpMenu() -> NSMenu {
         let menu = NSMenu(title: "Help")
         menu.addItem(item("Keyboard Shortcuts", #selector(PixelLoupeActions.showKeyboardShortcuts(_:)), "/"))
+        menu.addItem(item("Support PixelLoupe", #selector(PixelLoupeActions.openSupportPage(_:))))
         return menu
     }
 

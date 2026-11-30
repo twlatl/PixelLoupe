@@ -171,6 +171,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         keyboardShortcutsWindowController?.showWindow(nil)
     }
 
+    /// The PixelLoupe support page on pixegen.net.
+    static let supportURL = URL(string: "https://pixegen.net/pixelloupe/support")!
+
+    /// Help ▸ Support PixelLoupe: opens ``supportURL`` in the default browser.
+    @objc func openSupportPage(_ sender: Any?) {
+        NSWorkspace.shared.open(Self.supportURL)
+    }
+
     /// PixelLoupe ▸ Catalog Settings… (⌥⌘,): the open catalog's settings. Unavailable with no catalog open.
     @objc func showCatalogSettings(_ sender: Any?) {
         catalogWindowController?.showCatalogSettings()
