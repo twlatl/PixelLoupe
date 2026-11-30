@@ -959,3 +959,84 @@ struct RangeMasksTests {
         return view.subviews.lazy.compactMap { self.subview(identifier, of: type, in: $0) }.first
     }
 }
+
+@Suite("Scrubby zoom in Masking (⌘⇧-drag)")
+struct ScrubZoomTests {
+    private let imageSize = CGSize(width: 6000, height: 4000)
+    private let pane = CGRect(x: 0, y: 0, width: 1200, height: 800)
+
+    @Test("Dragging right zooms in and left out, continuously, keeping the photo under where the drag began")
+    func scrubbed() {
+        let fit = PhotoZoom()
+        let start = 0.2   // Fitting: 6000 px across 1200.
+        let photoPoint = CGPoint(x: 0.75, y: 0.25), anchor = CGPoint(x: 900, y: 200)
+        let wider = fit.scrubbed(by: PhotoZoom.scrubDoubling, from: start, photoPoint: photoPoint, anchor: anchor, imageSize: imageSize, pane: pane)
+        #expect(wider.isZoomed && abs((wider.freeScale ?? 0) - 0.4) < 1e-9)
+        #expect(wider.scale(imageSize: imageSize, paneSize: pane.size) == wider.freeScale)
+        // The photo point stays under the pointer.
+        let viewport = CompareViewport(zoom: wider.freeScale!, center: wider.center)
+        let rect = viewport.imageRect(imageSize: imageSize, paneBounds: pane, backingScale: 1)
+        #expect(abs(rect.minX + photoPoint.x * rect.width - anchor.x) < 1e-6 && abs(rect.minY + photoPoint.y * rect.height - anchor.y) < 1e-6)
+        // A little further is a little more: no steps.
+        let further = fit.scrubbed(by: PhotoZoom.scrubDoubling + 3, from: start, photoPoint: photoPoint, anchor: anchor, imageSize: imageSize, pane: pane)
+        #expect(further.freeScale! > wider.freeScale! && further.freeScale! < wider.freeScale! * 1.05)
+        // Left zooms out, smaller than fitting too, and the photo is centered.
+        let smaller = fit.scrubbed(by: -PhotoZoom.scrubDoubling, from: start, photoPoint: photoPoint, anchor: anchor, imageSize: imageSize, pane: pane)
+        #expect(abs((smaller.freeScale ?? 0) - 0.1) < 1e-9)
+        let small = CompareViewport(zoom: smaller.freeScale!, center: smaller.center).imageRect(imageSize: imageSize, paneBounds: pane, backingScale: 1)
+        #expect(abs(small.midX - pane.midX) < 1e-6 && small.width == 600)
+        // Within the zoom's limits.
+        #expect(fit.scrubbed(by: 10_000, from: start, photoPoint: photoPoint, anchor: anchor, imageSize: imageSize, pane: pane).freeScale
+                == PhotoZoom.freeScaleRange.upperBound)
+        #expect(fit.scrubbed(by: -10_000, from: start, photoPoint: photoPoint, anchor: anchor, imageSize: imageSize, pane: pane).freeScale
+                == PhotoZoom.freeScaleRange.lowerBound)
+    }
+
+    @Test("A dragged zoom reads as a percentage, and ends with a ratio, Fit or a click")
+    @MainActor
+    func endsAndShows() {
+        var zoom = PhotoZoom().scrubbed(by: 0, from: 0.549, photoPoint: .init(x: 0.5, y: 0.5), anchor: .init(x: 600, y: 400),
+                                        imageSize: imageSize, pane: pane)
+        #expect(zoom.freeScaleTitle == "54.9%")
+        let state = LibraryState()
+        let control = ZoomChoiceControl(state: state)
+        state.zoom = zoom
+        control.update()
+        #expect(control.label(forSegment: 2) == "54.9%" && control.selectedSegment == 2)
+
+        zoom.ratio = .oneToOne
+        #expect(zoom.freeScale == nil && zoom.scale(imageSize: imageSize, paneSize: pane.size) == 1)
+        zoom.freeScale = 0.3
+        zoom.toggle()
+        #expect(!zoom.isZoomed && zoom.freeScale == nil, "a click goes back to fitting")
+    }
+
+    @Test("⌘⇧ held, a drag on the photo zooms instead of painting or sampling")
+    @MainActor
+    func overlayZooms() {
+        #expect(MaskOverlayView.isScrubZoom([.command, .shift]) && !MaskOverlayView.isScrubZoom([.command])
+                && !MaskOverlayView.isScrubZoom([.shift]) && !MaskOverlayView.isScrubZoom([.command, .shift, .option]))
+        #expect(MaskOverlayView.scrubZoomCursor.image.size == NSSize(width: 34, height: 20))
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 420, height: 220), styleMask: [.borderless], backing: .buffered, defer: false)
+        let overlay = MaskOverlayView(frame: NSRect(x: 0, y: 0, width: 420, height: 220))
+        window.contentView?.addSubview(overlay)
+        overlay.frameRect = CGRect(x: 10, y: 10, width: 400, height: 200)
+        var mask = PhotoAdjustments.LocalAdjustment()
+        mask.components = [.init(shape: .brush(.init()))]
+        overlay.adjustment = mask
+        var zooms: [(CGPoint, CGFloat, Bool)] = []
+        overlay.onScrubZoom = { zooms.append(($0, $1, $2)) }
+        var painted = false
+        overlay.onChange = { _, _, _ in painted = true }
+        func event(_ type: NSEvent.EventType, _ x: Double, _ y: Double) -> NSEvent {
+            NSEvent.mouseEvent(with: type, location: NSPoint(x: x, y: y), modifierFlags: [.command, .shift], timestamp: 0,
+                               windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1)!
+        }
+        overlay.mouseDown(with: event(.leftMouseDown, 100, 60))
+        overlay.mouseDragged(with: event(.leftMouseDragged, 150, 80))
+        overlay.mouseUp(with: event(.leftMouseUp, 70, 80))
+        #expect(!painted)
+        #expect(zooms.map(\.1) == [0, 50, -30] && zooms.map(\.2) == [false, false, true])
+        #expect(zooms.allSatisfy { $0.0 == CGPoint(x: 100, y: 60) })
+    }
+}

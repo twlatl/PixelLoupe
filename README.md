@@ -127,6 +127,7 @@ Developer ID, as notarization requires. The disk image is APFS with LZFSE compre
 | `Space` (held) | While the brush is active in Masking, or in Remove with the photo zoomed: the pointer becomes a hand, and dragging moves the zoomed photo around (instead of Toggle Zoom; in Remove a tap still toggles it). Zoomed in Masking without a brush, dragging off the gradients' handles moves the photo too |
 | `M` / `⇧M` / `K` | Develop Masking: add a linear gradient / radial gradient / brush mask (`O` shows the selected mask in red) |
 | `⇧`-click (or `⇧`-drag) | Develop Masking, on a Color Range mask: add the sampled color to the mask's colors (up to five) instead of replacing them |
+| `⌘⇧`-drag | Develop Masking: zoom continuously around where the drag begins, right to zoom in and left to zoom out (Lightroom's scrubby zoom); the pointer is a magnifier with arrows while `⌘⇧` is held, and the Navigator shows the zoom as a percentage |
 | `Q` | Develop Remove: paint to remove, heal or clone (with Detect Objects, Return removes the area found and Esc cancels; Delete removes the selected spot) |
 | `⇧Q` | Develop Spot Removal: click heal and clone spots, and red eyes |
 | `⌥`-drag | In Remove, while a detected area waits for Remove: paint with the opposite of the Selected card's Add / Subtract (the brush shows a minus while it takes away) |
@@ -717,7 +718,7 @@ or a radial gradient's handles (edge, feather ring, center, and the outer handle
 ⌥-drag to erase; the pointer shows the brush's edge and where its feather starts. The brush's Size (a share of the photo's long
 edge), Feather, Flow (how much each pass adds) and Density (the most a stroke reaches) apply to the next stroke, and `[` `]` and
 `⇧[` `⇧]` change its size and feather, as does swiping up or down with two fingers over the photo (with `⇧` for the feather);
-holding Space turns the pointer into a hand to move a zoomed photo around. Each mask has its type and an Invert switch at the top, then Amount, then the Develop
+holding Space turns the pointer into a hand to move a zoomed photo around. Holding ⌘⇧ turns the pointer into a magnifier: drag right to zoom in and left to zoom out, around where the drag began, smaller than Fit too; a click, Fit or a Navigator ratio ends it. Each mask has its type and an Invert switch at the top, then Amount, then the Develop
 panel's own sections for the masked area: White Balance (Temp and Tint, warmer or cooler than the photo), Light, Presence,
 Color Grading, Black & White, Tone Curve, Levels, Definition, Color Mixer, Noise Reduction, Sharpen and Effects (grain), each with its switch
 and reset as in the Adjust panel; they render just as the photo's do. Light starts open, and which sections are open is

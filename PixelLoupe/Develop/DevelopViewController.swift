@@ -39,6 +39,10 @@ final class DevelopViewController: NSViewController, MTKViewDelegate {
     private let zoomClickView = ZoomClickView()
     /// The zoomed view as last drawn (drawable pixels), for panning.
     private var zoomedDraw: (viewport: CompareViewport, imageSize: CGSize, pane: CGRect, backingScale: CGFloat)?
+    /// Where the photo was last drawn, zoomed or not (drawable pixels), for a ⌘⇧ zoom drag to start from.
+    private var lastPlacement: (imageSize: CGSize, rect: CGRect, pane: CGRect, backingScale: CGFloat)?
+    /// A ⌘⇧ zoom drag under way: the zoom it began at, and the photo point (unit) under where it began (drawable pixels).
+    private var scrubStart: (scale: Double, photoPoint: CGPoint, anchor: CGPoint)?
     /// Zooming in or out animates the preview between the two sizes (drawable pixels), as the Library does.
     private var zoomAnimation: (from: CGRect, start: CFTimeInterval)?
     /// Where the photo was last drawn (drawable pixels), where an animation starts.
@@ -342,7 +346,9 @@ final class DevelopViewController: NSViewController, MTKViewDelegate {
                 metalView.needsDisplay = true
             case .zoom:
                 let zoom = state.zoom
-                if zoom.isZoomed != lastZoom.isZoomed || zoom.fit != lastZoom.fit || (zoom.isZoomed && zoom.ratio != lastZoom.ratio) {
+                // A dragged zoom follows the pointer, without animating.
+                if zoom.freeScale == nil,
+                   zoom.isZoomed != lastZoom.isZoomed || zoom.fit != lastZoom.fit || (zoom.isZoomed && zoom.ratio != lastZoom.ratio) {
                     pendingZoomAnimation = true
                 }
                 lastZoom = zoom
@@ -2507,7 +2513,24 @@ final class DevelopViewController: NSViewController, MTKViewDelegate {
         // So does the brush, with Space held, and Remove's.
         maskOverlay.onPan = { [weak self] delta in self?.pan(by: delta) }
         maskOverlay.isZoomed = { [weak self] in self?.state.zoom.isZoomed ?? false }
+        maskOverlay.onScrubZoom = { [weak self] start, distance, isFinal in self?.scrubZoom(from: start, by: distance, isFinal: isFinal) }
         removeOverlay.onPan = { [weak self] delta in self?.pan(by: delta) }
+    }
+
+    /// ⌘⇧-dragging in Masking (Lightroom's scrubby zoom): right zooms in and left out, continuously, keeping the
+    /// photo under where the drag began (`start`, view points) in place.
+    private func scrubZoom(from start: CGPoint, by distance: CGFloat, isFinal: Bool) {
+        guard let placed = lastPlacement, placed.rect.width > 0, placed.rect.height > 0, placed.imageSize.width > 0 else { return }
+        if scrubStart == nil {
+            let anchor = CGPoint(x: start.x * placed.backingScale, y: start.y * placed.backingScale)
+            let photoPoint = CGPoint(x: ((anchor.x - placed.rect.minX) / placed.rect.width).clamped(to: 0...1),
+                                     y: ((anchor.y - placed.rect.minY) / placed.rect.height).clamped(to: 0...1))
+            scrubStart = (Double(placed.rect.width / placed.imageSize.width), photoPoint, anchor)
+        }
+        guard let begun = scrubStart else { return }
+        if isFinal { scrubStart = nil }
+        state.zoom = state.zoom.scrubbed(by: distance, from: begun.scale, photoPoint: begun.photoPoint, anchor: begun.anchor,
+                                         imageSize: placed.imageSize, pane: placed.pane)
     }
 
     /// Pans the zoomed photo by a drag of this many points.
@@ -2702,6 +2725,7 @@ final class DevelopViewController: NSViewController, MTKViewDelegate {
                             .cropped(to: pane)
                         output = placed.composited(over: output)
                         zoomedDraw = (viewport, fullSize, pane, backingScale)
+                        lastPlacement = (fullSize, rect, pane, backingScale)
                         publishZoomVisibleRect(viewport.visibleImageRegion(imageSize: fullSize, paneBounds: pane, backingScale: 1), of: fullSize)
                         return rect
                     }
@@ -2719,6 +2743,7 @@ final class DevelopViewController: NSViewController, MTKViewDelegate {
                     let placed = scaled.transformed(by: offset)
                     output = placed.composited(over: output)
                     zoomedDraw = nil
+                    lastPlacement = (fullSize, placed.extent, pane, backingScale)
                     publishZoomVisibleRect(nil, of: fullSize)
                     return placed.extent
                 }
