@@ -2,7 +2,8 @@ import Foundation
 
 /// Finds the LensFun profile that stands in for the Adobe lens profile a Lightroom photo used.
 ///
-/// Lightroom's profiles are Adobe LCP files, which PixelLoupe doesn't have. The lens named in the
+/// Lightroom's profiles are Adobe LCP files, which PixelLoupe has only when they've been imported in
+/// Lens Corrections (RAW-319; they're in the database then, and win the match). The lens named in the
 /// profile (`Adobe (SIGMA 35mm F1.4 DG HSM A012)`, or `SONY (SIGMA 35mm …) - RAW.lcp`) or, failing
 /// that, the lens in the photo's EXIF is matched by name and camera mount against LensFun.
 nonisolated final class LightroomLensResolver: @unchecked Sendable {

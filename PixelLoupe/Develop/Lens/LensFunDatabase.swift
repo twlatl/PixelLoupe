@@ -1,8 +1,10 @@
 import Foundation
+import Synchronization
 
 /// The LensFun lens database (https://github.com/lensfun/lensfun, CC BY-SA 3.0), bundled as its
-/// original XML files. Parsed on first use, off the main thread; only the Lens Corrections panel
-/// needs it, since each photo stores its resolved profile.
+/// original XML files, plus the Adobe lens profiles the user imported (RAW-319). Parsed on first use,
+/// off the main thread; only the Lens Corrections panel needs it, since each photo stores its resolved
+/// profile.
 nonisolated final class LensFunDatabase: Sendable {
     struct Camera: Sendable, Equatable {
         var maker: String
@@ -23,14 +25,37 @@ nonisolated final class LensFunDatabase: Sendable {
         var distortion: [Distortion] = []
         var tca: [TCA] = []
         var vignetting: [Vignetting] = []
+        var origin = Origin.lensFun
+
+        enum Origin: Sendable, Equatable {
+            case lensFun
+            /// An imported Adobe profile (`.lcp`), made with the camera named (any camera of the make
+            /// when `cameraModel` is nil).
+            case adobe(profileName: String, cameraMake: String, cameraModel: String?)
+        }
 
         var model: String { models.first ?? "" }
         var hasCorrections: Bool { !distortion.isEmpty || !tca.isEmpty || !vignetting.isEmpty }
+        var isImported: Bool { origin != .lensFun }
 
         /// How the panel's Profile menu names this calibration.
         var variantTitle: String {
-            let crop = cropFactor.formatted(.number.precision(.fractionLength(0...2)))
-            return "LensFun (crop factor \(crop))"
+            switch origin {
+            case .lensFun:
+                let crop = cropFactor.formatted(.number.precision(.fractionLength(0...2)))
+                return "LensFun (crop factor \(crop))"
+            case .adobe(let profileName, _, _):
+                return profileName.isEmpty ? "Adobe Profile" : profileName
+            }
+        }
+
+        /// Whether the lens fits a camera with these mounts and make. Imported profiles name no mount:
+        /// they fit cameras of the make they were made with.
+        func fits(mounts: Set<String>, cameraMaker: String) -> Bool {
+            switch origin {
+            case .lensFun: !mounts.isDisjoint(with: self.mounts)
+            case .adobe(_, let make, _): make.isEmpty || LensFunDatabase.sameMaker(make, cameraMaker)
+            }
         }
     }
 
@@ -65,13 +90,35 @@ nonisolated final class LensFunDatabase: Sendable {
         self.compatibleMounts = compatibleMounts
     }
 
-    /// The bundled database. The first use parses about 5 MB of XML, so call it off the main thread.
-    static let shared: LensFunDatabase = {
+    /// The bundled database with the imported profiles. The first use parses about 5 MB of XML, so
+    /// call it off the main thread.
+    static var shared: LensFunDatabase {
+        current.withLock { current in
+            if let current { return current }
+            let database = bundled.adding(LensProfileLibrary.lenses())
+            current = database
+            return database
+        }
+    }
+
+    /// Reads the imported profiles again (after an import) on the next use of `shared`.
+    static func reloadImported() {
+        current.withLock { $0 = nil }
+    }
+
+    private static let current = Mutex<LensFunDatabase?>(nil)
+
+    private static let bundled: LensFunDatabase = {
         let bundle = Bundle(for: BundleToken.self)
         let urls = (bundle.urls(forResourcesWithExtension: "xml", subdirectory: nil) ?? [])
             .sorted { $0.lastPathComponent < $1.lastPathComponent }
         return load(urls.compactMap { try? Data(contentsOf: $0) })
     }()
+
+    /// This database with more lenses (imported profiles).
+    func adding(_ more: [Lens]) -> LensFunDatabase {
+        more.isEmpty ? self : LensFunDatabase(cameras: cameras, lenses: lenses + more, compatibleMounts: compatibleMounts)
+    }
 
     private final class BundleToken {}
 
@@ -103,7 +150,7 @@ nonisolated final class LensFunDatabase: Sendable {
     func lenses(for camera: Camera?) -> [Lens] {
         guard let camera else { return lenses.filter(\.hasCorrections) }
         let mounts = Set([camera.mount] + (compatibleMounts[camera.mount] ?? []))
-        return lenses.filter { $0.hasCorrections && !mounts.isDisjoint(with: $0.mounts) }
+        return lenses.filter { $0.hasCorrections && $0.fits(mounts: mounts, cameraMaker: camera.maker) }
     }
 
     /// The profile matching the photo's camera and lens (the best calibration of the best-named
@@ -117,7 +164,9 @@ nonisolated final class LensFunDatabase: Sendable {
             for lens in candidates {
                 let score = lens.models.map { Self.similarity(Self.tokens($0), wanted) }.max() ?? 0
                 // Prefer the lens maker named on the camera, then the calibration closest to the camera.
+                // An imported profile wins over LensFun's for the same lens, more so one made with this camera.
                 let bonus = (Self.sameMaker(lens.maker, make ?? "") ? 0.02 : 0)
+                    + Self.importBonus(lens, model: model)
                     - abs((camera?.cropFactor ?? lens.cropFactor) - lens.cropFactor) * 0.001
                     - ((camera?.cropFactor ?? lens.cropFactor) < lens.cropFactor ? 0.005 : 0)
                 if score >= 0.75, score + bonus > (best?.score ?? 0) { best = (lens, score + bonus) }
@@ -130,6 +179,12 @@ nonisolated final class LensFunDatabase: Sendable {
             if Set(own.map(\.model)).count == 1 { return own.first }
         }
         return nil
+    }
+
+    private static func importBonus(_ lens: Lens, model: String?) -> Double {
+        guard case .adobe(_, _, let cameraModel) = lens.origin else { return 0 }
+        let sameCamera = cameraModel.map { name in model.map { normalized($0) == normalized(name) } ?? false } ?? false
+        return sameCamera ? 0.04 : 0.03
     }
 
     /// Lowercased words of a name, with "f/2.8", "F2.8" and "2.80" all becoming "2.8".

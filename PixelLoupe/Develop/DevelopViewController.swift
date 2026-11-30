@@ -2,6 +2,7 @@ import AppKit
 import CoreData
 import CoreImage
 import MetalKit
+import UniformTypeIdentifiers
 
 /// The Develop module: a Metal preview of the selected photo rendered through Apple's RAW engine,
 /// with the Adjust panel on the right. Edits are non-destructive and saved per photo.
@@ -660,6 +661,7 @@ final class DevelopViewController: NSViewController, MTKViewDelegate {
         lensPanel.onSelectProfile = { [weak self] maker, model, variant in
             self?.selectLensProfile(maker: maker, model: model, variant: variant)
         }
+        lensPanel.onImportProfiles = { [weak self] in self?.importLensProfiles() }
         lensPanel.onPickFringe = { [weak self] on in
             guard let self else { return }
             fringePicker.isHidden = !(on && state.developTool == .adjust)
@@ -799,6 +801,80 @@ final class DevelopViewController: NSViewController, MTKViewDelegate {
             lens.enableProfileCorrections = true
             applyLens(lens, isFinal: true, actionName: "Lens Profile")
         }
+    }
+
+    /// The Lens Corrections panel's Import…: copies Adobe `.lcp` profiles (files or folders) into the
+    /// library, then looks the photo's profile up again so they're offered (and matched) right away.
+    private func importLensProfiles() {
+        guard let window = view.window else { return }
+        let panel = NSOpenPanel()
+        panel.message = "Choose Adobe lens profiles (.lcp files), or folders of them, to use alongside LensFun's."
+        panel.prompt = "Import"
+        panel.allowsMultipleSelection = true
+        panel.canChooseDirectories = true
+        panel.allowedContentTypes = [UTType(filenameExtension: LensProfileLibrary.fileExtension) ?? .xml, .folder]
+        panel.beginSheetModal(for: window) { [weak self] response in
+            guard response == .OK else { return }
+            let urls = panel.urls
+            Task { [weak self] in
+                let outcome = await Self.importLensProfiles(urls)
+                self?.lensProfilesImported(outcome)
+            }
+        }
+    }
+
+    @concurrent
+    nonisolated private static func importLensProfiles(_ urls: [URL]) async -> Result<LensProfileLibrary.ImportResult, any Error> {
+        let result = Result { try LensProfileLibrary.importProfiles(from: urls) }
+        LensFunDatabase.reloadImported()
+        return result
+    }
+
+    private func lensProfilesImported(_ outcome: Result<LensProfileLibrary.ImportResult, any Error>) {
+        // The menus and the Auto match now include the new profiles.
+        lensContextTask?.cancel()
+        lensContextTask = nil
+        lensContext = nil
+        loadLensContext()
+
+        let message: (text: String, detail: String)?
+        switch outcome {
+        case .failure(let error):
+            message = ("The lens profiles couldn't be imported.", error.localizedDescription)
+        case .success(let result) where result.imported.isEmpty && result.rejected.isEmpty && result.fisheye.isEmpty:
+            message = ("No lens profiles were found.", "Choose Adobe lens profile (.lcp) files, or folders that contain them.")
+        case .success(let result) where !result.rejected.isEmpty || !result.fisheye.isEmpty:
+            message = Self.lensImportMessage(result)
+        case .success:
+            message = nil
+        }
+        guard let message, let window = view.window else { return }
+        let alert = NSAlert()
+        alert.messageText = message.text
+        alert.informativeText = message.detail
+        alert.beginSheetModal(for: window)
+    }
+
+    /// What an import left out: fisheye profiles (named by lens) and files that aren't profiles.
+    static func lensImportMessage(_ result: LensProfileLibrary.ImportResult) -> (text: String, detail: String) {
+        func list(_ names: [String]) -> String {
+            // A lens's RAW and JPEG profiles are listed once.
+            var seen = Set<String>()
+            let lenses = names.compactMap { LightroomLensResolver.lensNames(inProfile: $0).first }.filter { seen.insert($0).inserted }
+            return lenses.prefix(6).map { "• \($0)" }.joined(separator: "\n") + (lenses.count > 6 ? "\n• and \(lenses.count - 6) more" : "")
+        }
+        var parts: [String] = []
+        if !result.imported.isEmpty {
+            parts.append(result.imported.count == 1 ? "1 profile was imported." : "\(result.imported.count) profiles were imported.")
+        }
+        if !result.fisheye.isEmpty {
+            parts.append("Fisheye profiles aren't supported yet; PixelLoupe corrects rectilinear lenses:\n\(list(result.fisheye))")
+        }
+        if !result.rejected.isEmpty {
+            parts.append("These files aren't Adobe lens profiles PixelLoupe can read:\n\(list(result.rejected))")
+        }
+        let text = result.imported.isEmpty ? "No lens profiles were imported." : "Some lens profiles weren't imported."
+        return (text, parts.joined(separator: "\n\n"))
     }
 
     private func endFringePicking() {
