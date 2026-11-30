@@ -139,6 +139,7 @@ import AppKit
     @objc optional func addBrushMask(_ sender: Any?)
     @objc optional func addSubjectMask(_ sender: Any?)
     @objc optional func addBackgroundMask(_ sender: Any?)
+    @objc optional func addSkyMask(_ sender: Any?)
     @objc optional func showMaskOverlay(_ sender: Any?)
     @objc optional func cycleCropGuideOverlay(_ sender: Any?)
     @objc optional func cycleCropGuideOrientation(_ sender: Any?)
@@ -425,6 +426,7 @@ enum MainMenu {
         menu.addItem(item("Brush Mask", #selector(PixelLoupeActions.addBrushMask(_:)), "k", modifiers: []))
         // Lightroom has no keys for these.
         menu.addItem(item("Select Subject", #selector(PixelLoupeActions.addSubjectMask(_:))))
+        menu.addItem(item("Select Sky", #selector(PixelLoupeActions.addSkyMask(_:))))
         menu.addItem(item("Select Background", #selector(PixelLoupeActions.addBackgroundMask(_:))))
         menu.addItem(item("Show Mask Overlay", #selector(PixelLoupeActions.showMaskOverlay(_:)), "o", modifiers: []))
         menu.addItem(submenuItem(beforeAfterMenu()))

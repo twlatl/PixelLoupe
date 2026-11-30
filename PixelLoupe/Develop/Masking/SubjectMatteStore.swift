@@ -4,8 +4,8 @@ import CryptoKit
 import Foundation
 import Vision
 
-/// The subject Vision finds in a photo, for Subject and Background masks (see ADR 0003), and the people in it, for
-/// Portrait Lighting (RAW-213).
+/// The subject Vision finds in a photo, for Subject and Background masks (see ADR 0003), the people in it, for
+/// Portrait Lighting (RAW-213), and its sky and depth, for Sky and Depth Range masks (RAW-318).
 ///
 /// Finding it takes a moment, so it is found once per photo and kept: in memory, and on disk in the app's
 /// caches, never in the catalog. It is found on the photo after Lens Corrections, Rotate/Flip and Transform
@@ -55,14 +55,29 @@ nonisolated final class SubjectMatteStore: @unchecked Sendable {
         case finding, found, noSubject
     }
 
-    /// What's found: every foreground subject (people, pets, things) or only the people.
+    /// What's found: every foreground subject (people, pets, things), only the people, the sky (``SkyFinder``), or
+    /// the depth: estimated (``DepthMap``) or the camera's own from the file.
     enum Kind: Sendable {
-        case subject, person
+        case subject, person, sky, depth, deviceDepth
+
+        /// In the key for everything but the subject, so subjects keep the keys (and files) they had before the
+        /// others were found; with the finder's version where it has one.
+        var keyName: String? {
+            switch self {
+            case .subject: nil
+            case .person: "person"
+            case .sky: "sky-\(SkyFinder.version)-\(SkyModel.shared.identifier)"
+            case .depth: "depth-\(DepthMap.version)-sky-\(SkyFinder.version)-\(SkyModel.shared.identifier)"
+            case .deviceDepth: "deviceDepth-\(DepthMap.version)"
+            }
+        }
     }
 
     let directory: URL
     private let detect: @Sendable (CGImage) -> Matte?
     private let detectPeople: @Sendable (CGImage) -> Matte?
+    private let detectSky: @Sendable (CGImage, Matte?, Matte?) -> Matte?
+    private let estimateDepth: @Sendable (CGImage, Matte?) -> Matte?
     private let lock = NSLock()
     private var mattes: [String: Matte] = [:]
     /// Keys most recently used last, to keep memory to a few dozen photos.
@@ -70,13 +85,18 @@ nonisolated final class SubjectMatteStore: @unchecked Sendable {
     private var finding: [String: DispatchGroup] = [:]
     private static let memoryLimit = 24
 
-    /// `detect` finds the subject in an image and `detectPeople` the people, or return nil when they couldn't look
-    /// (which isn't kept, so it's tried again); Vision's by default.
+    /// `detect` finds the subject in an image, `detectPeople` the people, `detectSky` the sky (given the subject and the
+    /// sky model's sky) and
+    /// `estimateDepth` the depth (given the sky), or return nil when they couldn't look (which isn't kept, so it's tried again).
     init(directory: URL, detect: @escaping @Sendable (CGImage) -> Matte? = SubjectMatteStore.detectWithVision,
-         detectPeople: @escaping @Sendable (CGImage) -> Matte? = SubjectMatteStore.detectPeopleWithVision) {
+         detectPeople: @escaping @Sendable (CGImage) -> Matte? = SubjectMatteStore.detectPeopleWithVision,
+         detectSky: @escaping @Sendable (CGImage, Matte?, Matte?) -> Matte? = SkyFinder.find(in:subject:model:),
+         estimateDepth: @escaping @Sendable (CGImage, Matte?) -> Matte? = DepthMap.estimate(in:sky:)) {
         self.directory = directory
         self.detect = detect
         self.detectPeople = detectPeople
+        self.detectSky = detectSky
+        self.estimateDepth = estimateDepth
     }
 
     // MARK: - Asking
@@ -162,14 +182,14 @@ nonisolated final class SubjectMatteStore: @unchecked Sendable {
                 var lens: PhotoAdjustments.LensCorrections
                 var orientation: PhotoAdjustments.Orientation
                 var transform: PhotoAdjustments.Transform
-                /// Only for people, so subjects keep the keys (and files) they had before people were found.
+                /// Not for subjects, so they keep the keys (and files) they had before people were found.
                 var kind: String?
             }
             let encoder = JSONEncoder()
             encoder.outputFormatting = .sortedKeys
             let identity = Identity(path: url.path(percentEncoded: false), isSmartPreview: isSmartPreview,
                                     lens: geometry.lens, orientation: geometry.orientation, transform: geometry.transform,
-                                    kind: kind == .person ? "person" : nil)
+                                    kind: kind.keyName)
             let data = (try? encoder.encode(identity)) ?? Data(url.path(percentEncoded: false).utf8)
             return SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
         }
@@ -178,9 +198,56 @@ nonisolated final class SubjectMatteStore: @unchecked Sendable {
     /// Finds the subject (or reads it from disk), once however many renders ask at the same time.
     private func find(_ request: Request) -> Matte? {
         find(key: request.key) { [self] in
+            if request.kind == .deviceDepth { return Self.deviceDepth(for: request) }
             guard let image = Self.detectionImage(for: request) else { return nil }
-            return request.kind == .person ? detectPeople(image) : detect(image)
+            switch request.kind {
+            case .subject: return detect(image)
+            case .person: return detectPeople(image)
+            case .sky:
+                // Found with the subject, which is never sky (found first, and kept for Subject masks).
+                var subjectRequest = request
+                subjectRequest.kind = .subject
+                let subject = find(subjectRequest)
+                // And with the sky model's sky, once it's been downloaded.
+                return detectSky(image, subject?.hasSubject == true ? subject : nil, SkyModel.shared.sky(in: image))
+            case .depth:
+                // Estimated with the sky, which is found first (and kept for Sky masks).
+                var skyRequest = request
+                skyRequest.kind = .sky
+                guard let sky = find(skyRequest) else { return nil }
+                return estimateDepth(image, sky.hasSubject ? sky : nil)
+            case .deviceDepth: return nil
+            }
         }
+    }
+
+    /// The file's own depth map on the detection frame, or `.noSubject` when it has none.
+    private static func deviceDepth(for request: Request) -> Matte? {
+        guard !request.isSmartPreview, DepthMap.hasDeviceDepth(request.url),
+              let source = DevelopSource(url: request.url) else { return .noSubject }
+        let frame = source.frameSize(request.geometry), scale = source.scale(toFit: detectionLongEdge)
+        let size = CGSize(width: (frame.width * scale).rounded(), height: (frame.height * scale).rounded())
+        return DepthMap.deviceDepth(url: request.url, geometry: request.geometry, size: size) ?? .noSubject
+    }
+
+    // MARK: - Masks
+
+    /// What `adjustments`' masks need found in the photo, placed for ``LocalAdjustmentRenderer``: waiting finds
+    /// them now if it must; otherwise those not yet found are left out and found in the background.
+    func maskSources(for source: DevelopSource, adjustments: PhotoAdjustments, waiting: Bool) -> LocalAdjustmentRenderer.Sources {
+        let needs = adjustments.masks.filter(\.isActive).reduce(into: PhotoAdjustments.MaskNeeds()) { $0.formUnion($1.needs) }
+        return maskSources(for: source, adjustments: adjustments, needs: needs, waiting: waiting)
+    }
+
+    func maskSources(for source: DevelopSource, adjustments: PhotoAdjustments, needs: PhotoAdjustments.MaskNeeds,
+                     waiting: Bool) -> LocalAdjustmentRenderer.Sources {
+        func image(_ kind: Kind) -> CIImage? { matte(for: source, adjustments: adjustments, kind: kind, waiting: waiting)?.image }
+        var sources = LocalAdjustmentRenderer.Sources()
+        if needs.contains(.subject) { sources.subject = image(.subject) }
+        if needs.contains(.sky) { sources.sky = image(.sky) }
+        if needs.contains(.depth) { sources.depth = image(.depth) }
+        if needs.contains(.deviceDepth), !source.isSmartPreview, DepthMap.hasDeviceDepth(source.url) { sources.deviceDepth = image(.deviceDepth) }
+        return sources
     }
 
     /// The refined subject: the plain one pulled onto the detection image's edges.

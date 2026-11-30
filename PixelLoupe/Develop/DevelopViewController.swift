@@ -39,6 +39,10 @@ final class DevelopViewController: NSViewController, MTKViewDelegate {
     private let zoomClickView = ZoomClickView()
     /// The zoomed view as last drawn (drawable pixels), for panning.
     private var zoomedDraw: (viewport: CompareViewport, imageSize: CGSize, pane: CGRect, backingScale: CGFloat)?
+    /// Where the photo was last drawn, zoomed or not (drawable pixels), for a ⌘⇧ zoom drag to start from.
+    private var lastPlacement: (imageSize: CGSize, rect: CGRect, pane: CGRect, backingScale: CGFloat)?
+    /// A ⌘⇧ zoom drag under way: the zoom it began at, and the photo point (unit) under where it began (drawable pixels).
+    private var scrubStart: (scale: Double, photoPoint: CGPoint, anchor: CGPoint)?
     /// Zooming in or out animates the preview between the two sizes (drawable pixels), as the Library does.
     private var zoomAnimation: (from: CGRect, start: CFTimeInterval)?
     /// Where the photo was last drawn (drawable pixels), where an animation starts.
@@ -92,6 +96,8 @@ final class DevelopViewController: NSViewController, MTKViewDelegate {
     private let maskOverlay = MaskOverlayView()
     /// Whether the selected mask is painted red over the preview (O).
     private var showsMaskOverlay = false
+    /// Show Luminance Map / Show Depth Map: the preview shows the selected range mask's map, under its overlay.
+    private var showsMaskMap = false
     /// Lens Corrections, in a section at the bottom of the Adjust panel (RAW-260).
     private let lensPanel = LensPanelViewController(embedded: true)
     /// What's known about the displayed photo's lens: its built-in profile, the LensFun profile that
@@ -340,7 +346,9 @@ final class DevelopViewController: NSViewController, MTKViewDelegate {
                 metalView.needsDisplay = true
             case .zoom:
                 let zoom = state.zoom
-                if zoom.isZoomed != lastZoom.isZoomed || zoom.fit != lastZoom.fit || (zoom.isZoomed && zoom.ratio != lastZoom.ratio) {
+                // A dragged zoom follows the pointer, without animating.
+                if zoom.freeScale == nil,
+                   zoom.isZoomed != lastZoom.isZoomed || zoom.fit != lastZoom.fit || (zoom.isZoomed && zoom.ratio != lastZoom.ratio) {
                     pendingZoomAnimation = true
                 }
                 lastZoom = zoom
@@ -1304,7 +1312,11 @@ final class DevelopViewController: NSViewController, MTKViewDelegate {
 
     private func configureMasks() {
         maskPanel.onChange = { [weak self] masks, isFinal, actionName in self?.masksChanged(masks, isFinal: isFinal, actionName: actionName) }
-        maskPanel.onSelectionChange = { [weak self] id in self?.maskOverlay.adjustment = self?.adjustments.masks.first { $0.id == id } }
+        maskPanel.onSelectionChange = { [weak self] id in
+            self?.maskOverlay.adjustment = self?.adjustments.masks.first { $0.id == id }
+            self?.refreshSubjectStatus()
+            self?.metalView.needsDisplay = true
+        }
         maskPanel.onAdd = { [weak self] kind in self?.addMask(kind) }
         maskPanel.onMuteWheels = { [weak self] mask, wheels in
             self?.mutedMaskWheels = mask.map { ($0, wheels) }
@@ -1322,6 +1334,11 @@ final class DevelopViewController: NSViewController, MTKViewDelegate {
             self?.showsMaskOverlay = on
             self?.metalView.needsDisplay = true
         }
+        maskPanel.onShowMapChange = { [weak self] on in
+            self?.showsMaskMap = on
+            self?.metalView.needsDisplay = true
+        }
+        maskOverlay.onSample = { [weak self] area, adding in self?.sampleRange(area, adding: adding) }
         maskOverlay.onChange = { [weak self] adjustment, isFinal, actionName in
             guard let self, let index = adjustments.masks.firstIndex(where: { $0.id == adjustment.id }) else { return }
             var masks = adjustments.masks
@@ -1331,9 +1348,18 @@ final class DevelopViewController: NSViewController, MTKViewDelegate {
         maskOverlay.onClickEmpty = { }
         observeDenoise()
         // The subject a Subject or Background mask needs, found in the background: draw it now.
+        // The sky model downloading, or arrived: say so, and (once it's here) find the sky again with it.
+        skyModelObserver = NotificationCenter.default.addObserver(forName: SkyModel.didChange, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated {
+                self?.maskPanel.skyModelState = SkyModel.shared.state
+                self?.refreshSubjectStatus()
+                self?.metalView.needsDisplay = true
+            }
+        }
         subjectObserver = NotificationCenter.default.addObserver(forName: SubjectMatteStore.didFind, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated {
                 self?.refreshSubjectStatus()
+                if self?.state.developTool == .mask { self?.scheduleMaskThumbnails() }
                 self?.refreshLightingStatus()
                 self?.refreshBlemishes()
                 self?.metalView.needsDisplay = true
@@ -1342,6 +1368,7 @@ final class DevelopViewController: NSViewController, MTKViewDelegate {
     }
 
     private var subjectObserver: NSObjectProtocol?
+    private var skyModelObserver: NSObjectProtocol?
     private var denoiseObservers: [NSObjectProtocol] = []
 
     /// Redraws when AI Denoise's model arrives (the photo is then denoised) or a photo has been denoised (RAW-316).
@@ -1365,13 +1392,99 @@ final class DevelopViewController: NSViewController, MTKViewDelegate {
         panel.denoiseStatus = source.map { $0.denoiser.status(for: $0, adjustments: adjustments) }
     }
 
-    /// Tells the Masking panel whether the photo's subject has been found, and starts finding it if a mask
-    /// needs it.
+    /// Tells the Masking panel whether what the selected mask needs found in the photo (its subject, sky or depth)
+    /// has been found, and starts finding what any mask needs.
     private func refreshSubjectStatus() {
-        guard let source, adjustments.masks.contains(where: \.usesSubject) else { return }
-        let status = source.subjectMattes.status(for: source, adjustments: adjustments)
-        if status == .finding { _ = source.subjectMattes.matte(for: source, adjustments: adjustments, waiting: false) }
-        maskPanel.subjectStatus = status
+        guard let source else { return }
+        maskPanel.hasDeviceDepth = !source.isSmartPreview && DepthMap.hasDeviceDepth(source.url)
+        let kinds = adjustments.masks.map { matteKind(for: $0.needs, source: source) }
+        for kind in Set(kinds.compactMap(\.self)) where source.subjectMattes.status(for: source, adjustments: adjustments, kind: kind) == .finding {
+            _ = source.subjectMattes.matte(for: source, adjustments: adjustments, kind: kind, waiting: false)
+        }
+        guard let selected = adjustments.masks.first(where: { $0.id == maskPanel.selectedID }),
+              let kind = matteKind(for: selected.needs, source: source) else { return }
+        maskPanel.subjectStatus = source.subjectMattes.status(for: source, adjustments: adjustments, kind: kind)
+    }
+
+    /// What a mask with `needs` has found in the photo: its subject, sky, or depth (the file's own, or estimated).
+    private func matteKind(for needs: PhotoAdjustments.MaskNeeds, source: DevelopSource) -> SubjectMatteStore.Kind? {
+        if needs.contains(.subject) { return .subject }
+        if needs.contains(.sky) { return .sky }
+        if needs.contains(.deviceDepth), !source.isSmartPreview, DepthMap.hasDeviceDepth(source.url) { return .deviceDepth }
+        if needs.contains(.depth) { return .depth }
+        return nil
+    }
+
+    // MARK: Mask thumbnails
+
+    private var maskThumbnailWork: DispatchWorkItem?
+    /// What each mask's thumbnail was drawn from, so an unchanged mask isn't drawn again.
+    private var maskThumbnailKeys: [UUID: Data] = [:]
+
+    /// Draws the Masking panel's thumbnails a moment after the last change (not on every step of a drag).
+    private func scheduleMaskThumbnails() {
+        maskThumbnailWork?.cancel()
+        let work = DispatchWorkItem { [weak self] in self?.drawMaskThumbnails() }
+        maskThumbnailWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.25, execute: work)
+    }
+
+    /// Each mask as it selects, white on black, cropped as the photo is, at the size of its row's thumbnail.
+    private func drawMaskThumbnails() {
+        guard let source, let ciContext, state.developTool == .mask else { return }
+        let backing = view.window?.backingScaleFactor ?? 2
+        let box = CGSize(width: MaskPanelViewController.thumbnailSize.width * backing,
+                         height: MaskPanelViewController.thumbnailSize.height * backing)
+        // Masks are made over the whole frame at the preview's scale (its decode is already there).
+        let scale = lastPreviewScale ?? source.scale(toFit: 1024)
+        let frame = source.frameSize(adjustments)
+        let frameExtent = CGRect(x: 0, y: 0, width: (frame.width * scale).rounded(), height: (frame.height * scale).rounded())
+        var withoutMasks = adjustments
+        withoutMasks.masks = []
+        let photoKey = (try? JSONEncoder().encode(withoutMasks)) ?? Data()
+        var photo: CIImage?
+        var thumbnails: [UUID: NSImage] = [:]
+        var keys: [UUID: Data] = [:]
+        struct Key: Encodable {
+            var components: [PhotoAdjustments.MaskComponent]
+            var amount: Double
+            var found: [Bool]
+            var photo: Data?
+            var width: Double
+        }
+        for mask in adjustments.masks {
+            var sources = source.subjectMattes.maskSources(for: source, adjustments: adjustments, needs: mask.needs, waiting: false)
+            let usesPixels = mask.needs.contains(.pixels)
+            let key = (try? JSONEncoder().encode(Key(
+                components: mask.components, amount: mask.amount,
+                found: [sources.subject, sources.sky, sources.depth, sources.deviceDepth].map { $0 != nil },
+                photo: usesPixels ? photoKey : nil, width: Double(box.width)
+            ))) ?? Data()
+            keys[mask.id] = key
+            if maskThumbnailKeys[mask.id] == key, let drawn = maskPanel.thumbnails[mask.id] {
+                thumbnails[mask.id] = drawn
+                continue
+            }
+            if usesPixels {
+                if photo == nil { photo = source.maskedImage(with: adjustments, scale: scale) }
+                sources.photo = photo
+            }
+            guard let frameMask = LocalAdjustmentRenderer.mask(for: mask, extent: frameExtent, sources: sources) else { continue }
+            let cropped = CropRenderer.apply(adjustments.crop, to: frameMask, frame: frameExtent, rendering: .cropped)
+            let extent = cropped.extent
+            guard extent.width >= 1, extent.height >= 1, !extent.isInfinite else { continue }
+            let fit = min(box.width / extent.width, box.height / extent.height)
+            let small = cropped
+                .transformed(by: CGAffineTransform(translationX: -extent.minX, y: -extent.minY))
+                .applyingFilter("CILanczosScaleTransform", parameters: [kCIInputScaleKey: fit, kCIInputAspectRatioKey: 1])
+            let bounds = CGRect(x: 0, y: 0, width: (extent.width * fit).rounded(.down), height: (extent.height * fit).rounded(.down))
+            guard !bounds.isEmpty,
+                  let image = ciContext.createCGImage(small, from: bounds, format: .RGBA8, colorSpace: CGColorSpace(name: CGColorSpace.sRGB))
+            else { continue }
+            thumbnails[mask.id] = NSImage(cgImage: image, size: CGSize(width: bounds.width / backing, height: bounds.height / backing))
+        }
+        maskThumbnailKeys = keys
+        maskPanel.thumbnails = thumbnails
     }
 
     /// Shows the photo's masks in the Masking panel and on the preview.
@@ -1380,6 +1493,7 @@ final class DevelopViewController: NSViewController, MTKViewDelegate {
         maskPanel.display(masks: adjustments.masks)
         maskOverlay.adjustment = adjustments.masks.first { $0.id == maskPanel.selectedID }
         refreshSubjectStatus()
+        scheduleMaskThumbnails()
     }
 
     private func masksChanged(_ masks: [PhotoAdjustments.LocalAdjustment], isFinal: Bool, actionName: String) {
@@ -1414,6 +1528,21 @@ final class DevelopViewController: NSViewController, MTKViewDelegate {
         case .background:
             mask.components = [.init(shape: .background(.init()))]
             mask.name = "Background \(number)"
+        case .sky:
+            // A hard edge, as Lightroom's Select Sky starts (the sky is found to the pixel).
+            mask.components = [.init(shape: .sky(.init(feather: 0)))]
+            mask.name = "Sky \(number)"
+            // The sky model, the first time: until it's here the sky is found without it, then found again with it.
+            SkyModel.shared.download()
+        case .colorRange:
+            mask.components = [.init(shape: .colorRange(.init()))]
+            mask.name = "Color Range \(number)"
+        case .luminanceRange:
+            mask.components = [.init(shape: .luminanceRange(.init()))]
+            mask.name = "Luminance Range \(number)"
+        case .depthRange:
+            mask.components = [.init(shape: .depthRange(.init()))]
+            mask.name = "Depth Range \(number)"
         }
         mask.settings.exposure = -0.5
         if state.developTool != .mask { state.developTool = .mask }
@@ -1423,6 +1552,86 @@ final class DevelopViewController: NSViewController, MTKViewDelegate {
         maskPanel.display(masks: masks, selecting: mask.id)
         maskOverlay.adjustment = mask
         refreshSubjectStatus()
+    }
+
+    /// A Color, Luminance or Depth Range mask's eyedropper sampled `area` of the frame (unit coordinates; a click's
+    /// is zero-sized): a color's sample replaces the mask's (or with ⇧ is added to them), a luminance or depth range
+    /// is set around what was sampled. One undoable edit.
+    private func sampleRange(_ area: CGRect, adding: Bool) {
+        guard let source, let index = adjustments.masks.firstIndex(where: { $0.id == maskPanel.selectedID }),
+              var shape = adjustments.masks[index].components.first?.shape else { return }
+        let actionName: String
+        switch shape {
+        case .colorRange(var range):
+            guard let pixels = maskedPixels(in: area, source: source), let sample = RangeMaskRenderer.colorSample(fromLinearRGBA: pixels)
+            else { return NSSound.beep() }
+            range.samples = adding && range.samples.count < PhotoAdjustments.ColorRange.maximumSamples ? range.samples + [sample] : [sample]
+            shape = .colorRange(range)
+            actionName = "Sample Color"
+        case .luminanceRange(var luminance):
+            guard let pixels = maskedPixels(in: area, source: source),
+                  let range = RangeMaskRenderer.range(sampling: RangeMaskRenderer.luminanceLevels(fromLinearRGBA: pixels))
+            else { return NSSound.beep() }
+            luminance.range = range
+            shape = .luminanceRange(luminance)
+            actionName = "Sample Luminance"
+        case .depthRange(var depth):
+            // The depth map the mask uses, once it's been found.
+            guard let kind = matteKind(for: shape.needs, source: source),
+                  let matte = source.subjectMattes.matte(for: source, adjustments: adjustments, kind: kind, waiting: false), matte.hasSubject,
+                  let range = RangeMaskRenderer.range(sampling: Self.levels(of: matte, in: area))
+            else { return NSSound.beep() }
+            depth.range = range
+            shape = .depthRange(depth)
+            actionName = "Sample Depth"
+        default:
+            return
+        }
+        var masks = adjustments.masks
+        masks[index].components[0].shape = shape
+        masksChanged(masks, isFinal: true, actionName: actionName)
+        maskPanel.display(masks: masks)
+    }
+
+    /// The pixels (linear sRGB, RGBA) masks see in `area` of the frame (unit coordinates): around the point of a
+    /// click, a few screen points wide; a drag's rectangle at most a few hundred pixels across.
+    private func maskedPixels(in area: CGRect, source: DevelopSource) -> [Float]? {
+        guard let ciContext else { return nil }
+        let frame = source.frameSize(adjustments)
+        var scale = lastPreviewScale ?? source.scale(toFit: 1024)
+        let isClick = area.width == 0 && area.height == 0
+        if !isClick {
+            // Enough pixels to judge the colors, without rendering a large area.
+            let pixels = area.width * frame.width * scale * area.height * frame.height * scale
+            if pixels > 65_536 { scale *= sqrt(65_536 / pixels) }
+        }
+        let width = frame.width * scale, height = frame.height * scale
+        var rect = CGRect(x: area.minX * width, y: area.minY * height, width: area.width * width, height: area.height * height)
+        if isClick { rect = rect.insetBy(dx: -1.5, dy: -1.5) }
+        rect = rect.integral.intersection(CGRect(x: 0, y: 0, width: width, height: height).integral)
+        guard !rect.isEmpty else { return nil }
+        let image = source.maskedImage(with: adjustments, scale: scale)
+        var pixels = [Float](repeating: 0, count: Int(rect.width) * Int(rect.height) * 4)
+        ciContext.render(image, toBitmap: &pixels, rowBytes: Int(rect.width) * 16, bounds: rect, format: .RGBAf,
+                         colorSpace: RangeMaskRenderer.linearSRGB)
+        return pixels
+    }
+
+    /// A depth map's levels (0…1) in `area` of the frame (unit coordinates, origin bottom-left; a click's around its point).
+    nonisolated static func levels(of matte: SubjectMatteStore.Matte, in area: CGRect) -> [Double] {
+        let width = matte.width, height = matte.height
+        guard width > 0, height > 0 else { return [] }
+        // Rows from the top.
+        var minX = Int((area.minX * CGFloat(width)).rounded(.down)), maxX = Int((area.maxX * CGFloat(width)).rounded(.up))
+        var minY = Int(((1 - area.maxY) * CGFloat(height)).rounded(.down)), maxY = Int(((1 - area.minY) * CGFloat(height)).rounded(.up))
+        if maxX - minX < 3 { minX -= 1; maxX = minX + 3 }
+        if maxY - minY < 3 { minY -= 1; maxY = minY + 3 }
+        minX = max(0, minX); minY = max(0, minY); maxX = min(width, maxX); maxY = min(height, maxY)
+        guard minX < maxX, minY < maxY else { return [] }
+        var levels: [Double] = []
+        levels.reserveCapacity((maxX - minX) * (maxY - minY))
+        for y in minY..<maxY { for x in minX..<maxX { levels.append(Double(matte.bytes[y * width + x]) / 255) } }
+        return levels
     }
 
     /// Whether a brush mask, or a Subject or Background mask the brush refines, is selected in the Masking tool,
@@ -1830,10 +2039,11 @@ final class DevelopViewController: NSViewController, MTKViewDelegate {
     /// The masks the Masking panel shows.
     var shownMasks: [PhotoAdjustments.LocalAdjustment] { maskPanel.masks }
 
-    /// Whether Space is held for the brush's hand.
-    var isBrushHandHeld: Bool { maskOverlay.isHandHeld }
+    /// Whether Space is held for Masking's hand.
+    var isMaskHandHeld: Bool { maskOverlay.isHandHeld }
 
-    /// Space held while the brush is active: a hand that moves the photo (as in Lightroom), not Toggle Zoom.
+    /// Space held in Masking or Remove: a hand that moves the photo (as in Lightroom), not Toggle Zoom. A tap
+    /// without a drag still toggles the zoom.
     func handleHandKey(_ event: NSEvent) -> Bool {
         let spaceKeyCode: UInt16 = 49
         guard event.keyCode == spaceKeyCode, event.window === view.window,
@@ -1848,6 +2058,7 @@ final class DevelopViewController: NSViewController, MTKViewDelegate {
             }
             guard maskOverlay.isHandHeld else { return false }
             maskOverlay.isHandHeld = false
+            if !maskOverlay.didPanWithHand { state.zoom.toggle() }
             return true
         }
         guard event.modifierFlags.intersection(.deviceIndependentFlagsMask).subtracting(.capsLock).isEmpty else { return false }
@@ -1856,8 +2067,9 @@ final class DevelopViewController: NSViewController, MTKViewDelegate {
             if !event.isARepeat, !removeOverlay.isHandHeld { removeOverlay.beginHand() }
             return true
         }
-        guard isBrushing else { return false }
-        maskOverlay.isHandHeld = true
+        // In Masking, whatever the mask (or none).
+        guard state.developTool == .mask else { return false }
+        if !event.isARepeat, !maskOverlay.isHandHeld { maskOverlay.beginHand() }
         return true
     }
 
@@ -1901,6 +2113,7 @@ final class DevelopViewController: NSViewController, MTKViewDelegate {
         if state.developTool == .crop { showCrop(newValue.crop) }
         if lensChanged { showLens() }
         metalView.needsDisplay = true
+        if state.developTool == .mask { scheduleMaskThumbnails() }
         guard isFinal, let photo = displayedPhoto, photo.adjustments != newValue else { return }
         if recordsHistory { recordHistory(before: photo.adjustments, after: newValue, name: actionName, photo: photo) }
         photo.adjustments = newValue
@@ -2332,6 +2545,9 @@ final class DevelopViewController: NSViewController, MTKViewDelegate {
             refreshLightingStatus()
             if state.developTool == .adjust { loadLensContext() }
             if state.developTool == .remove { showRemove() }
+            // Masking open before the photo loaded (as when the app opens in it): its controls, and whether what the
+            // masks need has been found (a render off the main thread may have found it without saying so).
+            if state.developTool == .mask { showMasks() }
             metalView.needsDisplay = true
 
             // The loupe's full-resolution decoder isn't needed to show the photo; load it after.
@@ -2413,7 +2629,24 @@ final class DevelopViewController: NSViewController, MTKViewDelegate {
         // So does the brush, with Space held, and Remove's.
         maskOverlay.onPan = { [weak self] delta in self?.pan(by: delta) }
         maskOverlay.isZoomed = { [weak self] in self?.state.zoom.isZoomed ?? false }
+        maskOverlay.onScrubZoom = { [weak self] start, distance, isFinal in self?.scrubZoom(from: start, by: distance, isFinal: isFinal) }
         removeOverlay.onPan = { [weak self] delta in self?.pan(by: delta) }
+    }
+
+    /// ⌘⇧-dragging in Masking (Lightroom's scrubby zoom): right zooms in and left out, continuously, keeping the
+    /// photo under where the drag began (`start`, view points) in place.
+    private func scrubZoom(from start: CGPoint, by distance: CGFloat, isFinal: Bool) {
+        guard let placed = lastPlacement, placed.rect.width > 0, placed.rect.height > 0, placed.imageSize.width > 0 else { return }
+        if scrubStart == nil {
+            let anchor = CGPoint(x: start.x * placed.backingScale, y: start.y * placed.backingScale)
+            let photoPoint = CGPoint(x: ((anchor.x - placed.rect.minX) / placed.rect.width).clamped(to: 0...1),
+                                     y: ((anchor.y - placed.rect.minY) / placed.rect.height).clamped(to: 0...1))
+            scrubStart = (Double(placed.rect.width / placed.imageSize.width), photoPoint, anchor)
+        }
+        guard let begun = scrubStart else { return }
+        if isFinal { scrubStart = nil }
+        state.zoom = state.zoom.scrubbed(by: distance, from: begun.scale, photoPoint: begun.photoPoint, anchor: begun.anchor,
+                                         imageSize: placed.imageSize, pane: placed.pane)
     }
 
     /// Pans the zoomed photo by a drag of this many points.
@@ -2542,11 +2775,34 @@ final class DevelopViewController: NSViewController, MTKViewDelegate {
                     // Masks are placed on the whole frame: made over it, then straightened and cropped as the photo is.
                     let frameSize = source.frameSize(adjustments)
                     let frameExtent = CGRect(x: 0, y: 0, width: frameSize.width * scale, height: frameSize.height * scale)
-                    if masking, showsMaskOverlay, let selected = adjustments.masks.first(where: { $0.id == maskPanel.selectedID }),
-                       let frameMask = LocalAdjustmentRenderer.mask(
-                           for: selected, extent: frameExtent,
-                           subject: selected.usesSubject ? source.subjectMattes.matte(for: source, adjustments: adjustments, waiting: false)?.image : nil
-                       ) {
+                    let selectedMask = masking ? adjustments.masks.first(where: { $0.id == maskPanel.selectedID }) : nil
+                    // What the selected mask needs found in the photo (as found so far), and the photo masks measure.
+                    var sources = LocalAdjustmentRenderer.Sources()
+                    if let selectedMask, showsMaskOverlay || showsMaskMap {
+                        sources = source.subjectMattes.maskSources(for: source, adjustments: adjustments, needs: selectedMask.needs, waiting: false)
+                        if selectedMask.needs.contains(.pixels) { sources.photo = source.maskedImage(with: adjustments, scale: scale) }
+                    }
+                    // Show Luminance Map / Show Depth Map: the map in place of the photo.
+                    if showsMaskMap, let shape = selectedMask?.components.first?.shape, shape.isLevelRange {
+                        let map: CIImage? = switch shape {
+                        case .luminanceRange: sources.photo.flatMap(RangeMaskRenderer.luminanceMap)
+                        case .depthRange(let depth): (depth.usesDeviceDepth ? sources.deviceDepth ?? sources.depth : sources.depth)
+                        default: nil
+                        }
+                        if let map {
+                            let extent = map.extent
+                            let placed = map
+                                .transformed(by: CGAffineTransform(translationX: -extent.minX, y: -extent.minY))
+                                .transformed(by: CGAffineTransform(scaleX: frameExtent.width / extent.width, y: frameExtent.height / extent.height))
+                                .cropped(to: frameExtent)
+                                // Levels as they read on screen (L* is already perceptual): 0.5 shows as middle gray.
+                                .applyingFilter("CISRGBToneCurveToLinear")
+                            shown = CropRenderer.apply(shownAdjustments.crop, to: placed, frame: frameExtent, rendering: .cropped)
+                                .cropped(to: image.extent)
+                        }
+                    }
+                    if let selected = selectedMask, showsMaskOverlay || showsMaskMap,
+                       let frameMask = LocalAdjustmentRenderer.mask(for: selected, extent: frameExtent, sources: sources) {
                         let mask = CropRenderer.apply(shownAdjustments.crop, to: frameMask, frame: frameExtent, rendering: .cropped)
                         // The selected mask in red, half strength.
                         let half = mask.applyingFilter("CIColorMatrix", parameters: [
@@ -2585,6 +2841,7 @@ final class DevelopViewController: NSViewController, MTKViewDelegate {
                             .cropped(to: pane)
                         output = placed.composited(over: output)
                         zoomedDraw = (viewport, fullSize, pane, backingScale)
+                        lastPlacement = (fullSize, rect, pane, backingScale)
                         publishZoomVisibleRect(viewport.visibleImageRegion(imageSize: fullSize, paneBounds: pane, backingScale: 1), of: fullSize)
                         return rect
                     }
@@ -2602,6 +2859,7 @@ final class DevelopViewController: NSViewController, MTKViewDelegate {
                     let placed = scaled.transformed(by: offset)
                     output = placed.composited(over: output)
                     zoomedDraw = nil
+                    lastPlacement = (fullSize, placed.extent, pane, backingScale)
                     publishZoomVisibleRect(nil, of: fullSize)
                     return placed.extent
                 }

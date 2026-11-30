@@ -214,6 +214,16 @@ nonisolated final class DevelopSource {
                                         geometry: geometry, shadowsReference: shadowsReference)
     }
 
+    /// The whole frame as masks see it (RAW-318): with every edit that comes before them, uncropped. Color and
+    /// Luminance Range masks select from it, and their eyedroppers sample it.
+    func maskedImage(with adjustments: PhotoAdjustments, scale: CGFloat) -> CIImage {
+        let shadowsReference = adjustments.usesGainShadows
+            ? self.shadowsReference(exposure: adjustments.light.isEnabled ? adjustments.light.exposure : 0)
+            : ColorLUT.Transform.defaultShadowsReference
+        return AdjustmentPipeline.apply(adjustments, to: frameImage(with: adjustments, scale: scale), source: self, scale: scale,
+                                        shadowsReference: shadowsReference, stoppingBeforeMasks: true)
+    }
+
     /// The whole frame spots and masks are placed on: decoded with `adjustments`' RAW settings, then Lens
     /// Corrections, Rotate/Flip and Transform, before the shared pipeline.
     func frameImage(with adjustments: PhotoAdjustments, scale: CGFloat) -> CIImage {
@@ -409,7 +419,8 @@ nonisolated final class DevelopSource {
 nonisolated enum AdjustmentPipeline {
     static func apply(
         _ adjustments: PhotoAdjustments, to base: CIImage, source: DevelopSource, scale: CGFloat,
-        geometry: CropRendering = .cropped, shadowsReference: Double = ColorLUT.Transform.defaultShadowsReference
+        geometry: CropRendering = .cropped, shadowsReference: Double = ColorLUT.Transform.defaultShadowsReference,
+        stoppingBeforeMasks: Bool = false
     ) -> CIImage {
         var extent = base.extent
         guard !extent.isEmpty, !extent.isInfinite else { return base }
@@ -465,13 +476,14 @@ nonisolated enum AdjustmentPipeline {
 
         image = SharpenRenderer.apply(adjustments.sharpen, to: image, scale: scale)
 
+        // What masks measure: the whole frame as it is here (Color and Luminance Range, and their eyedroppers).
+        if stoppingBeforeMasks { return image.cropped(to: extent) }
+
         // Masks work on the whole frame, so before the crop moves it.
-        // Subject and Background masks need the photo's subject: off the main thread (thumbnails, exports)
-        // wait for it to be found; Develop's preview draws without it until it's ready.
-        let subject = adjustments.masks.contains(where: \.usesSubject)
-            ? source.subjectMattes.matte(for: source, adjustments: adjustments, waiting: !Thread.isMainThread)?.image
-            : nil
-        image = LocalAdjustmentRenderer.apply(adjustments.masks, to: image, subject: subject, scale: scale, shadowsReference: shadowsReference)
+        // Subject, Background, Sky and Depth Range masks need what's found in the photo: off the main thread
+        // (thumbnails, exports) wait for it to be found; Develop's preview draws without it until it's ready.
+        let sources = source.subjectMattes.maskSources(for: source, adjustments: adjustments, waiting: !Thread.isMainThread)
+        image = LocalAdjustmentRenderer.apply(adjustments.masks, to: image, sources: sources, scale: scale, shadowsReference: shadowsReference)
 
         // Portrait Lighting needs the people (refined onto the photo's edges), found and waited for the same way; before
         // Rim Light, so a rim lights the people after Stage has darkened what's behind them.

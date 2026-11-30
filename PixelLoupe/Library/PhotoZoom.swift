@@ -13,11 +13,21 @@ nonisolated struct PhotoZoom: Equatable, Sendable {
     }
 
     var fit = Fit.fit
-    /// What clicking zooms to: 1:1, or the last ratio chosen from the menu.
-    var ratio = ZoomRatio.oneToOne
+    /// What clicking zooms to: 1:1, or the last ratio chosen from the menu. Choosing one ends a dragged zoom.
+    var ratio = ZoomRatio.oneToOne { didSet { freeScale = nil } }
     /// The ratio the menu shows (Lightroom starts at 3:1).
     var menuRatio = ZoomRatio.threeToOne
-    var isZoomed = false
+    var isZoomed = false { didSet { if !isZoomed { freeScale = nil } } }
+    /// A zoom dragged to with ⌘⇧ in Masking (Lightroom's scrubby zoom), in place of `ratio` while zoomed: display
+    /// pixels per photo pixel, any amount from `freeScaleRange`, smaller than fitting too.
+    var freeScale: Double?
+
+    static let freeScaleRange = CompareViewport.minZoom...ZoomRatio.elevenToOne.scale
+
+    /// The zoom as Lightroom's Navigator writes a dragged one: "54.9%".
+    var freeScaleTitle: String? {
+        freeScale.map { ($0 * 100).formatted(.number.grouping(.never).precision(.fractionLength(1))) + "%" }
+    }
     /// The point of the photo at the center of the view while zoomed, in unit photo coordinates (origin
     /// bottom-left).
     var center = CGPoint(x: 0.5, y: 0.5)
@@ -32,9 +42,29 @@ nonisolated struct PhotoZoom: Equatable, Sendable {
     /// `paneSize` display pixels.
     func scale(imageSize: CGSize, paneSize: CGSize) -> Double {
         guard imageSize.width > 0, imageSize.height > 0, paneSize.width > 0, paneSize.height > 0 else { return 1 }
-        if isZoomed { return ratio.scale }
+        if isZoomed { return freeScale ?? ratio.scale }
         let horizontal = paneSize.width / imageSize.width, vertical = paneSize.height / imageSize.height
         return Double(fit == .fit ? min(horizontal, vertical) : max(horizontal, vertical))
+    }
+
+    /// Points dragged to the right that double the zoom (as far to the left halves it).
+    static let scrubDoubling: CGFloat = 120
+
+    /// A ⌘⇧ drag in Masking (Lightroom's scrubby zoom) `distance` points to the right (negative: left) from where
+    /// it began: zoomed in (or out) from `startScale` continuously, keeping `photoPoint` (unit coordinates, origin
+    /// bottom-left) under `anchor`, where the drag began (in `pane`, the same units as `imageSize` × scale).
+    func scrubbed(by distance: CGFloat, from startScale: Double, photoPoint: CGPoint, anchor: CGPoint, imageSize: CGSize,
+                  pane: CGRect) -> PhotoZoom {
+        var zoom = self
+        let scale = (startScale * pow(2, Double(distance / Self.scrubDoubling))).clamped(to: Self.freeScaleRange)
+        zoom.isZoomed = true
+        zoom.freeScale = scale
+        // Where the anchor's photo point is, the center lies half a pane away; a side that fits is centered anyway.
+        let width = imageSize.width * scale, height = imageSize.height * scale
+        if width > 0, height > 0 {
+            zoom.center = CGPoint(x: photoPoint.x + (pane.midX - anchor.x) / width, y: photoPoint.y + (pane.midY - anchor.y) / height)
+        }
+        return zoom
     }
 }
 

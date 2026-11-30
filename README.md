@@ -124,8 +124,10 @@ Developer ID, as notarization requires. The disk image is APFS with LZFSE compre
 | `[` / `]` | Decrease / increase rating (each photo one star down or up); with a brush mask selected in Masking, a smaller / larger brush |
 | `⇧[` / `⇧]` | With a brush mask selected in Masking: a harder / softer brush (Feather) |
 | Two-finger swipe up / down (or scroll wheel) | While the brush is active in Masking (a brush, Subject or Background mask): a larger / smaller brush; with `⇧` held, softer / harder |
-| `Space` (held) | While the brush is active in Masking, or in Remove with the photo zoomed: the pointer becomes a hand, and dragging moves the zoomed photo around (instead of Toggle Zoom; in Remove a tap still toggles it). Zoomed in Masking without a brush, dragging off the gradients' handles moves the photo too |
+| `Space` (held) | In Masking (whatever mask is selected), or in Remove with the photo zoomed: the pointer becomes a hand, and dragging moves the zoomed photo around instead of painting, sampling or moving a handle (a tap without a drag still toggles the zoom). Zoomed in Masking, dragging off the gradients' handles moves the photo too |
 | `M` / `⇧M` / `K` | Develop Masking: add a linear gradient / radial gradient / brush mask (`O` shows the selected mask in red) |
+| `⇧`-click (or `⇧`-drag) | Develop Masking, on a Color Range mask: add the sampled color to the mask's colors (up to five) instead of replacing them |
+| `⌘⇧`-drag | Develop Masking: zoom continuously around where the drag begins, right to zoom in and left to zoom out (Lightroom's scrubby zoom); the pointer is a magnifier with arrows while `⌘⇧` is held, and the Navigator shows the zoom as a percentage |
 | `Q` | Develop Remove: paint to remove, heal or clone (with Detect Objects, Return removes the area found and Esc cancels; Delete removes the selected spot) |
 | `⇧Q` | Develop Spot Removal: click heal and clone spots, and red eyes |
 | `⌥`-drag | In Remove, while a detected area waits for Remove: paint with the opposite of the Selected card's Add / Subtract (the brush shows a minus while it takes away) |
@@ -718,19 +720,20 @@ clone) and red eyes; generative or AI removals can't be imported and are reporte
 ## Masking (Develop)
 
 The **Masking** tool (⇧W, or its button in the Develop sidebar) adjusts part of a photo. **M** adds a linear gradient, **⇧M** a
-radial one, **K** a brush, and **O** shows the selected mask in red (the picker at the top of the panel adds each kind of mask and highlights the selected mask's kind; Subject and Background
-are also in the View menu). On the photo, drag a linear gradient's lines (or its middle to move it),
+radial one, **K** a brush, and **O** shows the selected mask in red (the Mask Tool pop-up at the top of the panel adds each kind of mask and shows the selected mask's kind; Subject, Sky and
+Background are also in the View menu). On the photo, drag a linear gradient's lines (or its middle to move it),
 or a radial gradient's handles (edge, feather ring, center, and the outer handle to turn it). On a brush mask, drag to paint and
 ⌥-drag to erase; the pointer shows the brush's edge and where its feather starts. The brush's Size (a share of the photo's long
 edge), Feather, Flow (how much each pass adds) and Density (the most a stroke reaches) apply to the next stroke, and `[` `]` and
 `⇧[` `⇧]` change its size and feather, as does swiping up or down with two fingers over the photo (with `⇧` for the feather);
-holding Space turns the pointer into a hand to move a zoomed photo around. Each mask has its type and an Invert switch at the top, then Amount, then the Develop
+holding Space (with any mask) turns the pointer into a hand to move a zoomed photo around. Holding ⌘⇧ turns the pointer into a magnifier: drag right to zoom in and left to zoom out, around where the drag began, smaller than Fit too; a click, Fit or a Navigator ratio ends it. Each mask has its type and an Invert switch at the top, then Amount, then the Develop
 panel's own sections for the masked area: White Balance (Temp and Tint, warmer or cooler than the photo), Light, Presence,
 Color Grading, Black & White, Tone Curve, Levels, Definition, Color Mixer, Noise Reduction, Sharpen and Effects (grain), each with its switch
 and reset as in the Adjust panel; they render just as the photo's do. Light starts open, and which sections are open is
 remembered for masks apart from the Adjust panel. Masks from before these sections open with their sliders in Light and
-Presence. the red ⊗ button
-at the end of its row in the mask list deletes it; all of it is undoable, one step per brush stroke. Masks are stored as shapes and
+Presence. Each row in the mask list shows the mask's eye (click it to hide or show the mask's adjustment), a thumbnail of what it
+selects, white on black, and its name; the red ⊗ button
+at the end of its row deletes it; all of it is undoable, one step per brush stroke. Masks are stored as shapes and
 brush strokes, not bitmaps, in the photo's coordinates before cropping, so they stay on the subject if the crop changes and are as
 sharp in an export as on screen. Delete All Empty Masks also removes brushes that were never painted. **Subject** and
 **Background** (the picker, or View ▸ Select Subject / Select Background) select what Vision finds as the photo's subject, or
@@ -739,7 +742,17 @@ to add to the selection and ⌥-drag to take away (the latest stroke wins where 
 the strokes). The subject is found once per photo (it takes
 a moment the first time, and the panel says "Finding the subject…") and kept in the app's caches, not the catalog; it's found
 again only when Lens Corrections, Rotate/Flip or Transform change, and pasted settings find each photo's own subject (see
-`docs/adr/0003-subject-matte-cache.md`). Range, sky and people masks aren't available yet; a Lightroom import brings in linear and radial gradients (the old graduated and radial filters and the newer
+`docs/adr/0003-subject-matte-cache.md`). **Sky** (the pop-up, or View ▸ Select Sky) selects the sky, found once per photo
+and kept the same way, with the same Feather and Edge. **Color Range**, **Luminance Range** and **Depth Range** turn the
+pointer into an eyedropper: click the photo to sample one spot, or drag a rectangle to sample everything in it. Color Range
+selects colors near the sample (a swatch of it shows beside the title; ⇧-click adds up to five colors), and Refine (0–100)
+narrows or widens the range. Luminance and Depth Range set a range around what was sampled on a range bar: its box's
+handles set what's selected in full, the triangles under it how far the selection falls off, and dragging the box moves the
+whole range; the numbers either side read falloff/full, from 0 to 100. Nothing is selected until the eyedropper samples
+the photo. Show Luminance Map and Show Depth Map show the map in
+place of the photo, with the selection in red. Depth comes from the depth map the camera saved in the file when it has one
+and Use Device Depth is on; otherwise it's estimated from the photo (the sky farthest, the ground receding to the horizon,
+each subject Vision finds as far as where it stands). Invert flips any of them. People masks aren't available yet; a Lightroom import brings in linear and radial gradients (the old graduated and radial filters and the newer
 masks) and reports the rest.
 
 ## Crop import

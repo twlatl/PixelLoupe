@@ -304,8 +304,8 @@ struct BrushMaskTests {
         radial.components = [.init(shape: .radial(MaskGeometry.defaultRadial()))]
         panel.display(masks: [radial, brush], selecting: radial.id)
 
-        let picker = try #require(subview("addMask", of: NSSegmentedControl.self, in: panel.view))
-        picker.selectedSegment = 2
+        let picker = try #require(subview("addMask", of: NSPopUpButton.self, in: panel.view))
+        picker.selectItem(withTitle: "Brush")
         picker.sendAction(picker.action, to: picker.target)
         #expect(added == [.brush])
 
@@ -397,14 +397,15 @@ struct BrushHandKeyTests {
         }
         let zoomed = controller.state.zoom.isZoomed
         #expect(controller.handleKeyDown(space(.keyDown)), "the window takes Space")
-        #expect(develop.isBrushHandHeld, "and gives the brush its hand")
+        #expect(develop.isMaskHandHeld, "and gives the brush its hand")
         #expect(controller.state.zoom.isZoomed == zoomed, "not Toggle Zoom")
         // Key repeats while held keep it; letting go (seen by Develop's own key handler) ends it.
-        #expect(controller.handleKeyDown(space(.keyDown)) && develop.isBrushHandHeld)
+        #expect(controller.handleKeyDown(space(.keyDown)) && develop.isMaskHandHeld)
         #expect(develop.handleHandKey(space(.keyUp)))
-        #expect(!develop.isBrushHandHeld)
+        #expect(!develop.isMaskHandHeld)
+        #expect(controller.state.zoom.isZoomed != zoomed, "a tap without a drag still toggles the zoom")
 
-        // Without a brush, Space is Toggle Zoom again.
+        // Outside Masking (and Remove), Space is Toggle Zoom again.
         controller.state.developTool = .adjust
         #expect(!develop.handleHandKey(space(.keyDown)))
     }

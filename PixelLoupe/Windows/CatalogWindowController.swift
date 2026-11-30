@@ -279,7 +279,7 @@ final class CatalogWindowController: NSWindowController, NSWindowDelegate, NSToo
         if eventWindow === secondaryWindowController?.window, let secondary = secondaryWindowController {
             return performInSecondaryWindow(command, secondary)
         }
-        // While the brush is active, Space is its hand, not Toggle Zoom. This monitor can see the key before
+        // In Masking and Remove, Space is a hand, not Toggle Zoom. This monitor can see the key before
         // Develop's, so it hands it over rather than swallowing it (Develop's sees the key coming up).
         if state.mode == .develop, rootViewController.main.develop.handleHandKey(event) { return true }
         return perform(command)
@@ -620,6 +620,11 @@ final class CatalogWindowController: NSWindowController, NSWindowDelegate, NSToo
     @objc func addSubjectMask(_ sender: Any?) {
         guard state.mode == .develop else { return }
         rootViewController.main.develop.addMask(.subject)
+    }
+
+    @objc func addSkyMask(_ sender: Any?) {
+        guard state.mode == .develop else { return }
+        rootViewController.main.develop.addMask(.sky)
     }
 
     @objc func addBackgroundMask(_ sender: Any?) {
@@ -1313,7 +1318,7 @@ final class CatalogWindowController: NSWindowController, NSWindowDelegate, NSToo
             (item as? NSMenuItem)?.state = state.mode == .develop && state.developTool == .retouch ? .on : .off
             return !typing && (state.mode == .develop || !state.selectedPhotoIDs.isEmpty)
         case #selector(addLinearMask(_:)), #selector(addRadialMask(_:)), #selector(addBrushMask(_:)), #selector(addSubjectMask(_:)),
-             #selector(addBackgroundMask(_:)):
+             #selector(addSkyMask(_:)), #selector(addBackgroundMask(_:)):
             let typing = (window?.firstResponder as? NSText)?.isEditable ?? false
             return !typing && state.mode == .develop
         case #selector(showMaskOverlay(_:)):

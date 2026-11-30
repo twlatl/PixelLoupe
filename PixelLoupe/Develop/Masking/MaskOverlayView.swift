@@ -3,9 +3,11 @@ import AppKit
 /// The selected mask's shapes drawn over the Develop preview, with handles to drag: a linear
 /// gradient's zero and full lines (and the band between), a radial gradient's edge, feather and
 /// rotation handle. On a brush mask, dragging paints (⌥-dragging erases) and the pointer shows the brush; on a
-/// Subject or Background mask, the brush refines it (adds, or with ⌥ takes away). While the brush is active,
-/// swiping up or down with two fingers sizes it (with ⇧, softens it), and holding Space turns the pointer into a
-/// hand that moves a zoomed photo around.
+/// Subject or Background mask, the brush refines it (adds, or with ⌥ takes away). On a Color, Luminance or Depth
+/// Range mask the pointer is an eyedropper: a click samples the photo there, a drag the rectangle dragged out. While
+/// the brush is active, swiping up or down with two fingers sizes it (with ⇧, softens it). Holding Space turns the
+/// pointer into a hand that moves a zoomed photo around, whatever the mask. Holding ⌘⇧ turns the pointer into a magnifier, and dragging
+/// right zooms in and left zooms out around where the drag began (Lightroom's scrubby zoom), whatever the mask.
 final class MaskOverlayView: NSView {
     /// Where the photo's whole frame is, which the masks are placed on: past the photo shown when it's
     /// cropped, and turned when it's straightened.
@@ -26,22 +28,34 @@ final class MaskOverlayView: NSView {
     var onPan: ((CGVector) -> Void)?
     /// Whether the photo is zoomed: a drag off the handles moves it, and the pointer there is a hand.
     var isZoomed: () -> Bool = { false }
-    /// Space is held while the brush is active: the pointer is a hand, and dragging pans instead of painting.
+    /// Space is held: the pointer is a hand, and dragging pans instead of painting, sampling or moving a handle.
     var isHandHeld = false {
         didSet {
             guard isHandHeld != oldValue else { return }
-            // Where the pointer is now: it may not have moved since the brush became active.
+            // Where the pointer is now: it may not have moved since Space went down.
             if let window { pointer = convert(window.mouseLocationOutsideOfEventStream, from: nil) }
-            if paints, let pointer, bounds.contains(pointer), !isHidden {
-                (isHandHeld ? NSCursor.openHand : NSCursor.crosshair).set()
-            }
+            if let pointer, bounds.contains(pointer), !isHidden { setPointerCursor(at: pointer) }
             needsDisplay = true
         }
+    }
+    /// Whether the hand has moved the photo since Space went down (a tap without a drag toggles the zoom).
+    private(set) var didPanWithHand = false
+
+    /// Space went down: the hand, until it's let go.
+    func beginHand() {
+        didPanWithHand = false
+        isHandHeld = true
     }
     /// Whether Space is still down (it can be let go in another window, out of sight of the key handler).
     var isSpaceDown: () -> Bool = { CGEventSource.keyState(.combinedSessionState, key: 49) }
     /// A click on empty space (to pick another mask or clear the selection).
     var onClickEmpty: (() -> Void)?
+    /// The range mask's eyedropper sampled the photo: the area (unit coordinates of the frame; a click's is a
+    /// point, zero-sized), and whether ⇧ was held to add a sample rather than replace them.
+    var onSample: ((_ area: CGRect, _ adding: Bool) -> Void)?
+    /// A ⌘⇧ drag zooms: it began at `start` (view points) and has gone `distance` points to the right (negative:
+    /// left); `start` is reported first with a distance of 0.
+    var onScrubZoom: ((_ start: CGPoint, _ distance: CGFloat, _ isFinal: Bool) -> Void)?
 
     private enum Drag {
         case linear(component: Int, handle: MaskGeometry.LinearHandle, start: CGPoint, original: PhotoAdjustments.LinearGradient)
@@ -51,6 +65,10 @@ final class MaskOverlayView: NSView {
         case refine(last: PhotoAdjustments.UnitPoint, isErasing: Bool)
         /// Moving the photo with Space held; `last` is the pointer's last place in view points.
         case hand(last: CGPoint)
+        /// Dragging out the eyedropper's rectangle, from `start` to `end` (frame pixels).
+        case sample(start: CGPoint, end: CGPoint)
+        /// Zooming with ⌘⇧ held, from `start` (view points).
+        case scrubZoom(start: CGPoint)
     }
 
     private var drag: Drag?
@@ -91,6 +109,9 @@ final class MaskOverlayView: NSView {
     /// Whether dragging paints: on a brush mask, or a Subject or Background mask the brush refines.
     private var paints: Bool { brushComponent != nil || adjustment?.usesSubject == true }
 
+    /// Whether clicks sample the photo: on a Color, Luminance or Depth Range mask.
+    var samples: Bool { adjustment?.components.first?.shape.samples == true }
+
     override func draw(_ dirtyRect: NSRect) {
         guard let adjustment, frameRect.width > 0 else { return }
         NSGraphicsContext.saveGraphicsState()
@@ -102,12 +123,16 @@ final class MaskOverlayView: NSView {
                 switch component.shape {
                 case .linear(let gradient): drawLinear(gradient)
                 case .radial(let ellipse): drawRadial(ellipse)
-                case .brush, .subject, .background: break   // Shown by the red overlay (O).
+                default: break   // Shown by the red overlay (O).
                 }
             }
         }
+        if case .sample(let start, let end)? = drag {
+            let rect = CGRect(x: min(start.x, end.x), y: min(start.y, end.y), width: abs(end.x - start.x), height: abs(end.y - start.y))
+            stroke(NSBezierPath(rect: rect.offsetBy(dx: frameRect.minX, dy: frameRect.minY)), dashed: true)
+        }
         NSGraphicsContext.restoreGraphicsState()
-        if paints, !isHandHeld, let pointer, previewFrame.visible.contains(pointer) { drawBrush(at: pointer) }
+        if paints, !isHandHeld, !isScrubbing, let pointer, previewFrame.visible.contains(pointer) { drawBrush(at: pointer) }
     }
 
     private func stroke(_ path: NSBezierPath, dashed: Bool = false) {
@@ -177,6 +202,40 @@ final class MaskOverlayView: NSView {
 
     private var isErasing: Bool { NSEvent.modifierFlags.contains(.option) }
 
+    /// ⌘⇧ held (and nothing else): the pointer zooms. Or a zoom drag under way.
+    private var isScrubbing: Bool {
+        if case .scrubZoom? = drag { return true }
+        return Self.isScrubZoom(NSEvent.modifierFlags)
+    }
+
+    static func isScrubZoom(_ flags: NSEvent.ModifierFlags) -> Bool {
+        flags.intersection([.command, .shift, .option, .control]) == [.command, .shift]
+    }
+
+    /// A magnifier with an arrow either side: drag left or right to zoom. SF Symbols, black on a white outline so it
+    /// reads on any photo.
+    static let scrubZoomCursor: NSCursor = {
+        let size = NSSize(width: 34, height: 20)
+        let image = NSImage(size: size, flipped: false) { rect in
+            func draw(_ name: String, at center: CGPoint, pointSize: CGFloat, weight: NSFont.Weight) {
+                for (color, extra) in [(NSColor.white, 3.0), (NSColor.black, 0.0)] {
+                    let configuration = NSImage.SymbolConfiguration(pointSize: pointSize + extra, weight: extra > 0 ? .black : weight)
+                        .applying(.init(paletteColors: [color]))
+                    guard let symbol = NSImage(systemSymbolName: name, accessibilityDescription: nil)?.withSymbolConfiguration(configuration)
+                    else { continue }
+                    let s = symbol.size
+                    symbol.draw(in: CGRect(x: center.x - s.width / 2, y: center.y - s.height / 2, width: s.width, height: s.height))
+                }
+            }
+            draw("magnifyingglass", at: CGPoint(x: rect.midX, y: rect.midY), pointSize: 12, weight: .semibold)
+            draw("arrowtriangle.left.fill", at: CGPoint(x: 4.5, y: rect.midY), pointSize: 6, weight: .regular)
+            draw("arrowtriangle.right.fill", at: CGPoint(x: rect.maxX - 4.5, y: rect.midY), pointSize: 6, weight: .regular)
+            return true
+        }
+        image.accessibilityDescription = "Zoom"
+        return NSCursor(image: image, hotSpot: NSPoint(x: size.width / 2, y: size.height / 2))
+    }()
+
     // MARK: - Pointer
 
     override func viewDidMoveToWindow() {
@@ -184,17 +243,30 @@ final class MaskOverlayView: NSView {
         if let flagsMonitor { NSEvent.removeMonitor(flagsMonitor) }
         flagsMonitor = nil
         guard window != nil else { return }
-        // ⌥ switches the brush between painting and erasing; redraw its mark.
+        // ⌥ switches the brush between painting and erasing; redraw its mark. ⌘⇧ switches the pointer to zooming.
         flagsMonitor = NSEvent.addLocalMonitorForEvents(matching: .flagsChanged) { [weak self] event in
             MainActor.assumeIsolated {
-                if let self, self.paints, self.pointer != nil { self.needsDisplay = true }
+                guard let self, !self.isHidden, let pointer = self.pointer, self.bounds.contains(pointer) else { return }
+                if self.paints { self.needsDisplay = true }
+                if case .scrubZoom? = self.drag { return }
+                if Self.isScrubZoom(event.modifierFlags) {
+                    Self.scrubZoomCursor.set()
+                } else {
+                    self.setPointerCursor(at: pointer)
+                }
             }
             return event
         }
     }
 
     override func cursorUpdate(with event: NSEvent) {
-        if paints {
+        if isScrubbing {
+            Self.scrubZoomCursor.set()
+        } else if isHandHeld {
+            NSCursor.openHand.set()
+        } else if samples {
+            NSCursor.eyedropper.set()
+        } else if paints {
             (isHandHeld ? NSCursor.openHand : NSCursor.crosshair).set()
         } else if pansZoomed(at: convert(event.locationInWindow, from: nil)) {
             NSCursor.openHand.set()
@@ -205,16 +277,29 @@ final class MaskOverlayView: NSView {
 
     override func mouseMoved(with event: NSEvent) {
         pointer = convert(event.locationInWindow, from: nil)
-        if paints {
-            needsDisplay = true
-        } else if let pointer {
-            (pansZoomed(at: pointer) ? NSCursor.openHand : NSCursor.arrow).set()
+        if paints { needsDisplay = true }
+        if let pointer { setPointerCursor(at: pointer) }
+    }
+
+    /// The pointer for where it is and what's held: the magnifier with ⌘⇧, the brush's crosshair, the eyedropper, or
+    /// a hand over a zoomed photo.
+    private func setPointerCursor(at pointer: CGPoint) {
+        if isScrubbing {
+            Self.scrubZoomCursor.set()
+        } else if isHandHeld {
+            NSCursor.openHand.set()
+        } else if paints {
+            NSCursor.crosshair.set()
+        } else {
+            (samples && previewFrame.visible.contains(pointer) ? NSCursor.eyedropper
+                : pansZoomed(at: pointer) ? NSCursor.openHand : NSCursor.arrow).set()
         }
     }
 
-    /// Whether a drag at `viewPoint` would move the zoomed photo: zoomed, not painting, and off the gradients' handles.
+    /// Whether a drag at `viewPoint` would move the zoomed photo: zoomed, not painting or sampling, and off the
+    /// gradients' handles.
     private func pansZoomed(at viewPoint: CGPoint) -> Bool {
-        guard !paints, isZoomed() else { return false }
+        guard !paints, !samples, isZoomed() else { return false }
         guard let adjustment else { return true }
         let point = framePoint(viewPoint)
         for component in adjustment.components {
@@ -223,7 +308,7 @@ final class MaskOverlayView: NSView {
                 if MaskGeometry.linearHandle(at: point, gradient: gradient, frame: frameRect.size, tolerance: Self.hitTolerance) != nil { return false }
             case .radial(let ellipse):
                 if MaskGeometry.radialHandle(at: point, ellipse: ellipse, frame: frameRect.size, tolerance: Self.hitTolerance) != nil { return false }
-            case .brush, .subject, .background:
+            default:
                 break
             }
         }
@@ -254,8 +339,16 @@ final class MaskOverlayView: NSView {
     // MARK: - Mouse
 
     override func mouseDown(with event: NSEvent) {
+        // ⌘⇧: zoom, whatever the mask and wherever on the photo.
+        if Self.isScrubZoom(event.modifierFlags) {
+            let start = convert(event.locationInWindow, from: nil)
+            drag = .scrubZoom(start: start)
+            needsDisplay = true
+            onScrubZoom?(start, 0, false)
+            return
+        }
         if isHandHeld, !isSpaceDown() { isHandHeld = false }
-        if isHandHeld, paints {
+        if isHandHeld {
             drag = .hand(last: convert(event.locationInWindow, from: nil))
             NSCursor.closedHand.set()
             return
@@ -269,6 +362,12 @@ final class MaskOverlayView: NSView {
             return
         }
         guard var adjustment else { onClickEmpty?(); return }
+        // The eyedropper samples the photo as shown, not the matte around a crop.
+        if samples {
+            guard previewFrame.visible.contains(viewPoint) else { onClickEmpty?(); return }
+            drag = .sample(start: point, end: point)
+            return
+        }
         // Strokes start on the photo as shown, not in the matte around a crop.
         if paints, !previewFrame.visible.contains(viewPoint) { onClickEmpty?(); return }
         if adjustment.usesSubject {
@@ -301,7 +400,7 @@ final class MaskOverlayView: NSView {
                     drag = .radial(component: index, handle: handle, start: point, original: ellipse)
                     return
                 }
-            case .brush, .subject, .background:
+            default:
                 break
             }
         }
@@ -313,10 +412,31 @@ final class MaskOverlayView: NSView {
         update(with: event, isFinal: false)
     }
     override func mouseUp(with event: NSEvent) {
+        if case .scrubZoom? = drag {
+            update(with: event, isFinal: true)
+            drag = nil
+            needsDisplay = true
+            setPointerCursor(at: convert(event.locationInWindow, from: nil))
+            return
+        }
+        if case .sample(let start, _)? = drag {
+            let end = framePoint(convert(event.locationInWindow, from: nil))
+            drag = nil
+            needsDisplay = true
+            // A drag of a few pixels is a click.
+            let isClick = hypot(end.x - start.x, end.y - start.y) < 3
+            let width = max(frameRect.width, 1), height = max(frameRect.height, 1)
+            let area = isClick
+                ? CGRect(x: start.x / width, y: start.y / height, width: 0, height: 0)
+                : CGRect(x: min(start.x, end.x) / width, y: min(start.y, end.y) / height,
+                         width: abs(end.x - start.x) / width, height: abs(end.y - start.y) / height)
+            onSample?(area, event.modifierFlags.contains(.shift))
+            return
+        }
         if case .hand = drag {
             update(with: event, isFinal: true)
             drag = nil
-            if paints { (isHandHeld ? NSCursor.openHand : NSCursor.crosshair).set() } else { NSCursor.openHand.set() }
+            setPointerCursor(at: convert(event.locationInWindow, from: nil))
             return
         }
         update(with: event, isFinal: true)
@@ -324,8 +444,13 @@ final class MaskOverlayView: NSView {
     }
 
     private func update(with event: NSEvent, isFinal: Bool) {
+        if case .scrubZoom(let start) = drag {
+            onScrubZoom?(start, convert(event.locationInWindow, from: nil).x - start.x, isFinal)
+            return
+        }
         if case .hand(let last) = drag {
             let point = convert(event.locationInWindow, from: nil)
+            if point != last { didPanWithHand = true }
             onPan?(CGVector(dx: point.x - last.x, dy: point.y - last.y))
             drag = .hand(last: point)
             return
@@ -352,7 +477,11 @@ final class MaskOverlayView: NSView {
             self.adjustment = adjustment
             onChange?(adjustment, isFinal, strokeActionName(brush))
             return
-        case .hand:
+        case .hand, .scrubZoom:
+            return
+        case .sample(let start, _):
+            self.drag = .sample(start: start, end: point)
+            needsDisplay = true
             return
         case .refine(let last, let isErasing):
             let next = MaskGeometry.unitPoint(point, frame: frameRect.size)

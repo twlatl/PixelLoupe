@@ -23,6 +23,23 @@ nonisolated extension PhotoAdjustments {
 
         /// Whether it needs the photo's subject found (a Subject or Background shape).
         var usesSubject: Bool { components.contains(where: \.shape.usesSubject) }
+
+        /// What its shapes need found in, or measured from, the photo (RAW-318).
+        var needs: MaskNeeds { components.reduce(into: []) { $0.formUnion($1.shape.needs) } }
+    }
+
+    /// What a mask's shapes need besides their own settings: the subject, the sky or the depth found in the photo,
+    /// or the photo's own pixels (a range mask selects by them).
+    struct MaskNeeds: OptionSet, Hashable, Sendable {
+        let rawValue: Int
+        static let subject = MaskNeeds(rawValue: 1 << 0)
+        static let sky = MaskNeeds(rawValue: 1 << 1)
+        /// The depth map: the file's own when it has one and the mask uses it, or one estimated from the photo.
+        static let depth = MaskNeeds(rawValue: 1 << 2)
+        /// The photo as it is where masks apply: Color and Luminance Range measure it.
+        static let pixels = MaskNeeds(rawValue: 1 << 3)
+        /// The file's own depth map, for a Depth Range mask with Use Device Depth on.
+        static let deviceDepth = MaskNeeds(rawValue: 1 << 4)
     }
 
     /// One shape of a mask, and how it combines with the shapes before it.
@@ -45,6 +62,14 @@ nonisolated extension PhotoAdjustments {
         case subject(SubjectSelection)
         /// Everything but the subject.
         case background(SubjectSelection)
+        /// The sky found in the photo (RAW-318).
+        case sky(SubjectSelection)
+        /// Colors near the ones sampled from the photo.
+        case colorRange(ColorRange)
+        /// A range of the photo's luminance.
+        case luminanceRange(LuminanceRange)
+        /// A range of the photo's depth: near to far.
+        case depthRange(DepthRange)
 
         var title: String {
             switch self {
@@ -53,6 +78,10 @@ nonisolated extension PhotoAdjustments {
             case .brush: "Brush"
             case .subject: "Subject"
             case .background: "Background"
+            case .sky: "Sky"
+            case .colorRange: "Color Range"
+            case .luminanceRange: "Luminance Range"
+            case .depthRange: "Depth Range"
             }
         }
 
@@ -67,15 +96,67 @@ nonisolated extension PhotoAdjustments {
         var usesSubject: Bool {
             switch self {
             case .subject, .background: true
-            case .linear, .radial, .brush: false
+            default: false
             }
         }
 
-        /// A Subject or Background shape's edge settings.
+        var needs: MaskNeeds {
+            switch self {
+            case .linear, .radial, .brush: []
+            case .subject, .background: .subject
+            case .sky: .sky
+            case .colorRange, .luminanceRange: .pixels
+            case .depthRange(let range): range.usesDeviceDepth ? [.depth, .deviceDepth] : .depth
+            }
+        }
+
+        /// A Subject, Background or Sky shape's edge settings.
         var subjectSelection: SubjectSelection? {
             switch self {
-            case .subject(let selection), .background(let selection): selection
-            case .linear, .radial, .brush: nil
+            case .subject(let selection), .background(let selection), .sky(let selection): selection
+            default: nil
+            }
+        }
+
+        /// The shape with a Subject, Background or Sky shape's edge settings changed (others as they are).
+        func withSubjectSelection(_ change: (inout SubjectSelection) -> Void) -> MaskShape {
+            switch self {
+            case .subject(var selection):
+                change(&selection)
+                return .subject(selection)
+            case .background(var selection):
+                change(&selection)
+                return .background(selection)
+            case .sky(var selection):
+                change(&selection)
+                return .sky(selection)
+            default:
+                return self
+            }
+        }
+
+        /// Whether it's a Luminance or Depth Range shape, edited on the range bar.
+        var isLevelRange: Bool {
+            switch self {
+            case .luminanceRange, .depthRange: true
+            default: false
+            }
+        }
+
+        /// A Luminance or Depth Range shape's range, once something has been sampled.
+        var range: RangeSelection? {
+            switch self {
+            case .luminanceRange(let luminance): luminance.range
+            case .depthRange(let depth): depth.range
+            default: nil
+            }
+        }
+
+        /// Whether a click or drag on the photo samples it (Color, Luminance and Depth Range).
+        var samples: Bool {
+            switch self {
+            case .colorRange, .luminanceRange, .depthRange: true
+            default: false
             }
         }
     }
@@ -104,6 +185,85 @@ nonisolated extension PhotoAdjustments {
         var feather = 0.25
         /// -1…1: shrinks (negative) or grows the selection before it is feathered.
         var edge = 0.0
+    }
+
+    /// A Color Range mask: the colors sampled from the photo, and how far around them it reaches.
+    struct ColorRange: Codable, Hashable, Sendable {
+        /// What was sampled, the first click (or drag) first; ⇧ adds up to `maximumSamples`. Empty selects nothing.
+        var samples: [ColorSample] = []
+        /// 0…1 (the Refine slider's 0…100): narrows (lower) or widens the range of colors selected.
+        var refine = 0.5
+
+        static let maximumSamples = 5
+    }
+
+    /// One click or drag of the Color Range eyedropper, in CIELAB (D65): the sampled area's average color, and how
+    /// far its colors spread around it (ΔE; 0 for a single pixel), so a drag over varied colors takes them all in.
+    struct ColorSample: Codable, Hashable, Sendable {
+        /// 0…100.
+        var lightness: Double
+        var a: Double
+        var b: Double
+        var spread = 0.0
+    }
+
+    /// The part of a 0…1 scale (luminance, or depth from near to far) a Luminance or Depth Range mask selects: all
+    /// of it from `lowerFull` to `upperFull`, falling off smoothly to nothing at `lower` and `upper`. The range bar's
+    /// outer handles set the full range, the triangles below it the falloff, as Lightroom's do.
+    struct RangeSelection: Codable, Hashable, Sendable {
+        var lower = 0.0
+        var lowerFull = 0.0
+        var upperFull = 1.0
+        var upper = 1.0
+
+        /// Everything.
+        static let all = RangeSelection()
+
+        /// In order, inside 0…1: `lower ≤ lowerFull ≤ upperFull ≤ upper`.
+        var normalized: RangeSelection {
+            var result = self
+            result.lowerFull = lowerFull.clamped(to: 0...1)
+            result.upperFull = upperFull.clamped(to: result.lowerFull...1)
+            result.lower = lower.clamped(to: 0...result.lowerFull)
+            result.upper = upper.clamped(to: result.upperFull...1)
+            return result
+        }
+
+        /// How much of a value of `level` (0…1) is selected, 0…1. Matches the renderer's kernel.
+        func weight(_ level: Double) -> Double {
+            func smooth(_ t: Double) -> Double { let t = t.clamped(to: 0...1); return t * t * (3 - 2 * t) }
+            let range = normalized
+            if level < range.lowerFull {
+                return range.lowerFull - range.lower <= 1e-6 ? 0 : smooth((level - range.lower) / (range.lowerFull - range.lower))
+            }
+            if level > range.upperFull {
+                return range.upper - range.upperFull <= 1e-6 ? 0 : smooth((range.upper - level) / (range.upper - range.upperFull))
+            }
+            return 1
+        }
+
+        /// The range around sampled values (`low`…`high`, the middle of a drag's values, or one pixel's twice):
+        /// all of them, widening by `margin` for a single value, falling off over `falloff` either side.
+        static func sampled(low: Double, high: Double, margin: Double = 0.05, falloff: Double = 0.15) -> RangeSelection {
+            let low = low.clamped(to: 0...1), high = max(low, high.clamped(to: 0...1))
+            let widen = max(0, margin - (high - low) / 2)
+            let full = (low - widen).clamped(to: 0...1)...(high + widen).clamped(to: 0...1)
+            return RangeSelection(lower: max(0, full.lowerBound - falloff), lowerFull: full.lowerBound,
+                                  upperFull: full.upperBound, upper: min(1, full.upperBound + falloff))
+        }
+    }
+
+    /// A Luminance Range mask: a range of the photo's luminance, 0 black to 1 white. Nothing until sampled.
+    struct LuminanceRange: Codable, Hashable, Sendable {
+        var range: RangeSelection?
+    }
+
+    /// A Depth Range mask: a range of the photo's depth, 0 nearest to 1 farthest. Nothing until sampled.
+    struct DepthRange: Codable, Hashable, Sendable {
+        var range: RangeSelection?
+        /// Use the depth map the camera saved in the file (Use Device Depth) when it has one; otherwise, or off, the
+        /// depth estimated from the photo.
+        var usesDeviceDepth = true
     }
 
     /// Painted strokes, in order; an erasing stroke takes away what the strokes before it painted.
@@ -305,9 +465,17 @@ nonisolated extension PhotoAdjustments.LocalAdjustment {
         name = try container.decodeIfPresent(String.self, forKey: .name) ?? name
         isEnabled = try container.decodeIfPresent(Bool.self, forKey: .isEnabled) ?? isEnabled
         amount = try container.decodeIfPresent(Double.self, forKey: .amount) ?? amount
-        components = try container.decodeIfPresent([PhotoAdjustments.MaskComponent].self, forKey: .components) ?? components
+        // A shape this version doesn't know (from a later one) is left out rather than losing the photo's settings.
+        components = try container.decodeIfPresent([Lossy<PhotoAdjustments.MaskComponent>].self, forKey: .components)?
+            .compactMap(\.value) ?? components
         settings = try container.decodeIfPresent(PhotoAdjustments.LocalSettings.self, forKey: .settings) ?? settings
     }
+}
+
+/// A value that decodes as nil instead of failing.
+private nonisolated struct Lossy<Value: Decodable>: Decodable {
+    var value: Value?
+    init(from decoder: Decoder) throws { value = try? Value(from: decoder) }
 }
 
 nonisolated extension PhotoAdjustments.LocalSettings {

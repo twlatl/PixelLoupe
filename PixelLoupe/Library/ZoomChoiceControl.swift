@@ -67,9 +67,10 @@ final class ZoomChoiceControl: NSSegmentedControl {
     func update() {
         let zoom = state.zoom
         setLabel(zoom.fit.title, forSegment: Segment.fit.rawValue)
-        setLabel(Self.percent(zoom.menuRatio), forSegment: Segment.ratio.rawValue)
+        let dragged = zoom.isZoomed ? zoom.freeScaleTitle : nil
+        setLabel(dragged ?? Self.percent(zoom.menuRatio), forSegment: Segment.ratio.rawValue)
         for segment in 0..<segmentCount { setWidth(0, forSegment: segment) }
-        let selected: Segment = zoom.isZoomed ? (zoom.ratio == .oneToOne ? .actualPixels : .ratio) : .fit
+        let selected: Segment = zoom.isZoomed ? (dragged == nil && zoom.ratio == .oneToOne ? .actualPixels : .ratio) : .fit
         selectedSegment = selected.rawValue
         for item in menu(forSegment: Segment.fit.rawValue)?.items ?? [] {
             item.state = item.representedObject as? String == zoom.fit.rawValue ? .on : .off

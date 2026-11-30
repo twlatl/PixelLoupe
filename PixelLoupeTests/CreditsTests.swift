@@ -37,4 +37,10 @@ struct CreditsTests {
         let license = try String(contentsOf: try #require(bundle.url(forResource: "Compositor-LICENSE", withExtension: "txt")), encoding: .utf8)
         #expect(license.contains("Wonder Assembly LLC (Compositor)") && license.contains("Permission is hereby granted"))
     }
+
+    @Test func theAboutWindowCreditsDETRForSkyMasks() throws {
+        let bundle = Bundle(for: Photo.self)
+        let credits = try String(contentsOf: try #require(bundle.url(forResource: "Credits", withExtension: "html")), encoding: .utf8)
+        #expect(credits.contains("Sky masks") && credits.contains("DETR") && credits.contains("Apache License 2.0"))
+    }
 }

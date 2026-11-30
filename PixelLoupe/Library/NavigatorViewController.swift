@@ -104,14 +104,16 @@ final class NavigatorViewController: NSViewController {
 
     private func update() {
         let zoom = state.zoom
-        zoomControl.setLabel(zoom.menuRatio.title, forSegment: Segment.menu.rawValue)
+        // A zoom dragged to shows as a percentage in the menu's place, as in Lightroom.
+        let dragged = zoom.isZoomed ? zoom.freeScaleTitle : nil
+        zoomControl.setLabel(dragged ?? zoom.menuRatio.title, forSegment: Segment.menu.rawValue)
         zoomControl.setWidth(0, forSegment: Segment.menu.rawValue)
         let selected: Segment = zoom.isZoomed
-            ? (zoom.ratio == .oneToOne ? .oneToOne : .menu)
+            ? (dragged == nil && zoom.ratio == .oneToOne ? .oneToOne : .menu)
             : (zoom.fit == .fit ? .fit : .fill)
         zoomControl.selectedSegment = selected.rawValue
         for item in zoomControl.menu(forSegment: Segment.menu.rawValue)?.items ?? [] {
-            item.state = item.representedObject as? String == zoom.menuRatio.rawValue ? .on : .off
+            item.state = dragged == nil && item.representedObject as? String == zoom.menuRatio.rawValue ? .on : .off
         }
         updateRectangle()
     }
@@ -182,7 +184,8 @@ final class NavigatorViewController: NSViewController {
         case .fit?: zoom.fit = .fit; zoom.isZoomed = false
         case .fill?: zoom.fit = .fill; zoom.isZoomed = false
         case .oneToOne?: zoom.ratio = .oneToOne; zoom.isZoomed = true
-        case .menu?: zoom.ratio = zoom.menuRatio; zoom.isZoomed = true
+        // Showing a dragged zoom, the menu segment stays on it.
+        case .menu?: if zoom.freeScale == nil || !zoom.isZoomed { zoom.ratio = zoom.menuRatio }; zoom.isZoomed = true
         case nil: return
         }
         apply(zoom)
