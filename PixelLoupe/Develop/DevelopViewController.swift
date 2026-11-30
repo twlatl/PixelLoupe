@@ -485,6 +485,11 @@ final class DevelopViewController: NSViewController, MTKViewDelegate {
                 view.trailingAnchor.constraint(equalTo: sidebar.trailingAnchor),
                 view.bottomAnchor.constraint(equalTo: sidebar.bottomAnchor),
             ])
+            // On a short screen the tool's panel keeps room to work in; the vectorscope gives way first
+            // (VectorscopeView.Priority). Below the window's own size, so neither ever grows the window.
+            let room = view.heightAnchor.constraint(greaterThanOrEqualToConstant: 240)
+            room.priority = VectorscopeView.Priority.panelRoom
+            room.isActive = true
         }
         // Only the current tool's panel shows (the rest are stacked in the same place). Without this,
         // the Mask, Spot Removal and History panels drew over Adjust until a tool was chosen.

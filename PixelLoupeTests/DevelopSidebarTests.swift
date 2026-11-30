@@ -77,12 +77,36 @@ struct DevelopSidebarTests {
         #expect(panelFrame.height > 100)
         #expect(!adjustPanel.hasAmbiguousLayout && !histogram.hasAmbiguousLayout)
         // RAW-324: in Lightroom's proportions, the plot (0.4 of the width), the shooting settings (no photo, so
-        // no note of what it's drawn from), then the vectorscope (0.8 of the width).
+        // no note of what it's drawn from), then the vectorscope (0.8 of the width, less on a short screen, where
+        // it gives way so the tool's panel keeps its room).
         let width = histogram.frame.width
         let vectorscope = try #require(histogram.descendants.first { $0.accessibilityIdentifier() == "vectorscope" })
-        #expect(abs(vectorscope.frame.height - width * 0.8) < 0.5, "vectorscope \(vectorscope.frame)")
-        #expect(abs(histogram.frame.height - (width * HistogramView.developPlotProportion + 4 + 18 + 6 + width * 0.8)) < 0.5,
+        let scopeHeight = vectorscope.frame.height
+        #expect(scopeHeight <= width * 0.8 + 0.5 && scopeHeight >= 119.5, "vectorscope \(vectorscope.frame)")
+        #expect(scopeHeight > width * 0.8 - 0.5 || panelFrame.height >= 239.5, "the scope only shrinks to make room: \(panelFrame)")
+        #expect(abs(histogram.frame.height - (width * HistogramView.developPlotProportion + 4 + 18 + 6 + scopeHeight)) < 0.5,
                 "histogram \(histogram.frame)")
+    }
+
+    /// RAW-324: on a short screen (a 768pt display, like CI's), the vectorscope shrinks so the tool's panel keeps
+    /// room to work in, and the window keeps its size.
+    @Test func vectorscopeGivesWayOnAShortScreen() throws {
+        let directory = try TemporaryDirectory()
+        let store = try CatalogStore.inMemory(info: Fixtures.referencedInfo, packageURL: directory.url)
+        let controller = CatalogWindowController(store: store)
+        defer { controller.close() }
+        controller.showWindow(nil)
+        controller.state.mode = .develop
+        let window = try #require(controller.window)
+        window.setFrame(NSRect(x: 0, y: 0, width: 1200, height: 740), display: true)
+        window.layoutIfNeeded()
+        let adjustPanel = try #require(window.contentView!.descendants.first { $0.accessibilityIdentifier() == "adjustPanel" })
+        let histogram = try #require(window.contentView!.descendants.first { $0.accessibilityIdentifier() == "histogram" })
+        let vectorscope = try #require(histogram.descendants.first { $0.accessibilityIdentifier() == "vectorscope" })
+        // Too short for both at full size: the scope drops to its smallest and the panel gets the rest.
+        #expect(abs(vectorscope.frame.height - 120) < 0.5, "the scope gave way: \(vectorscope.frame)")
+        #expect(adjustPanel.frame.height > 150, "the panel has room: \(adjustPanel.frame)")
+        #expect(window.frame.height <= 740.5, "the window didn't grow to fit: \(window.frame)")
     }
 
     /// RAW-260: Profile is the Adjust panel's first section, Presets its second and Lens Corrections its last, the

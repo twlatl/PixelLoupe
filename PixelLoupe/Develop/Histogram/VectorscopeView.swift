@@ -69,10 +69,25 @@ final class VectorscopeView: NSView {
             colorSpacePopUp.topAnchor.constraint(equalTo: topAnchor, constant: 4),
             colorSpacePopUp.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -4),
         ])
-        // Lightroom's proportions: a little shorter than wide. Gives way if the sidebar is short.
+        // Lightroom's proportions: a little shorter than wide. Gives way when the sidebar is short, so
+        // the tool panels below keep their room (down to a small scope).
         let height = heightAnchor.constraint(equalTo: widthAnchor, multiplier: 0.8)
-        height.priority = .init(999)
+        height.priority = Priority.proportions
         height.isActive = true
+        let smallest = heightAnchor.constraint(greaterThanOrEqualToConstant: 120)
+        smallest.priority = Priority.smallest
+        smallest.isActive = true
+        let largest = heightAnchor.constraint(lessThanOrEqualTo: widthAnchor, multiplier: 0.8)
+        largest.isActive = true
+    }
+
+    /// How the scope's height gives way on a short screen, all below the window's own size
+    /// (`windowSizeStayPut`, 500) so the sidebar never grows the window: the scope keeps a smallest
+    /// size first, then the tool panel below keeps its room, then the scope keeps its proportions.
+    enum Priority {
+        static let smallest = NSLayoutConstraint.Priority(495)
+        static let panelRoom = NSLayoutConstraint.Priority(490)
+        static let proportions = NSLayoutConstraint.Priority(480)
     }
 
     @available(*, unavailable)
