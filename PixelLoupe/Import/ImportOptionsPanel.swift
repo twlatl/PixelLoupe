@@ -212,11 +212,9 @@ struct ImportOptionsPanel: View {
         let isNew: Bool
     }
 
-    /// Switches follow Monochrome Mode, like the rest of the window. (Only switches: a tint on buttons
-    /// and pop-ups would make them look disabled.)
-    private var switchTint: Color {
-        AppSettings.shared.isMonochrome ? Color(nsColor: Accent.monochrome) : .accentColor
-    }
+    /// Switches follow the accent (Accent Color and Monochrome Mode), like the rest of the window. (Only
+    /// switches: a tint on buttons and pop-ups would make them look disabled.)
+    private var switchTint: Color { Accent.tint }
 
     var body: some View {
         Form {

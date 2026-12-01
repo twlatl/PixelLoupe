@@ -201,6 +201,21 @@ struct AppearanceSettingsView: View {
             .pickerStyle(.menu)
             .accessibilityIdentifier("appearancePicker")
 
+            LabeledContent("Accent Color:") {
+                VStack(alignment: .leading, spacing: 6) {
+                    AccentColorSwatches(selection: $settings.accentColor)
+                        .disabled(settings.isMonochrome)
+                    Text(settings.isMonochrome
+                         ? "Monochrome Mode is on, so gray is used instead."
+                         : "\(settings.accentColor.title). Checkboxes and focus rings change the next time PixelLoupe opens.")
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("accentColorCaption")
+                }
+            }
+            .padding(.bottom, 8)
+
             LabeledContent("Matte Color:") {
                 VStack(alignment: .leading, spacing: 6) {
                     HStack(spacing: 8) {
@@ -225,7 +240,7 @@ struct AppearanceSettingsView: View {
                 }
             }
         }
-        .tint(settings.isMonochrome ? Color(nsColor: Accent.monochrome) : nil)
+        .tint(Accent.isReplaced ? Accent.tint : nil)
         .padding(20)
         .frame(width: SettingsTabViewController.paneWidth)
     }
@@ -236,5 +251,62 @@ struct AppearanceSettingsView: View {
             .overlay(Circle().strokeBorder(.separator))
             .frame(width: 14, height: 14)
             .accessibilityHidden(true)
+    }
+}
+
+/// Settings ▸ Appearance ▸ Accent Color's row of swatches, as System Settings shows its accent colors:
+/// System (macOS's accent, drawn as a color wheel) and then PixelLoupe's own. The chosen one has a white
+/// dot. SwiftUI has no native color-choice row, so it's buttons, read by VoiceOver as a list of
+/// selectable colors.
+struct AccentColorSwatches: View {
+    @Binding var selection: AppSettings.AccentColor
+    @Environment(\.isEnabled) private var isEnabled
+
+    /// Two rows of six: System and the warm colors, then the cool colors and gray.
+    private static let rows: [[AppSettings.AccentColor]] = {
+        let all = AppSettings.AccentColor.allCases
+        return [Array(all.prefix(6)), Array(all.dropFirst(6))]
+    }()
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            ForEach(Self.rows, id: \.self) { row in
+                HStack(spacing: 10) {
+                    ForEach(row) { swatch($0) }
+                }
+            }
+        }
+        .opacity(isEnabled ? 1 : 0.4)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Accent Color")
+        .accessibilityIdentifier("accentColorSwatches")
+    }
+
+    private func swatch(_ accent: AppSettings.AccentColor) -> some View {
+        let isSelected = accent == selection
+        return Button { selection = accent } label: {
+            Circle()
+                .fill(fill(for: accent))
+                .overlay(Circle().strokeBorder(.black.opacity(0.15)))
+                .overlay {
+                    if isSelected && isEnabled {
+                        Circle().fill(.white).frame(width: 8, height: 8).shadow(radius: 0.5)
+                    }
+                }
+                .frame(width: 24, height: 24)
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .help(accent.title)
+        .accessibilityLabel(accent.title)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+        .accessibilityIdentifier("accentColor-\(accent.rawValue)")
+    }
+
+    private func fill(for accent: AppSettings.AccentColor) -> AnyShapeStyle {
+        if let color = Accent.palette[accent] { return AnyShapeStyle(Color(nsColor: color)) }
+        // System: every accent around a wheel, as System Settings' multicolor swatch.
+        let wheel = AppSettings.AccentColor.allCases.compactMap { Accent.palette[$0] }.filter { $0 != Accent.palette[.gray] }
+        return AnyShapeStyle(AngularGradient(colors: (wheel + wheel.prefix(1)).map { Color(nsColor: $0) }, center: .center))
     }
 }

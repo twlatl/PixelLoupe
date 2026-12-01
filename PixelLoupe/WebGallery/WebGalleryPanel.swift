@@ -80,10 +80,8 @@ final class WebGalleryModel {
 struct WebGalleryPanel: View {
     @Bindable var model: WebGalleryModel
 
-    /// Switches follow Monochrome Mode, like the rest of the app.
-    private var switchTint: Color {
-        AppSettings.shared.isMonochrome ? Color(nsColor: Accent.monochrome) : .accentColor
-    }
+    /// Switches follow the accent (Accent Color and Monochrome Mode), like the rest of the app.
+    private var switchTint: Color { Accent.tint }
 
     private func color(_ keyPath: WritableKeyPath<WebGallerySettings, WebGallerySettings.Color>) -> Binding<Color> {
         Binding {

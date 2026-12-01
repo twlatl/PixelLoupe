@@ -225,21 +225,21 @@ final class SidebarViewController: NSViewController, NSOutlineViewDataSource, NS
         reload()
     }
 
-    /// Monochrome Mode recolors the icons and the selection.
+    /// Accent Color and Monochrome Mode recolor the icons and the selection.
     @objc private func settingsDidChange(_ notification: Notification) {
         outlineView.enumerateAvailableRowViews { rowView, _ in
             rowView.needsDisplay = true
             (rowView.view(atColumn: 0) as? SidebarCellView)?.updateIconTint()
         }
         // Rebuild the rows too, so the icons pick up the change in vibrancy (AppKit sets it up as views
-        // draw). Only for Monochrome Mode itself: other settings (matte, appearance) don't touch the icons.
-        let monochrome = AppSettings.shared.isMonochrome
-        guard monochrome != iconsAreMonochrome else { return }
-        iconsAreMonochrome = monochrome
+        // draw). Only for the accent itself: other settings (matte, appearance) don't touch the icons.
+        let accent = Accent.replacement()
+        guard accent != iconAccent else { return }
+        iconAccent = accent
         reload()
     }
 
-    private lazy var iconsAreMonochrome = AppSettings.shared.isMonochrome
+    private lazy var iconAccent = Accent.replacement()
 
     /// Dims folders that went offline (or comes back online) without rebuilding the outline.
     @objc private func availabilityDidChange(_ notification: Notification) {
@@ -1186,27 +1186,32 @@ final class SidebarCellView: NSTableCellView {
 }
 
 extension SidebarCellView {
-    /// Source-list icons take the accent color on their own; in Monochrome Mode they're black (Light
-    /// Mode) or dark gray (Dark Mode) instead, and white on the selected row so they stay visible.
-    func updateIconTint(monochrome: Bool = AppSettings.shared.isMonochrome) {
+    /// Source-list icons take the system accent on their own; with an Accent Color of PixelLoupe's own
+    /// they take that, and in Monochrome Mode they're black (Light Mode) or dark gray (Dark Mode), white
+    /// on the selected row so they stay visible.
+    func updateIconTint(
+        monochrome: Bool = AppSettings.shared.isMonochrome,
+        accent: AppSettings.AccentColor = AppSettings.shared.accentColor
+    ) {
         // A labeled folder takes its label's color (white on the selected row, so it stays visible).
         if label != .none {
             (imageView as? SidebarIconView)?.isExactColor = true
             imageView?.contentTintColor = backgroundStyle == .emphasized ? .white : label.color
             return
         }
-        (imageView as? SidebarIconView)?.isExactColor = monochrome
-        guard monochrome else {
+        let color = Accent.replacement(monochrome: monochrome, accent: accent)
+        (imageView as? SidebarIconView)?.isExactColor = color != nil
+        guard let color else {
             imageView?.contentTintColor = nil
             return
         }
-        imageView?.contentTintColor = backgroundStyle == .emphasized ? .white : Accent.monochrome
+        imageView?.contentTintColor = backgroundStyle == .emphasized ? .white : color
     }
 }
 
 /// A sidebar icon. The sidebar is vibrant, and a vibrant view blends its tint with the material behind
-/// it (#545454 came out near #2F3030 in Dark Mode). In Monochrome Mode the icon opts out, so it draws
-/// exactly the accent color it's given.
+/// it (#545454 came out near #2F3030 in Dark Mode). With PixelLoupe's own accent (an Accent Color or
+/// Monochrome Mode) the icon opts out, so it draws exactly the accent color it's given.
 final class SidebarIconView: NSImageView {
     var isExactColor = false {
         didSet { if isExactColor != oldValue { needsDisplay = true } }
@@ -1215,20 +1220,20 @@ final class SidebarIconView: NSImageView {
     override var allowsVibrancy: Bool { isExactColor ? false : super.allowsVibrancy }
 }
 
-/// A sidebar row. In Monochrome Mode the selected row is filled with the monochrome color instead of
-/// the accent color.
+/// A sidebar row. With PixelLoupe's own accent (an Accent Color or Monochrome Mode) the selected row is
+/// filled with it instead of the system accent.
 final class SidebarRowView: NSTableRowView {
     override func drawSelection(in dirtyRect: NSRect) {
-        guard AppSettings.shared.isMonochrome, selectionHighlightStyle != .none else {
+        guard let accent = Accent.replacement(), selectionHighlightStyle != .none else {
             super.drawSelection(in: dirtyRect)
             return
         }
-        (isEmphasized ? Accent.monochrome : NSColor.unemphasizedSelectedContentBackgroundColor).setFill()
+        (isEmphasized ? accent : NSColor.unemphasizedSelectedContentBackgroundColor).setFill()
         NSBezierPath(roundedRect: bounds.insetBy(dx: 10, dy: 0), xRadius: 5, yRadius: 5).fill()
     }
 
     override var interiorBackgroundStyle: NSView.BackgroundStyle {
-        AppSettings.shared.isMonochrome && isSelected && !isEmphasized ? .normal : super.interiorBackgroundStyle
+        Accent.isReplaced && isSelected && !isEmphasized ? .normal : super.interiorBackgroundStyle
     }
 }
 

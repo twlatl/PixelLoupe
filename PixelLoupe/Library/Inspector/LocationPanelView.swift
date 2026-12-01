@@ -39,7 +39,7 @@ final class LocationPanelView: NSView, MKMapViewDelegate, MKLocalSearchCompleter
 
     /// The Map module's pin: red for the photos' location, the accent colour for a place found but
     /// not given to them yet.
-    var pinTint: NSColor { pending == nil ? .systemRed : .controlAccentColor }
+    var pinTint: NSColor { pending == nil ? .systemRed : Accent.color }
     private var hasPhotos = false
     private var hasLocation = false
     /// Watches for clicks while the field is being typed in (see `endEditingIfClickedOutside`).

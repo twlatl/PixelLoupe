@@ -74,10 +74,8 @@ final class ContactSheetModel {
 struct ContactSheetPanel: View {
     @Bindable var model: ContactSheetModel
 
-    /// Switches follow Monochrome Mode, like the rest of the app.
-    private var switchTint: Color {
-        AppSettings.shared.isMonochrome ? Color(nsColor: Accent.monochrome) : .accentColor
-    }
+    /// Switches follow the accent (Accent Color and Monochrome Mode), like the rest of the app.
+    private var switchTint: Color { Accent.tint }
 
     private func color(_ keyPath: WritableKeyPath<ContactSheetSettings, ContactSheetSettings.Color>) -> Binding<Color> {
         Binding {

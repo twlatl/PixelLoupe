@@ -1100,7 +1100,7 @@ final class ImportWindowController: NSWindowController, NSWindowDelegate, NSTool
         let title = selection.ascending ? "Ascending" : "Descending"
         sortDirectionButton.image = NSImage(systemSymbolName: "arrow.up.arrow.down.circle.fill", accessibilityDescription: title)?
             .withSymbolConfiguration(NSImage.SymbolConfiguration(pointSize: NSFont.systemFontSize + 6, weight: .regular))
-        sortDirectionButton.contentTintColor = selection.ascending ? .secondaryLabelColor : .controlAccentColor
+        sortDirectionButton.contentTintColor = selection.ascending ? .secondaryLabelColor : Accent.color
         sortDirectionButton.toolTip = selection.ascending ? "Ascending — click for descending" : "Descending — click for ascending"
         sortDirectionButton.setAccessibilityLabel("Sort Direction")
         sortDirectionButton.setAccessibilityValue(title)

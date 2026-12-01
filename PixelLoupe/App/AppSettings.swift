@@ -26,7 +26,50 @@ final class AppSettings {
         }
     }
 
+    /// Settings ▸ Appearance ▸ Accent Color: System (macOS's accent) or one of PixelLoupe's own, in
+    /// hue order like System Settings' row, ending with a medium gray. See ``Accent``.
+    nonisolated enum AccentColor: String, CaseIterable, Identifiable {
+        case system, red, orange, yellow, green, mint, teal, blue, indigo, purple, pink, gray
+
+        var id: Self { self }
+
+        var title: String {
+            switch self {
+            case .system: "System"
+            case .red: "Red"
+            case .orange: "Orange"
+            case .yellow: "Yellow"
+            case .green: "Green"
+            case .mint: "Mint"
+            case .teal: "Teal"
+            case .blue: "Blue"
+            case .indigo: "Indigo"
+            case .purple: "Purple"
+            case .pink: "Pink"
+            case .gray: "Gray"
+            }
+        }
+
+        /// The closest of macOS's own accents, as stored in `AppleAccentColor` (-1 Graphite, 0 Red,
+        /// 1 Orange, 2 Yellow, 3 Green, 4 Blue, 5 Purple, 6 Pink), for the checkboxes, switches and focus
+        /// rings that only take the system accent. `nil` for System.
+        var systemAccent: Int? {
+            switch self {
+            case .system: nil
+            case .gray: -1
+            case .red: 0
+            case .orange: 1
+            case .yellow: 2
+            case .green, .mint: 3
+            case .teal, .blue: 4
+            case .indigo, .purple: 5
+            case .pink: 6
+            }
+        }
+    }
+
     nonisolated private static let appearanceKey = "Appearance"
+    private static let accentKey = "AccentColor"
     nonisolated private static let matteKey = "MatteColor"
     nonisolated private static let separateJPEGsKey = "TreatJPEGsAsSeparate"
     private static let monochromeKey = "MonochromeMode"
@@ -75,25 +118,49 @@ final class AppSettings {
         }
     }
 
+    /// Settings ▸ Appearance ▸ Accent Color: the color of selected and active controls, icons and
+    /// selection highlights. System (macOS's accent) by default. Monochrome Mode takes precedence.
+    var accentColor: AccentColor {
+        didSet {
+            guard accentColor != oldValue else { return }
+            if accentColor == .system {
+                Defaults.store.removeObject(forKey: Self.accentKey)
+            } else {
+                Defaults.store.set(accentColor.rawValue, forKey: Self.accentKey)
+            }
+            accentDidChange()
+        }
+    }
+
     /// Settings ▸ Appearance ▸ Monochrome Mode: sliders, buttons and icons use dark gray (Dark Mode)
     /// or black (Light Mode) instead of the accent color. Off by default. See ``Accent``.
     var isMonochrome: Bool {
         didSet {
             guard isMonochrome != oldValue else { return }
             Defaults.store.set(isMonochrome, forKey: Self.monochromeKey)
-            Self.setGraphiteAccent(isMonochrome)
-            Accent.applyToAllWindows()
-            NotificationCenter.default.post(name: Self.didChangeNotification, object: self)
+            accentDidChange()
         }
     }
 
+    private func accentDidChange() {
+        Self.setSystemAccent(Self.systemAccent(monochrome: isMonochrome, accent: accentColor))
+        Accent.applyToAllWindows()
+        NotificationCenter.default.post(name: Self.didChangeNotification, object: self)
+    }
+
+    /// The app's system accent for the settings: Graphite in Monochrome Mode, otherwise the closest to
+    /// the Accent Color, or `nil` (macOS's own) for System.
+    static func systemAccent(monochrome: Bool, accent: AccentColor) -> Int? {
+        monochrome ? -1 : accent.systemAccent
+    }
+
     /// Checkboxes, switches and focus rings follow the app's system accent, which can only be set
-    /// before launch: Graphite while Monochrome Mode is on. Only in the app's real preferences, never
-    /// while tests run (they use a throwaway domain).
-    private static func setGraphiteAccent(_ on: Bool) {
+    /// before launch. Only in the app's real preferences, never while tests run (they use a throwaway
+    /// domain).
+    private static func setSystemAccent(_ value: Int?) {
         guard Defaults.store === UserDefaults.standard else { return }
-        if on {
-            UserDefaults.standard.set(-1, forKey: systemAccentKey)
+        if let value {
+            UserDefaults.standard.set(value, forKey: systemAccentKey)
         } else {
             UserDefaults.standard.removeObject(forKey: systemAccentKey)
         }
@@ -133,6 +200,7 @@ final class AppSettings {
         appearance = Self.storedAppearance()
         matte = Self.storedMatte()
         isMonochrome = Defaults.store.bool(forKey: Self.monochromeKey)
+        accentColor = Defaults.store.string(forKey: Self.accentKey).flatMap(AccentColor.init) ?? .system
     }
 
     /// Readable from any thread, for dynamic colors resolved during drawing.
