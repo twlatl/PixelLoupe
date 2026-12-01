@@ -28,7 +28,7 @@ struct RemoveGenerativeTests {
     }
 
     private var photoURL: URL {
-        URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent().appending(path: "Design/WelcomeScreen.jpg")
+        URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent().appending(path: "Design/WelcomeScreen-Atlanta.jpg")
     }
 
     @Test("The model fills the area, the same way for the same seed, and differently from patch fill")
