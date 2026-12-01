@@ -8,7 +8,7 @@ struct DisplaysSettingsView: View {
     @State private var displays = DisplayInfo.connected()
     @State private var mainWindowDisplay = Self.currentMainWindowDisplay()
 
-    static let arrangementSize = CGSize(width: 520, height: 220)
+    static let arrangementSize = CGSize(width: SettingsTabViewController.paneWidth - 40, height: 220)
 
     private var target: DisplayInfo? {
         SecondaryDisplay.target(among: displays, preferred: settings.preferredDisplayID, mainWindowDisplay: mainWindowDisplay)
@@ -27,7 +27,7 @@ struct DisplaysSettingsView: View {
                 .accessibilityIdentifier("displaysHint")
         }
         .padding(20)
-        .frame(width: Self.arrangementSize.width + 40)
+        .frame(width: SettingsTabViewController.paneWidth)
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didChangeScreenParametersNotification)) { _ in
             displays = DisplayInfo.connected()
             mainWindowDisplay = Self.currentMainWindowDisplay()
