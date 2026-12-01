@@ -38,6 +38,11 @@ nonisolated final class FaceStore: @unchecked Sendable {
     /// Keys most recently used last, to keep memory to a few dozen photos.
     private var recent: [String] = []
     private var finding: [String: DispatchGroup] = [:]
+    /// Keys being found in the background, so a preview that redraws meanwhile doesn't ask again.
+    private var scheduled: Set<String> = []
+    /// Where background work runs: it blocks its thread, and work that blocked Swift's cooperative pool, one per redraw
+    /// waiting on the first, filled it until the app stalled (GH-182's hang, in Sky masks).
+    private static let queue = RenderQueue(label: "net.pixegen.PixelLoupe.render.faces")
     private static let memoryLimit = 24
 
     /// `detect` finds the faces in an image, or returns nil when it couldn't look (which isn't kept, so it's tried
@@ -56,8 +61,12 @@ nonisolated final class FaceStore: @unchecked Sendable {
         let key = Self.key(request)
         if let found = remembered(key) { return found }
         if waiting { return find(request) }
+        guard lock.withLock({ scheduled.insert(key).inserted }) else { return nil }
         Task.detached(priority: .userInitiated) { [self] in
-            _ = find(request)
+            _ = try? await Self.queue.run { [self] in
+                _ = find(request)
+                lock.withLock { _ = scheduled.remove(key) }
+            }
             await MainActor.run { NotificationCenter.default.post(name: SubjectMatteStore.didFind, object: self) }
         }
         return nil

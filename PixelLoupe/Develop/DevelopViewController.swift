@@ -12,8 +12,9 @@ final class DevelopViewController: NSViewController, MTKViewDelegate {
 
     private let device = MTLCreateSystemDefaultDevice()
     private lazy var commandQueue = device?.makeCommandQueue()
-    private lazy var ciContext: CIContext? = device.map {
-        CIContext(mtlDevice: $0, options: [.workingColorSpace: CGColorSpace(name: CGColorSpace.extendedLinearDisplayP3)!])
+    /// On ``commandQueue``, so a frame can wait for Core Image's own command buffers to be scheduled (see `draw(in:)`).
+    private lazy var ciContext: CIContext? = commandQueue.map {
+        CIContext(mtlCommandQueue: $0, options: [.workingColorSpace: CGColorSpace(name: CGColorSpace.extendedLinearDisplayP3)!])
     }
     private let colorSpace = CGColorSpace(name: CGColorSpace.displayP3)!
 
@@ -2809,9 +2810,7 @@ final class DevelopViewController: NSViewController, MTKViewDelegate {
     static let resizeSettleDelay: TimeInterval = 0.15
 
     func draw(in view: MTKView) {
-        guard let drawable = view.currentDrawable,
-              let commandBuffer = commandQueue?.makeCommandBuffer(),
-              let ciContext else { return }
+        guard let drawable = view.currentDrawable, let commandQueue, let ciContext else { return }
 
         let bounds = CGRect(origin: .zero, size: view.drawableSize)
         let matte = CIColor(cgColor: previewContainer.resolvedMatte)
@@ -3104,9 +3103,18 @@ final class DevelopViewController: NSViewController, MTKViewDelegate {
             }
         }
 
-        ciContext.render(output, to: drawable.texture, commandBuffer: commandBuffer, bounds: bounds, colorSpace: colorSpace)
-        commandBuffer.commit()
-        commandBuffer.waitUntilScheduled()
+        // Core Image makes and commits its own command buffers (GH-182): rendered into one of ours, it sometimes left
+        // whole tiles of a large RAW photo unwritten, mostly when it decodes at full size and scales down (scanner DNGs),
+        // so the matte showed through in rectangles. They go on our queue, so an empty buffer after them is scheduled
+        // once they are, and the frame waits only for that, as it did before (waiting for the render to finish made
+        // zooming an edited photo sluggish).
+        let destination = CIRenderDestination(mtlTexture: drawable.texture, commandBuffer: nil)
+        destination.colorSpace = colorSpace
+        _ = try? ciContext.startTask(toRender: output, from: bounds, to: destination, at: .zero)
+        if let scheduled = commandQueue.makeCommandBuffer() {
+            scheduled.commit()
+            scheduled.waitUntilScheduled()
+        }
         drawable.present()
     }
 }

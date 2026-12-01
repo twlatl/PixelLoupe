@@ -75,6 +75,11 @@ nonisolated final class RemoveFillStore: @unchecked Sendable {
     private var fills: [String: Fill] = [:]
     private var recent: [String] = []
     private var making: [String: DispatchGroup] = [:]
+    /// Fills being made in the background, so a preview that redraws meanwhile doesn't ask again.
+    private var scheduled: Set<String> = []
+    /// Where background work runs: it blocks its thread, and work that blocked Swift's cooperative pool, one per redraw
+    /// waiting on the first, filled it until the app stalled (GH-182's hang, in Sky masks).
+    private static let queue = RenderQueue(label: "net.pixegen.PixelLoupe.render.remove-fills")
     private static let memoryLimit = 32
 
     init(directory: URL) {
@@ -90,8 +95,13 @@ nonisolated final class RemoveFillStore: @unchecked Sendable {
         let request = Request(source: source, adjustments: adjustments, index: index, generative: generativeEngine)
         if let fill = remembered(request.key) { return fill }
         if waiting { return make(request) }
+        let key = request.key
+        guard lock.withLock({ scheduled.insert(key).inserted }) else { return nil }
         Task.detached(priority: .userInitiated) { [self] in
-            _ = make(request)
+            _ = try? await Self.queue.run { [self] in
+                _ = make(request)
+                lock.withLock { _ = scheduled.remove(key) }
+            }
             await MainActor.run { NotificationCenter.default.post(name: Self.didFill, object: self) }
         }
         return nil
@@ -245,12 +255,14 @@ nonisolated final class RemoveFillStore: @unchecked Sendable {
         guard isNew else { return fills }
         let pending = missing.map { requests[$0] }
         Task.detached(priority: .userInitiated) { [self] in
-            let decoded = Self.decode(pending[0])
-            for request in pending {
-                _ = make(request, decoded: decoded)
-                await MainActor.run { NotificationCenter.default.post(name: Self.didFill, object: self) }
+            _ = try? await Self.queue.run { [self] in
+                let decoded = Self.decode(pending[0])
+                for request in pending {
+                    _ = make(request, decoded: decoded)
+                    DispatchQueue.main.async { NotificationCenter.default.post(name: Self.didFill, object: self) }
+                }
+                _ = lock.withLock { fillingBlemishes.remove(batch) }
             }
-            _ = lock.withLock { fillingBlemishes.remove(batch) }
         }
         return fills
     }

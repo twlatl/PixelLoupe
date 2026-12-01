@@ -83,6 +83,11 @@ nonisolated final class SubjectMatteStore: @unchecked Sendable {
     /// Keys most recently used last, to keep memory to a few dozen photos.
     private var recent: [String] = []
     private var finding: [String: DispatchGroup] = [:]
+    /// Keys being found in the background, so a preview that redraws meanwhile doesn't ask again.
+    private var scheduled: Set<String> = []
+    /// Where background finds run: Vision blocks its thread, and finds that blocked Swift's cooperative pool, one per
+    /// redraw waiting on the first, filled it until Vision (and MapKit, and the app) stalled, as AI Denoise's did.
+    private static let queue = RenderQueue(label: "net.pixegen.PixelLoupe.render.subject-mattes")
     private static let memoryLimit = 24
 
     /// `detect` finds the subject in an image, `detectPeople` the people, `detectSky` the sky (given the subject and the
@@ -107,10 +112,7 @@ nonisolated final class SubjectMatteStore: @unchecked Sendable {
         let request = Request(source: source, adjustments: adjustments, kind: kind)
         if let matte = remembered(request.key) { return matte }
         if waiting { return find(request) }
-        Task.detached(priority: .userInitiated) { [self] in
-            _ = find(request)
-            await MainActor.run { NotificationCenter.default.post(name: Self.didFind, object: self) }
-        }
+        findInBackground(key: request.key) { [self] in _ = find(request) }
         return nil
     }
 
@@ -120,11 +122,20 @@ nonisolated final class SubjectMatteStore: @unchecked Sendable {
         let request = Request(source: source, adjustments: adjustments, kind: kind)
         if let matte = remembered(Self.refinedKey(request)) { return matte }
         if waiting { return findRefined(request) }
+        findInBackground(key: Self.refinedKey(request)) { [self] in _ = findRefined(request) }
+        return nil
+    }
+
+    /// Runs `find` on ``queue``, once per key however often it's asked meanwhile, then tells the views it's found.
+    private func findInBackground(key: String, _ find: @escaping @Sendable () -> Void) {
+        guard lock.withLock({ scheduled.insert(key).inserted }) else { return }
         Task.detached(priority: .userInitiated) { [self] in
-            _ = findRefined(request)
+            _ = try? await Self.queue.run { [self] in
+                find()
+                lock.withLock { _ = scheduled.remove(key) }
+            }
             await MainActor.run { NotificationCenter.default.post(name: Self.didFind, object: self) }
         }
-        return nil
     }
 
     /// Whether the subject is known yet, for the Masking and Lighting panels (doesn't wait, or start finding it).
