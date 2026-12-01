@@ -44,10 +44,11 @@ final class PhotoViewer: NSView {
         didSet {
             guard zoom != oldValue else { return }
             if zoom?.isZoomed != oldValue?.isZoomed || zoom?.fit != oldValue?.fit { clickView.zoomDidChange() }
-            // Zooming in or out (not panning) animates, as the Navigator's rectangle does.
+            // Zooming in or out (not panning) animates, as the Navigator's rectangle does. Not while hidden: a zoom
+            // changed behind the grid would otherwise still be animating when the view appears (RAW-327).
             let resized = zoom?.isZoomed != oldValue?.isZoomed || zoom?.fit != oldValue?.fit
                 || (zoom?.isZoomed == true && zoom?.ratio != oldValue?.ratio)
-            layoutImage(animated: resized && oldValue != nil)
+            layoutImage(animated: resized && oldValue != nil && window != nil && !isHiddenOrHasHiddenAncestor)
         }
     }
 
