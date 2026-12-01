@@ -525,10 +525,12 @@ final class GridViewController: NSViewController, NSCollectionViewDelegate, NSFe
         return contextMenu(clickedPhoto: dataSource.itemIdentifier(for: indexPath))
     }
 
-    /// Double-click enlarges the photo to fill the grid area, like Return.
+    /// Double-click enlarges the photo to fill the grid area, like Return. It opens at the fit choice (Fit or Fill),
+    /// not zoomed in from the last photo (RAW-327); the zoom ratio and where it was are kept for the next click or Z.
     func collectionView(_ collectionView: PhotoCollectionView, didDoubleClickItemAt indexPath: IndexPath) {
         collectionView.selectionIndexPaths = [indexPath]
         syncSelection()
+        state.zoom.isZoomed = false
         state.presentation = .loupe
     }
 

@@ -292,6 +292,30 @@ struct NavigatorZoomTests {
         #expect(setup.state.presentation == .loupe && !setup.state.zoom.isZoomed)
     }
 
+    /// RAW-327: zooming in on one photo, going back to the grid and double-clicking another opens it unzoomed.
+    @Test func doubleClickingAPhotoInTheGridOpensItUnzoomed() throws {
+        let setup = try setup()
+        defer { setup.controller.close() }
+        #expect(setup.controller.perform(.toggleZoom))
+        setup.state.zoom.ratio = .twoToOne
+        setup.state.zoom.isZoomed = true
+        setup.state.zoom.fit = .fill
+        setup.state.presentation = .grid
+        #expect(setup.state.zoom.isZoomed)
+        setup.window.layoutIfNeeded()
+        let viewer = try #require(setup.window.contentView!.descendants.first { $0.accessibilityIdentifier() == "photoViewer" })
+        let photo = try #require(viewer.layer?.sublayers?.first { $0.masksToBounds }?.sublayers?.first)
+        photo.removeAllAnimations()
+
+        let grid = setup.controller.rootViewController.main.library.grid
+        let collectionView = try #require(setup.window.contentView!.descendants.first { $0 is PhotoCollectionView } as? PhotoCollectionView)
+        grid.collectionView(collectionView, didDoubleClickItemAt: IndexPath(item: 1, section: 0))
+        #expect(setup.state.presentation == .loupe && setup.state.selectedPhotoIDs == [setup.state.photoOrder[1]])
+        #expect(!setup.state.zoom.isZoomed, "opens at the fit choice, not the last photo's zoom")
+        #expect(setup.state.zoom.fit == .fill && setup.state.zoom.ratio == .twoToOne, "the fit and zoom choices are kept")
+        #expect(photo.animation(forKey: "zoom") == nil, "it opens as it is, without zooming out on screen")
+    }
+
     @Test(.timeLimit(.minutes(3))) func developZoomsAndPublishesWhatShows() async throws {
         let setup = try setup(count: 1, withFile: true)
         defer { setup.controller.close() }
