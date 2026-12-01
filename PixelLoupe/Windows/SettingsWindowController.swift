@@ -42,9 +42,13 @@ final class SettingsWindowController: NSWindowController {
     required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
 }
 
-/// Resizes the window to fit each pane as it's chosen, keeping the window's top edge in place, as
-/// System Settings-style preference windows do.
+/// Resizes the window to fit each pane's height as it's chosen, keeping the window's top edge in place, as
+/// System Settings-style preference windows do. Every pane is the same width, so the window doesn't
+/// jump sideways when switching panes.
 final class SettingsTabViewController: NSTabViewController {
+    /// The width of every pane, and so of the window's content.
+    static let paneWidth: CGFloat = 520
+
     override func tabView(_ tabView: NSTabView, didSelect tabViewItem: NSTabViewItem?) {
         super.tabView(tabView, didSelect: tabViewItem)
         fitWindowToSelectedPane(animated: view.window?.isVisible ?? false)
@@ -54,9 +58,10 @@ final class SettingsTabViewController: NSTabViewController {
         guard let window = view.window, tabViewItems.indices.contains(selectedTabViewItemIndex),
               let pane = tabViewItems[selectedTabViewItemIndex].viewController else { return }
         pane.view.layoutSubtreeIfNeeded()
-        var size = pane.preferredContentSize
-        if size.width <= 0 || size.height <= 0 { size = pane.view.fittingSize }
-        guard size.width > 0, size.height > 0 else { return }
+        var height = pane.preferredContentSize.height
+        if height <= 0 { height = pane.view.fittingSize.height }
+        guard height > 0 else { return }
+        let size = NSSize(width: Self.paneWidth, height: height)
         let content = window.contentRect(forFrameRect: window.frame)
         let toolbarHeight = content.height - view.frame.height
         var frame = window.frameRect(forContentRect: NSRect(x: content.minX, y: content.maxY - size.height - toolbarHeight, width: size.width, height: size.height + toolbarHeight))
@@ -73,8 +78,9 @@ final class SettingsTabViewController: NSTabViewController {
 /// A pane too long to show whole (External Editing): a fixed-height window onto it, with a vertical
 /// scroll bar that stays visible even when the system shows scroll bars only while scrolling.
 final class ScrollingSettingsPane: NSViewController {
-    /// The SwiftUI content's width.
-    static let contentWidth: CGFloat = 500
+    /// The SwiftUI content's width: the pane's width less the scroll bar's.
+    static var contentWidth: CGFloat { SettingsTabViewController.paneWidth - scrollerWidth }
+    private static var scrollerWidth: CGFloat { NSScroller.scrollerWidth(for: .regular, scrollerStyle: .legacy) }
     /// About half the External Editing pane's full height.
     static let visibleHeight: CGFloat = 480
 
@@ -105,8 +111,7 @@ final class ScrollingSettingsPane: NSViewController {
             hostingView.leadingAnchor.constraint(equalTo: clip.leadingAnchor),
             hostingView.widthAnchor.constraint(equalToConstant: Self.contentWidth),
         ])
-        let scrollerWidth = NSScroller.scrollerWidth(for: .regular, scrollerStyle: .legacy)
-        preferredContentSize = NSSize(width: Self.contentWidth + scrollerWidth, height: Self.visibleHeight)
+        preferredContentSize = NSSize(width: SettingsTabViewController.paneWidth, height: Self.visibleHeight)
         scrollView.frame = NSRect(origin: .zero, size: preferredContentSize)
         view = scrollView
     }
@@ -140,7 +145,7 @@ struct GeneralSettingsView: View {
                 .fixedSize(horizontal: false, vertical: true)
         }
         .padding(20)
-        .frame(width: 460)
+        .frame(width: SettingsTabViewController.paneWidth)
         .onAppear { updates.refresh() }
     }
 }
@@ -165,7 +170,7 @@ struct ImportSettingsView: View {
                 .fixedSize(horizontal: false, vertical: true)
         }
         .padding(20)
-        .frame(width: 460)
+        .frame(width: SettingsTabViewController.paneWidth)
     }
 }
 
@@ -222,7 +227,7 @@ struct AppearanceSettingsView: View {
         }
         .tint(settings.isMonochrome ? Color(nsColor: Accent.monochrome) : nil)
         .padding(20)
-        .frame(width: 460)
+        .frame(width: SettingsTabViewController.paneWidth)
     }
 
     private func swatch(_ color: Color) -> some View {

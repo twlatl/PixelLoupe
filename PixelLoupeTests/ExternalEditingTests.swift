@@ -420,6 +420,22 @@ struct SettingsWindowSizeTests {
         }
     }
 
+    /// Every pane is the same width, so the window doesn't jump sideways when switching panes (RAW-328).
+    @Test func windowWidthStaysTheSameAcrossPanes() throws {
+        let controller = SettingsWindowController()
+        let window = try #require(controller.window)
+        let tabs = try #require(window.contentViewController as? NSTabViewController)
+        defer { controller.close() }
+        for index in tabs.tabViewItems.indices + [0] {
+            tabs.selectedTabViewItemIndex = index
+            let item = tabs.tabViewItems[index]
+            let pane = try #require(item.viewController)
+            pane.view.layoutSubtreeIfNeeded()
+            #expect(window.contentRect(forFrameRect: window.frame).width == SettingsTabViewController.paneWidth, "\(item.label)")
+            #expect(pane.view.fittingSize.width <= SettingsTabViewController.paneWidth + 0.5, "\(item.label) isn't wider than the window")
+        }
+    }
+
     /// External Editing is too long to show whole: it's about half height, with a scroll bar that
     /// stays visible, and scrolls to its last section.
     @Test func externalEditingScrollsWithAVisibleScrollBar() throws {
