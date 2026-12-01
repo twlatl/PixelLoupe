@@ -349,7 +349,7 @@ final class MapViewController: NSViewController, MKMapViewDelegate, NSPopoverDel
 
     /// A cluster is highlighted when any of its photos is selected.
     private func clusterTint(_ cluster: MKClusterAnnotation) -> NSColor {
-        cluster.memberAnnotations.contains { ($0 as? PhotoAnnotation)?.isSelectedPhoto == true } ? .controlAccentColor : .systemRed
+        cluster.memberAnnotations.contains { ($0 as? PhotoAnnotation)?.isSelectedPhoto == true } ? Accent.color : .systemRed
     }
 
     /// Double-click: a photo opens enlarged in the Library; a cluster zooms in to its photos.
@@ -480,7 +480,7 @@ final class PhotoMarkerView: PinView {
     var onHover: ((PhotoMarkerView, Bool) -> Void)?
     var isPhotoSelected = false {
         didSet {
-            tint = isPhotoSelected ? .controlAccentColor : .systemRed
+            tint = isPhotoSelected ? Accent.color : .systemRed
             displayPriority = isPhotoSelected ? .required : .defaultHigh
         }
     }

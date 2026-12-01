@@ -726,10 +726,11 @@ final class CatalogWindowController: NSWindowController, NSWindowDelegate, NSToo
         showToolbarToggle(loupeButton, isOn: state.isLoupeVisible && state.mode == .develop)
     }
 
-    /// A toolbar toggle draws the system accent behind it when on, whatever tint it's given. In
-    /// Monochrome Mode it's a plain button instead, and shows "on" by tinting its symbol.
+    /// A toolbar toggle draws the system accent behind it when on, whatever tint it's given. With
+    /// PixelLoupe's own accent (an Accent Color or Monochrome Mode) it's a plain button instead, and
+    /// shows "on" by tinting its symbol.
     private func showToolbarToggle(_ button: NSButton, isOn: Bool) {
-        if AppSettings.shared.isMonochrome {
+        if Accent.isReplaced {
             button.setButtonType(.momentaryPushIn)
             button.state = .off
             button.contentTintColor = isOn ? Accent.color : nil

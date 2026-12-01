@@ -520,14 +520,19 @@ final class ImportSourceCell: NSTableCellView {
         subtitle.textColor = backgroundStyle == .emphasized ? .white.withAlphaComponent(0.8) : .secondaryLabelColor
     }
 
-    /// Icons take the accent color on their own; in Monochrome Mode they're the monochrome color, and
-    /// white on the selected row (as `SidebarCellView.updateIconTint` does).
-    func updateIconTint(monochrome: Bool = AppSettings.shared.isMonochrome) {
-        (imageView as? SidebarIconView)?.isExactColor = monochrome
-        guard monochrome else {
+    /// Icons take the system accent on their own; with PixelLoupe's own accent (an Accent Color or
+    /// Monochrome Mode) they take that, and white on the selected row (as
+    /// `SidebarCellView.updateIconTint` does).
+    func updateIconTint(
+        monochrome: Bool = AppSettings.shared.isMonochrome,
+        accent: AppSettings.AccentColor = AppSettings.shared.accentColor
+    ) {
+        let color = Accent.replacement(monochrome: monochrome, accent: accent)
+        (imageView as? SidebarIconView)?.isExactColor = color != nil
+        guard let color else {
             imageView?.contentTintColor = nil
             return
         }
-        imageView?.contentTintColor = backgroundStyle == .emphasized ? .white : Accent.monochrome
+        imageView?.contentTintColor = backgroundStyle == .emphasized ? .white : color
     }
 }

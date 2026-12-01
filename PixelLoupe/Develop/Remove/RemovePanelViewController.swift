@@ -336,7 +336,7 @@ final class RemovePanelViewController: NSViewController {
         let remove = NSButton(title: "Remove", target: nil, action: nil)
         cancel.controlSize = .small
         remove.controlSize = .small
-        remove.bezelColor = .controlAccentColor
+        remove.bezelColor = Accent.color
         remove.keyEquivalent = "\r"
         cancel.setAccessibilityIdentifier("removeCancel")
         remove.setAccessibilityIdentifier("removeCommit")

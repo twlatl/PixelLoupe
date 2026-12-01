@@ -69,9 +69,7 @@ struct CapsulePicker<Value: Hashable & Sendable>: View {
     /// The selected option's capsule: the accent color, or gray in Monochrome Mode.
     private var isMonochrome: Bool { AppSettings.shared.isMonochrome }
 
-    private var selectedTint: Color {
-        AppSettings.shared.isMonochrome ? Color(nsColor: Accent.monochrome) : .accentColor
-    }
+    private var selectedTint: Color { Accent.tint }
 
     var body: some View {
         let small = size == .small

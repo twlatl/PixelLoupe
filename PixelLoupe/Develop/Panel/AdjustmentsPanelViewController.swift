@@ -964,7 +964,7 @@ final class AdjustmentsPanelViewController: NSViewController {
     private func showMutedWheels() {
         for (tab, button) in eyeButtons {
             button.state = mutedWheels.contains(tab) ? .on : .off
-            button.contentTintColor = mutedWheels.contains(tab) ? .controlAccentColor : .secondaryLabelColor
+            button.contentTintColor = mutedWheels.contains(tab) ? Accent.color : .secondaryLabelColor
         }
     }
 

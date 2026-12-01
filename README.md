@@ -156,7 +156,7 @@ Developer ID, as notarization requires. The disk image is APFS with LZFSE compre
 | `⇧⌘I` | Import Photos: opens the import window (see [Importing photos](#importing-photos)); in it, `Space` checks or unchecks the selected photos, and while a photo is enlarged `←` / `→` step and `Esc` returns to the grid |
 | `⌘F` | Show the Library Filter bar's Text mode (alongside any other active modes) and put the cursor in its search field |
 | `` ` `` | Show or hide the Develop loupe (hold and click to place it) |
-| `⌘,` | Settings (General: confirm when quitting; Appearance: appearance, matte color and Monochrome Mode; Import: JPEG sidecars and opening the import window when a card is inserted; Displays: the secondary window's display; External Editing) |
+| `⌘,` | Settings (General: confirm when quitting; Appearance: appearance, accent color, matte color and Monochrome Mode; Import: JPEG sidecars and opening the import window when a card is inserted; Displays: the secondary window's display; External Editing) |
 | `⌥⌘,` | Catalog Settings (the open catalog's own settings, in a sheet on its window; General: where the catalog is, its file name, when it was made and the size of its database; Previews: Standard preview size and quality, a limit on the preview cache, and how much space previews take; Metadata: whether exported, published and Edit In files carry the photo's develop settings, and Duplicate Detection; Backups: where and how often the catalog is backed up, how many backups are kept, and the backups made) |
 | `⌘/` | Help ▸ Keyboard Shortcuts: a window listing every shortcut here, grouped by where it's used, with a search field (Lightroom's shortcut for its module shortcuts; `Esc` or `⌘W` closes it) |
 | `⌘Q` | Quit, after asking "Are you sure you want to quit?" (Return quits; turn the question off in Settings ▸ General or with its Don't ask again box) |
@@ -226,6 +226,15 @@ to move around, and click to place one. Zoomed views render only the part on scr
 between the other two: Light Mode's controls and text on mid-gray panels, toolbar and sidebars, with a black matte
 behind photos. Choosing a theme (or macOS switching between Light and Dark) puts **Matte Color** back to the theme's own:
 10% in Light, black in Gray, 85% in Dark. Move the slider to change it from there.
+
+## Accent Color
+
+**Settings ▸ Appearance ▸ Accent Color** picks the color of selected and active controls, tool icons, the sidebar's
+icons and selection, the Library/Develop picker and selection highlights in the grid: **System** (macOS's accent, the
+default) or one of Red, Orange, Yellow, Green, Mint, Teal, Blue, Indigo, Purple, Pink or a medium Gray. Colors that carry
+meaning (color labels, the rejected flag, curve channels) stay as they are. Checkboxes, switches and focus rings only
+take macOS's own accents, so they use the closest one (Gray uses Graphite), which macOS applies the next time
+PixelLoupe opens. Monochrome Mode takes precedence over the Accent Color while it's on.
 
 ## Monochrome Mode
 
