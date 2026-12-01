@@ -1,6 +1,7 @@
 import CoreImage
 import CoreImage.CIFilterBuiltins
 import Foundation
+import ImageIO
 
 /// Where a photo's pixels can come from: its original, and the Smart Preview that stands in for it
 /// when the original can't be read (RAW-85). Resolved on the main actor
@@ -94,7 +95,7 @@ nonisolated final class DevelopSource {
             rawDefaults = RawDefaults(raw, lensCorrection: raw.isLensCorrectionSupported && raw.isLensCorrectionEnabled)
             baseImage = nil
             nativeSize = output.extent.size
-        } else if let image = CIImage(contentsOf: url, options: [.applyOrientationProperty: true]) {
+        } else if let image = Self.decodedImage(contentsOf: url) {
             isRaw = false
             rawFilter = nil
             rawDefaults = nil
@@ -121,7 +122,7 @@ nonisolated final class DevelopSource {
             rawFilter = raw
             rawDefaults = RawDefaults(raw, lensCorrection: info.isBuiltInLensProfileApplied)
             baseImage = nil
-        } else if info.kind == .image, let image = CIImage(contentsOf: url, options: [.applyOrientationProperty: true]) {
+        } else if info.kind == .image, let image = Self.decodedImage(contentsOf: url) {
             isRaw = false
             rawFilter = nil
             rawDefaults = nil
@@ -129,6 +130,29 @@ nonisolated final class DevelopSource {
         } else {
             return nil
         }
+    }
+
+    /// A file the RAW engine doesn't decode, upright. Core Image reads most formats itself, but three-channel
+    /// 16-bit pixels with no alpha (16-bit TIFFs such as Photoshop and Nik edits, 16-bit PNGs) it can't be trusted
+    /// with: a render that doesn't cache intermediates (Library's loupe, Compare, export) and scales them down
+    /// with Lanczos draws some tiles from the wrong rows, so part of the photo shows twice (RAW-325). Those are
+    /// decoded here into 16-bit RGBA, which it renders correctly; every other file is read as before.
+    static func decodedImage(contentsOf url: URL) -> CIImage? {
+        guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
+              let cgImage = CGImageSourceCreateImageAtIndex(source, 0, nil),
+              cgImage.bitsPerComponent == 16, cgImage.bitsPerPixel == 48, cgImage.alphaInfo == .none,
+              let colorSpace = cgImage.colorSpace, colorSpace.model == .rgb,
+              let context = CGContext(
+                  data: nil, width: cgImage.width, height: cgImage.height, bitsPerComponent: 16, bytesPerRow: 0, space: colorSpace,
+                  bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue | CGBitmapInfo.byteOrder16Little.rawValue
+              )
+        else { return CIImage(contentsOf: url, options: [.applyOrientationProperty: true]) }
+        context.draw(cgImage, in: CGRect(x: 0, y: 0, width: cgImage.width, height: cgImage.height))
+        guard let rgba = context.makeImage() else { return CIImage(contentsOf: url, options: [.applyOrientationProperty: true]) }
+        let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any] ?? [:]
+        let image = CIImage(cgImage: rgba, options: [.properties: properties])
+        let orientation = (properties[kCGImagePropertyOrientation] as? UInt32).flatMap(CGImagePropertyOrientation.init(rawValue:))
+        return orientation.map { image.oriented($0) } ?? image
     }
 
     /// Opens `location`'s original, or its Smart Preview when the original can't be read.
