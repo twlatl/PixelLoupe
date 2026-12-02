@@ -151,7 +151,7 @@ final class CatalogWindowController: NSWindowController, NSWindowDelegate, NSToo
     }
 
     @objc private func undoManagerDidUndoOrRedo(_ notification: Notification) {
-        store.save()
+        store.saveWithoutRegisteringUndo()
         // Undoing a relink moves paths back.
         store.availability.refresh()
     }
