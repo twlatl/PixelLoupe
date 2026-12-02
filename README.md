@@ -411,8 +411,9 @@ Control-click photos in the grid for **Develop Settings ▸**, below Add to Coll
 
 - **Reset** clears all Develop settings of the selected photos (the same as `⇧⌘R`).
 - **Copy Settings…** lists every Develop setting with a checkbox, grouped as in the Adjust panel (with **Check All** and
-  **Check None**); the checked ones are copied. Everything but red eye, spot removal, masking and the crop is checked to
-  start with.
+  **Check None**); the checked ones are copied. Everything but red eye, spot removal, Blemish Removal, masking and the
+  crop is checked to start with. Blemish Removal carries the Apply switch and the two sliders, not the blemishes put
+  back: those stay with their photo.
 - **Paste Settings** applies what was copied (or a preset copied in Develop) to the selected photos; it's available only
   when something has been copied.
 - **Sync Settings…** (two or more photos selected) shows the same list and copies the checked settings from the photo
@@ -714,6 +715,32 @@ A fill is made once from the spot's area and a seed and kept in the app's caches
 `docs/adr/0004-remove-fill-seed-cache.md`); a render waits for it off screen, and the Develop preview draws it when it's
 ready. Changing White Balance or Exposure doesn't fill again: the fill takes on the colors around it.
 
+### Blemish Removal
+
+Under Remove's options, **Blemish Removal** finds blemishes on skin and removes them. Turn on **Apply**: PixelLoupe looks
+for faces, finds the marks on their skin (or on the whole photo when there's no face), and fills each blemish as Remove
+fills a spot, from the photo's own patches. A white outline shows each one removed, and the line under the switch says
+how many. Two sliders then tune it:
+
+- **Blemishes** (0–100, 50 to start with): higher removes more of what was found as blemishes. At 0 nothing is removed.
+- **Natural Marks** (0–100, 0 to start with): marks that look natural (freckles, moles and birthmarks: brown, round and
+  even) are kept at 0; higher removes more of them too.
+
+Click an outline to put that mark back: its outline turns dashed, and clicking it again removes it. Each click and each
+slider drag is one undoable step (`⌘Z`). A hand-made spot's pin wins over an outline beneath it, and dragging still
+paints. Paint over a blemish it missed with the Remove brush. **Tool Overlay** applies to the outlines too: with
+**Selected**, they show while the pointer is over the Blemish Removal group or a slider is being dragged. **Reset** in
+the panel turns Blemish Removal off along with removing the spots, as does Revert to Original; Auto settings leave it
+alone.
+
+Only the switch, the sliders and the marks put back are stored. The marks are found again from the file and kept in the
+app's caches (`~/Library/Caches/<bundle id>/Blemishes`), so a newer PixelLoupe may find slightly different ones on an
+old photo; with the original offline they're found on its Smart Preview (see `docs/adr/0006-blemish-removal-derived.md`).
+Exports, thumbnails and Compare wait for them; the Develop preview shows the photo without them for a moment the first
+time. Copy Settings, Sync and presets carry the switch and sliders (unchecked to start with), not the marks put back.
+Lightroom has nothing like it, so it isn't written to exported files' develop settings, and a Lightroom import never
+turns it on.
+
 ## Spot removal and red eye (Develop)
 
 The **Spot Removal** tool (**⇧Q**) removes blemishes: pick Heal or Clone, then click the photo. A circle marks the spot and a
@@ -806,12 +833,14 @@ between the two, on/off settings and differently shaped curves switch at 50%. Ea
 ("Preset: Punch 50%"); another edit, or another photo, ends the slider. ISO-adaptive presets (Lightroom's "+ NR" defaults) set their noise
 reduction for the photo's ISO, interpolated between the ISOs they list; baseline presets ("Adobe Default", "Camera
 Settings", and the defaults built on them) start from PixelLoupe's defaults, keeping the photo's crop, rotation,
-spots, red eye and masks.
+spots, red eye, masks and Blemish Removal.
 
 To make your own preset, click **+** at the top of the panel (Create Preset…): name it, pick or type a group, and
 check the settings it holds (White Balance, Basic Tone, Presence, Tone Curve, Color Mixer, Color Grading, B&W, Detail,
-Effects, Lens Corrections, Transform, Calibration, Profile). It's saved as a Lightroom-compatible `.xmp` in the presets
-library, so Lightroom and Camera Raw can use it too; PixelLoupe-only settings aren't written. Right-click a preset for
+Effects, Lens Corrections, Transform, Calibration, Profile, Portrait Lighting, Rim Light, and Blemish Removal, which
+starts unchecked). It's saved as a Lightroom-compatible `.xmp` in the presets library, so Lightroom and Camera Raw can
+use it too; PixelLoupe's own settings (Portrait Lighting, Rim Light, Denoise, Blemish Removal) are written as
+attributes of their own, which Lightroom ignores. Right-click a preset for
 Apply, Copy, **Update with Current Settings** (the same settings it held, from the photo, keeping its UUID),
 **Rename…**, Show in Finder and **Delete** (to the Trash); right-click a group to rename it.
 

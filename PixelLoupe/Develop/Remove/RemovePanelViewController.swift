@@ -4,7 +4,7 @@ import AppKit
 /// and Clone); Use Generative AI and Detect Objects for Remove; then the Selected card — before removing, the
 /// detected area's Add / Subtract brush with Cancel and Remove; after, the spot's Fill, Opacity and Refresh —
 /// and when spot pins show (Tool Overlay). Under Remove's options, Blemish Removal (RAW-306): an Apply switch that finds
-/// blemishes on skin and removes them.
+/// blemishes on skin and removes them, and once it's on, the Blemishes and Natural Marks sliders (RAW-312).
 final class RemovePanelViewController: NSViewController {
     enum Mode: Int, CaseIterable {
         case remove, heal, clone
@@ -80,6 +80,15 @@ final class RemovePanelViewController: NSViewController {
     var onClose: (() -> Void)?
     /// Blemish Removal's Apply switch was turned on or off.
     var onBlemishApply: ((Bool) -> Void)?
+    /// A Blemish Removal slider moved: the new settings, whether the drag ended, and the undo action's name.
+    var onBlemishChange: ((_ setting: PhotoAdjustments.BlemishRemoval, _ isFinal: Bool, _ actionName: String) -> Void)?
+    /// The pointer went over or left the Blemish Removal group, or a slider's drag started or ended: with Tool Overlay
+    /// on Selected, the outlines show only while this is true (RAW-313).
+    var onBlemishFocusChange: ((Bool) -> Void)?
+    /// The pointer is over the Blemish Removal group, or one of its sliders is being dragged.
+    var isBlemishFocused: Bool { isPointerOverBlemishes || isDraggingBlemishSlider }
+    private var isPointerOverBlemishes = false
+    private var isDraggingBlemishSlider = false
     var isEditingEnabled = true { didSet { refresh() } }
 
     private let defaults: UserDefaults
@@ -93,6 +102,9 @@ final class RemovePanelViewController: NSViewController {
     private let removeOptions = NSStackView()
     private let blemishSwitch = NSSwitch()
     private let blemishStatus = NSTextField(wrappingLabelWithString: "")
+    private var blemishesRow: SliderRow!
+    private var naturalMarksRow: SliderRow!
+    private let blemishGroup = HoverStackView()
     private(set) var blemishRemoval = PhotoAdjustments.BlemishRemoval()
     private let card = CardView()
     private let cardTitle = NSTextField(labelWithString: "Selected")
@@ -290,14 +302,54 @@ final class RemovePanelViewController: NSViewController {
         }, for: blemishSwitch)
         let row = NSStackView(views: [title, NSView(), apply, blemishSwitch])
         row.spacing = 6
+
+        // The sliders, 0…100 on screen. Defaults are the setting's own (50 and 0), so double-click resets to them.
+        let initial = PhotoAdjustments.BlemishRemoval()
+        blemishesRow = SliderRow(title: "Blemishes", range: 0...1, defaultValue: initial.blemishes, format: { String(format: "%.0f", $0 * 100) })
+        blemishesRow.slider.setAccessibilityIdentifier("slider.Remove.Blemishes")
+        blemishesRow.toolTip = "Higher removes more of what was found as blemishes"
+        blemishesRow.onChange = { [weak self] value, isFinal in
+            self?.changeBlemishRemoval("Blemishes", isFinal: isFinal) { $0.blemishes = value }
+        }
+        naturalMarksRow = SliderRow(title: "Natural Marks", range: 0...1, defaultValue: initial.naturalMarks, format: { String(format: "%.0f", $0 * 100) })
+        naturalMarksRow.slider.setAccessibilityIdentifier("slider.Remove.NaturalMarks")
+        naturalMarksRow.toolTip = "Higher also removes freckles, moles and birthmarks"
+        naturalMarksRow.onChange = { [weak self] value, isFinal in
+            self?.changeBlemishRemoval("Natural Marks", isFinal: isFinal) { $0.naturalMarks = value }
+        }
+
         _ = small(blemishStatus)
         blemishStatus.setAccessibilityIdentifier("removeBlemishStatus")
         let rule = separator()
-        for view in [rule, row, blemishStatus] as [NSView] {
-            removeOptions.addArrangedSubview(view)
-            view.widthAnchor.constraint(equalTo: removeOptions.widthAnchor).isActive = true
+        // One group, so the pointer over any of it counts as over Blemish Removal (Tool Overlay's Selected).
+        blemishGroup.orientation = .vertical
+        blemishGroup.alignment = .leading
+        blemishGroup.spacing = 6
+        blemishGroup.setAccessibilityIdentifier("removeBlemishGroup")
+        blemishGroup.onHoverChange = { [weak self] over in self?.setBlemishFocus(pointerOver: over) }
+        for view in [rule, row, blemishesRow, naturalMarksRow, blemishStatus] as [NSView] {
+            blemishGroup.addArrangedSubview(view)
+            view.widthAnchor.constraint(equalTo: blemishGroup.widthAnchor).isActive = true
         }
+        removeOptions.addArrangedSubview(blemishGroup)
+        blemishGroup.widthAnchor.constraint(equalTo: removeOptions.widthAnchor).isActive = true
         removeOptions.setCustomSpacing(10, after: detectCheckbox)
+    }
+
+    private func changeBlemishRemoval(_ actionName: String, isFinal: Bool, _ edit: (inout PhotoAdjustments.BlemishRemoval) -> Void) {
+        var setting = blemishRemoval
+        edit(&setting)
+        blemishRemoval = setting
+        setBlemishFocus(dragging: !isFinal)
+        onBlemishChange?(setting, isFinal, actionName)
+    }
+
+    /// Notes the pointer over the group or a slider's drag, and reports when the two together change.
+    func setBlemishFocus(pointerOver: Bool? = nil, dragging: Bool? = nil) {
+        let was = isBlemishFocused
+        if let pointerOver { isPointerOverBlemishes = pointerOver }
+        if let dragging { isDraggingBlemishSlider = dragging }
+        if isBlemishFocused != was { onBlemishFocusChange?(isBlemishFocused) }
     }
 
     /// Shows Blemish Removal's settings and what was found (nil hides the line).
@@ -461,6 +513,11 @@ final class RemovePanelViewController: NSViewController {
         downloadButton.isHidden = !usesGenerativeAI || !(modelState == .notDownloaded || { if case .failed = modelState { true } else { false } }())
         overlayPopUp.selectItem(at: toolOverlay.rawValue)
         blemishSwitch.state = blemishRemoval.isEnabled ? .on : .off
+        // With Apply off only the switch shows; the sliders keep their values for when it's on again.
+        blemishesRow.isHidden = !blemishRemoval.isEnabled
+        naturalMarksRow.isHidden = !blemishRemoval.isEnabled
+        if !blemishesRow.isEditingValue { blemishesRow.value = blemishRemoval.blemishes }
+        if !naturalMarksRow.isEditingValue { naturalMarksRow.value = blemishRemoval.naturalMarks }
         blemishStatus.isHidden = blemishStatus.stringValue.isEmpty
 
         // The Selected card.
@@ -505,6 +562,22 @@ final class RemovePanelViewController: NSViewController {
     var maskPickerForTesting: NSSegmentedControl { maskPicker }
     var blemishSwitchForTesting: NSSwitch { blemishSwitch }
     var blemishStatusForTesting: NSTextField { blemishStatus }
+    var blemishesRowForTesting: SliderRow { blemishesRow }
+    var naturalMarksRowForTesting: SliderRow { naturalMarksRow }
+}
+
+/// A stack that reports when the pointer goes over it or leaves.
+final class HoverStackView: NSStackView {
+    var onHoverChange: ((Bool) -> Void)?
+
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        for area in trackingAreas where area.owner === self { removeTrackingArea(area) }
+        addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeInKeyWindow, .inVisibleRect], owner: self))
+    }
+
+    override func mouseEntered(with event: NSEvent) { onHoverChange?(true) }
+    override func mouseExited(with event: NSEvent) { onHoverChange?(false) }
 }
 
 /// The Selected card's rounded, lightly filled background, following the appearance.

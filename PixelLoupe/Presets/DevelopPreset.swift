@@ -133,11 +133,14 @@ nonisolated struct DevelopPreset: Identifiable, Equatable, Sendable {
         }
         if let rimLight = RimLightPreset.rimLight(settings[RimLightPreset.key]?.string) { result.rimLight = rimLight }
         if let denoise = DenoisePreset.denoise(settings[DenoisePreset.key]?.string) { result.denoise = denoise }
+        if let blemishRemoval = BlemishRemovalPreset.applied(settings[BlemishRemovalPreset.key]?.string, to: result.blemishRemoval) {
+            result.blemishRemoval = blemishRemoval
+        }
         return result
     }
 
     /// A preset's `crs:Baseline`: "Adobe Default" and "Camera Settings" start from the defaults (the
-    /// photo keeps its crop, rotation, spots, red eye and masks, which belong to it). PixelLoupe's
+    /// photo keeps its crop, rotation, spots, red eye, masks and Blemish Removal, which belong to it). PixelLoupe's
     /// default rendering is already the camera's own look, so Camera Settings also drops any Adobe
     /// profile; Adobe Default keeps the profile choice to the preset.
     static func baseline(_ name: String?, from adjustments: PhotoAdjustments) -> PhotoAdjustments {
@@ -148,6 +151,7 @@ nonisolated struct DevelopPreset: Identifiable, Equatable, Sendable {
         reset.spots = adjustments.spots
         reset.redEyes = adjustments.redEyes
         reset.masks = adjustments.masks
+        reset.blemishRemoval = adjustments.blemishRemoval
         return reset
     }
 

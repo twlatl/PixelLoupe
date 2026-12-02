@@ -3,7 +3,7 @@ import Foundation
 /// The parts of the settings a preset can hold, as Lightroom's New Develop Preset dialog lists them.
 nonisolated enum PresetSection: String, CaseIterable, Codable, Sendable {
     case whiteBalance, basicTone, presence, toneCurve, colorMixer, colorGrading, blackAndWhite, detail, effects, lens, transform,
-         calibration, profile, portraitLighting, rimLight
+         calibration, profile, portraitLighting, rimLight, blemishRemoval
 
     var title: String {
         switch self {
@@ -22,8 +22,17 @@ nonisolated enum PresetSection: String, CaseIterable, Codable, Sendable {
         case .profile: "Profile"
         case .portraitLighting: "Portrait Lighting"
         case .rimLight: "Rim Light"
+        case .blemishRemoval: "Blemish Removal"
         }
     }
+
+    /// Whether New Preset starts with it checked. Blemish Removal starts unchecked, as in Copy Settings and Sync: it's
+    /// usually wanted on some portraits, not on every photo a preset is used on.
+    var isCheckedByDefault: Bool { self != .blemishRemoval }
+
+    /// The sections written into an exported file's develop settings: all but Blemish Removal, which has no Lightroom
+    /// equivalent and is meant for PixelLoupe's presets only (RAW-314).
+    static let exported = Set(allCases).subtracting([.blemishRemoval])
 
     /// The Lightroom settings each section writes, so an existing preset's sections can be told from its keys.
     static func sections(of keys: Set<String>) -> Set<PresetSection> {
@@ -78,6 +87,28 @@ nonisolated enum PortraitLightingPreset {
 
     static func portraitLighting(_ text: String?) -> PhotoAdjustments.PortraitLighting? {
         text.flatMap { try? JSONDecoder().decode(PhotoAdjustments.PortraitLighting.self, from: Data($0.utf8)) }
+    }
+}
+
+/// Blemish Removal in a preset (RAW-314): PixelLoupe's own setting, written as JSON like ``RimLightPreset``. Only the
+/// switch and the sliders are carried; the marks put back belong to their photo, so they're never written, and a photo
+/// the preset is applied to keeps its own.
+nonisolated enum BlemishRemovalPreset {
+    static let key = "PixelLoupeBlemishRemoval"
+
+    static func text(_ blemishRemoval: PhotoAdjustments.BlemishRemoval) -> String? {
+        var carried = blemishRemoval
+        carried.excluded = []
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = .sortedKeys
+        return (try? encoder.encode(carried)).flatMap { String(data: $0, encoding: .utf8) }
+    }
+
+    /// `text`'s settings applied over `current`, keeping `current`'s marks put back.
+    static func applied(_ text: String?, to current: PhotoAdjustments.BlemishRemoval) -> PhotoAdjustments.BlemishRemoval? {
+        guard var setting = text.flatMap({ try? JSONDecoder().decode(PhotoAdjustments.BlemishRemoval.self, from: Data($0.utf8)) }) else { return nil }
+        setting.excluded = current.excluded
+        return setting
     }
 }
 
@@ -263,6 +294,9 @@ nonisolated enum PresetWriter {
         if sections.contains(.rimLight), let text = RimLightPreset.text(a.rimLight) {
             out[RimLightPreset.key] = .text(text)
         }
+        if sections.contains(.blemishRemoval), let text = BlemishRemovalPreset.text(a.blemishRemoval) {
+            out[BlemishRemovalPreset.key] = .text(text)
+        }
         return out
     }
 
@@ -283,9 +317,9 @@ nonisolated enum PresetWriter {
 
     /// The photo's develop settings as Camera Raw's XMP, for an exported file (Catalog Settings ▸ Metadata ▸
     /// Include Develop Settings, RAW-268): every section's settings with `crs:HasSettings`, without a preset's name
-    /// and support flags.
+    /// and support flags. Blemish Removal isn't written: Lightroom has nothing like it (RAW-314).
     static func developSettingsXMP(for adjustments: PhotoAdjustments, profiles: AdobeProfileLibrary = .shared) -> Data {
-        xmp(name: "", group: "", settings: settings(for: adjustments, sections: Set(PresetSection.allCases), profiles: profiles), isPreset: false)
+        xmp(name: "", group: "", settings: settings(for: adjustments, sections: PresetSection.exported, profiles: profiles), isPreset: false)
     }
 
     /// A complete preset file; with `isPreset` false, only the settings (for a photo's metadata).

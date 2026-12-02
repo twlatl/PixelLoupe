@@ -4,15 +4,17 @@ import os
 import Testing
 @testable import PixelLoupe
 
-/// Blemish Removal (RAW-311): finding marks on skin, what's removed, the cache, and putting marks back.
+/// Blemish Removal (RAW-306): finding and scoring marks on skin, what the sliders remove, the cache, and putting marks back.
 @MainActor
-@Suite("Blemish Removal (RAW-311)", .serialized)
+@Suite("Blemish Removal (RAW-306)", .serialized)
 struct BlemishRemovalTests {
     // MARK: - Made-up skin
 
     nonisolated private struct Spot {
         var x: Double, y: Double, radius: Double
         var color: (Float, Float, Float)
+        /// How wide its edge fades, in pixels.
+        var edge = 2.0
     }
 
     /// Even skin with a little texture, and soft-edged spots on it (pixels from the bottom left).
@@ -24,7 +26,7 @@ struct BlemishRemovalTests {
                 var color: [Float] = [0.82 + noise, 0.64 + noise, 0.54 + noise]
                 for spot in spots {
                     let distance = hypot(Double(x + offset) + 0.5 - spot.x, Double(y) + 0.5 - spot.y)
-                    let cover = Float(min(1, max(0, spot.radius + 1 - distance) / 2))
+                    let cover = Float(min(1, max(0, spot.radius + spot.edge / 2 - distance) / spot.edge))
                     color[0] += (spot.color.0 - color[0]) * cover
                     color[1] += (spot.color.1 - color[1]) * cover
                     color[2] += (spot.color.2 - color[2]) * cover
@@ -98,6 +100,55 @@ struct BlemishRemovalTests {
         #expect(BlemishCandidate.id(center: .init(x: 0.3, y: 0.3), radius: 0.01) != BlemishCandidate.id(center: .init(x: 0.31, y: 0.3), radius: 0.01))
     }
 
+    // MARK: - Scoring (RAW-312)
+
+    @Test("A red, soft spot scores as a blemish above a brown, sharp, round one, which scores as natural")
+    func scoringOrders() throws {
+        let soft = Spot(x: 200, y: 200, radius: 3, color: Self.red, edge: 8)
+        let sharp = Spot(x: 200, y: 200, radius: 5, color: Self.brown, edge: 1)
+        let pimple = try #require(BlemishDetector.find(in: skin([soft]), sizes: sizes).first { near($0, soft) })
+        let mole = try #require(BlemishDetector.find(in: skin([sharp]), sizes: sizes).first { near($0, sharp) })
+        #expect(pimple.softness > mole.softness, "soft \(pimple.softness), sharp \(mole.softness)")
+        #expect(pimple.blemish > mole.blemish && pimple.blemish >= 0.5, "blemish \(pimple.blemish) over \(mole.blemish)")
+        #expect(mole.natural > pimple.natural && mole.natural >= 0.5 && pimple.natural < 0.5, "natural \(mole.natural) over \(pimple.natural)")
+    }
+
+    @Test("Brown marks near others like them (freckles) score as more natural than one alone")
+    func freckles() throws {
+        let alone = Spot(x: 200, y: 200, radius: 3, color: Self.brown, edge: 1.5)
+        let field = (0..<5).map { Spot(x: 130 + Double($0) * 35, y: 200 + Double($0 % 2) * 20, radius: 3, color: Self.brown, edge: 1.5) }
+        let one = try #require(BlemishDetector.find(in: skin([alone]), sizes: sizes).first)
+        let many = BlemishDetector.find(in: skin(field), sizes: sizes)
+        #expect(one.cluster == 0 && many.count == 5)
+        #expect(many.allSatisfy { $0.cluster >= 2 && $0.natural > one.natural }, "\(many.map(\.natural)) over \(one.natural)")
+    }
+
+    @Test("Each scoring term counts the way it says: more of what makes a blemish or a natural mark scores higher")
+    func scoringTerms() {
+        let base = (redness: 0.03, darkness: 0.15, softness: 0.25, size: 0.3, roundness: 0.8)
+        let blemish = { (r: Double, d: Double, s: Double, z: Double, o: Double) in
+            BlemishDetector.blemishScore(redness: r, darkness: d, softness: s, size: z, roundness: o)
+        }
+        let b = blemish(base.redness, base.darkness, base.softness, base.size, base.roundness)
+        #expect(blemish(0.05, base.darkness, base.softness, base.size, base.roundness) > b, "redder")
+        #expect(blemish(base.redness, 0.25, base.softness, base.size, base.roundness) > b, "darker")
+        #expect(blemish(base.redness, base.darkness, 0.4, base.size, base.roundness) > b, "softer")
+        #expect(blemish(base.redness, base.darkness, base.softness, 0.95, base.roundness) < b && blemish(base.redness, base.darkness, base.softness, 0.03, base.roundness) < b, "a patch or a speck")
+        #expect(blemish(base.redness, base.darkness, base.softness, base.size, 0.25) < b, "not round: shading")
+        #expect((0...1).contains(blemish(1, 1, 1, 0.3, 1)) && blemish(0, 0, 0, 0, 0) == 0)
+
+        let natural = { (share: Double, d: Double, o: Double, s: Double, u: Double, c: Double) in
+            BlemishDetector.naturalScore(redShare: share, darkness: d, roundness: o, softness: s, uniformity: u, cluster: c)
+        }
+        let n = natural(0.1, 0.1, 0.45, 0.3, 0.8, 1)
+        #expect(natural(0.4, 0.1, 0.45, 0.3, 0.8, 1) == 0, "red isn't natural")
+        #expect(natural(0.1, 0.1, 0.6, 0.3, 0.8, 1) > n, "rounder")
+        #expect(natural(0.1, 0.1, 0.45, 0.15, 0.8, 1) > n, "sharper")
+        #expect(natural(0.1, 0.1, 0.45, 0.3, 0.9, 1) > n, "more even")
+        #expect(natural(0.1, 0.1, 0.45, 0.3, 0.8, 3) > n, "clustered")
+        #expect(natural(0, 1, 1, 0, 1, 10) <= 1)
+    }
+
     // MARK: - Settings
 
     private func candidate(_ id: UInt64, x: Double = 0.5, y: Double = 0.5, size: Double = 0.05, blemish: Double = 0.8, natural: Double = 0) -> BlemishCandidate {
@@ -123,6 +174,43 @@ struct BlemishRemovalTests {
         #expect(!marks.contains(where: setting.selects))
         let spot = marks[0].spot
         #expect(spot.kind == .remove && spot.id == candidate(1).spot.id && spot.seed == candidate(1).spot.seed && spot.id != marks[1].spot.id)
+    }
+
+    @Test("The selection rule: blemish ≥ 1 − Blemishes, and natural marks only up to Natural Marks", arguments: [
+        // blemishes, naturalMarks, candidate blemish, candidate natural, removed
+        (0.5, 0.0, 0.5, 0.0, true),   // exactly at the threshold
+        (0.5, 0.0, 0.49, 0.0, false), // just under it
+        (0.0, 1.0, 1.0, 0.0, false),  // Blemishes at 0 removes nothing
+        (1.0, 0.0, 0.0, 0.0, true),   // at 100 every non-natural mark goes
+        (1.0, 0.0, 0.0, 0.49, true),  // under the natural cut-off it's not a natural mark
+        (1.0, 0.0, 1.0, 0.5, false),  // a natural mark stays with Natural Marks at 0
+        (1.0, 0.5, 1.0, 0.5, true),   // …and goes once Natural Marks reaches its score
+        (1.0, 0.6, 1.0, 0.7, false),  // still stays above it
+        (1.0, 1.0, 1.0, 1.0, true),   // both at 100: everything
+        (0.3, 1.0, 0.6, 1.0, false),  // Natural Marks doesn't lower the blemish threshold
+    ])
+    func selectionRule(blemishes: Double, naturalMarks: Double, blemish: Double, natural: Double, removed: Bool) {
+        let setting = PhotoAdjustments.BlemishRemoval(isEnabled: true, blemishes: blemishes, naturalMarks: naturalMarks)
+        #expect(setting.selects(candidate(1, blemish: blemish, natural: natural)) == removed)
+    }
+
+    @Test("Raising either slider never removes fewer marks")
+    func monotonic() {
+        // A fixed spread of scores.
+        var generator = SeededGenerator(seed: 7)
+        let marks = (0..<200).map { candidate(UInt64($0), blemish: .random(in: 0...1, using: &generator), natural: .random(in: 0...1, using: &generator)) }
+        func removed(_ blemishes: Double, _ naturalMarks: Double) -> Set<UInt64> {
+            Set(marks.filter(PhotoAdjustments.BlemishRemoval(isEnabled: true, blemishes: blemishes, naturalMarks: naturalMarks).removes).map(\.id))
+        }
+        let steps = stride(from: 0.0, through: 1, by: 0.05).map { $0 }
+        for natural in steps {
+            for (low, high) in zip(steps, steps.dropFirst()) { #expect(removed(low, natural).isSubset(of: removed(high, natural))) }
+        }
+        for blemishes in steps {
+            for (low, high) in zip(steps, steps.dropFirst()) { #expect(removed(blemishes, low).isSubset(of: removed(blemishes, high))) }
+        }
+        #expect(removed(0, 1).isEmpty && removed(1, 1).count == marks.count)
+        #expect(removed(0.5, 0).count < removed(1, 0).count && removed(1, 0).count < removed(1, 1).count)
     }
 
     @Test("It's saved with the photo, and settings saved before it decode with it off")
@@ -270,6 +358,73 @@ struct BlemishRemovalTests {
         #expect(toggled.count == 2, "hidden, or not Remove")
     }
 
+    @Test("Tool Overlay Selected: outlines show and can be clicked only while Blemish Removal is in focus")
+    func selectedToolOverlay() throws {
+        let overlay = overlay()
+        overlay.blemishMarks = [try mark(1)]
+        var toggled: [UInt64] = [], strokes = 0
+        overlay.onToggleBlemish = { toggled.append($0) }
+        overlay.onStroke = { _ in strokes += 1 }
+        func click() {
+            overlay.mouseDown(with: mouse(.leftMouseDown, 200))
+            overlay.mouseUp(with: mouse(.leftMouseUp, 200))
+        }
+        overlay.toolOverlay = .selected
+        #expect(!overlay.showsBlemishOutlines && overlay.blemish(at: CGPoint(x: 200, y: 150)) == nil)
+        #expect(overlay.cursor(at: CGPoint(x: 200, y: 150)) == .crosshair)
+        click()
+        #expect(toggled.isEmpty && strokes == 1, "hidden: a click paints")
+        overlay.isBlemishFocused = true
+        #expect(overlay.showsBlemishOutlines && overlay.cursor(at: CGPoint(x: 200, y: 150)) == .pointingHand)
+        click()
+        #expect(toggled == [1])
+        overlay.toolOverlay = .never
+        #expect(!overlay.showsBlemishOutlines, "Never wins over focus")
+        overlay.toolOverlay = .always
+        overlay.isBlemishFocused = false
+        #expect(overlay.showsBlemishOutlines)
+    }
+
+    @Test("Blemish Removal is in focus while the pointer is over its group or a slider is dragged")
+    func blemishFocus() throws {
+        let suite = "net.pixegen.PixelLoupe.BlemishRemovalTests.\(UUID().uuidString)"
+        defer { UserDefaults.standard.removePersistentDomain(forName: suite) }
+        let panel = RemovePanelViewController(defaults: try #require(UserDefaults(suiteName: suite)))
+        _ = panel.view
+        var changes: [Bool] = []
+        panel.onBlemishFocusChange = { changes.append($0) }
+        panel.blemishesRowForTesting.onChange?(0.6, false)
+        panel.blemishesRowForTesting.onChange?(0.7, false)
+        #expect(panel.isBlemishFocused && changes == [true], "reported once when the drag starts")
+        panel.blemishesRowForTesting.onChange?(0.7, true)
+        #expect(!panel.isBlemishFocused && changes == [true, false])
+        let group = try #require(panel.view.descendants.first { $0.accessibilityIdentifier() == "removeBlemishGroup" } as? HoverStackView)
+        #expect(group.descendants.contains { $0 === panel.blemishesRowForTesting } && group.descendants.contains { $0 === panel.blemishSwitchForTesting })
+        group.onHoverChange?(true)
+        panel.naturalMarksRowForTesting.onChange?(0.2, false)
+        panel.naturalMarksRowForTesting.onChange?(0.2, true)
+        #expect(panel.isBlemishFocused && changes == [true, false, true], "still over the group after the drag")
+        group.onHoverChange?(false)
+        #expect(changes == [true, false, true, false])
+    }
+
+    @Test("Outlines: what the sliders choose, dashed when put back; put-back marks outlast slider changes and stale ids are ignored")
+    func outlines() {
+        var setting = PhotoAdjustments.BlemishRemoval(isEnabled: true, excluded: [2, 3])
+        let marks = [candidate(1, blemish: 0.9), candidate(2, blemish: 0.9), candidate(3, blemish: 0.3)]
+        #expect(setting.outlined(marks).map { [$0.candidate.id, $0.isExcluded ? 1 : 0] } == [[1, 0], [2, 1]], "3 is put back but not chosen: not drawn")
+        setting.blemishes = 0.8
+        #expect(setting.outlined(marks).map { [$0.candidate.id, $0.isExcluded ? 1 : 0] } == [[1, 0], [2, 1], [3, 1]])
+        #expect(setting.spots(for: marks).map(\.id) == [marks[0].spot.id])
+        setting.blemishes = 0
+        setting.naturalMarks = 1
+        #expect(setting.outlined(marks).isEmpty && setting.excluded == [2, 3], "the sliders never clear what was put back")
+        // Found again differently (a new detector version): ids that match nothing are left alone.
+        setting.blemishes = 0.5
+        let refound = [candidate(10, blemish: 0.9), candidate(11, blemish: 0.9)]
+        #expect(setting.outlined(refound).allSatisfy { !$0.isExcluded } && setting.spots(for: refound).count == 2)
+    }
+
     @Test("A mark put back is drawn dashed: some of its outline, not all")
     func dashes() throws {
         // How much is drawn, in points: not how many pixels, which depends on the screen's scale and how lines fall on it.
@@ -293,7 +448,7 @@ struct BlemishRemovalTests {
         }
     }
 
-    @Test("Apply, putting a mark back and Reset are each one undo step")
+    @Test("Apply, each slider drag, putting a mark back and Reset are each one undo step; the sliders show only with Apply on")
     func undo() async throws {
         let directory = try TemporaryDirectory()
         let store = try CatalogStore.inMemory(info: Fixtures.referencedInfo, packageURL: directory.url.appending(path: "C.pixelloupe"))
@@ -336,20 +491,44 @@ struct BlemishRemovalTests {
             undo.endUndoGrouping()
         }
         let apply = try #require(panel.view.descendants.first { $0.accessibilityIdentifier() == "removeBlemishApply" } as? NSSwitch)
+        let blemishes = panel.blemishesRowForTesting, naturalMarks = panel.naturalMarksRowForTesting
+        #expect(blemishes.isHidden && naturalMarks.isHidden)
+        #expect(blemishes.slider.accessibilityIdentifier() == "slider.Remove.Blemishes" && blemishes.slider.accessibilityLabel() == "Blemishes")
+        #expect(naturalMarks.slider.accessibilityIdentifier() == "slider.Remove.NaturalMarks" && naturalMarks.slider.accessibilityLabel() == "Natural Marks")
         step { apply.performClick(nil) }
         #expect(photo.adjustments.blemishRemoval.isEnabled && undo.undoActionName == "Blemish Removal")
+        #expect(!blemishes.isHidden && !naturalMarks.isHidden && blemishes.value == 0.5 && naturalMarks.value == 0)
+
+        // A drag: live while it moves (nothing saved), one step when it ends.
+        step {
+            blemishes.onChange?(0.6, false)
+            #expect(develop.currentAdjustments?.blemishRemoval.blemishes == 0.6 && photo.adjustments.blemishRemoval.blemishes == 0.5)
+            blemishes.onChange?(0.7, false)
+            blemishes.onChange?(0.8, true)
+        }
+        #expect(photo.adjustments.blemishRemoval.blemishes == 0.8 && undo.undoActionName == "Blemishes")
+        step { naturalMarks.onChange?(0.6, true) }
+        #expect(photo.adjustments.blemishRemoval.naturalMarks == 0.6 && undo.undoActionName == "Natural Marks")
         step { overlay.onToggleBlemish?(42) }
         #expect(photo.adjustments.blemishRemoval.excluded == [42] && undo.undoActionName == "Exclude Blemish")
         step { overlay.onToggleBlemish?(42) }
         #expect(photo.adjustments.blemishRemoval.excluded.isEmpty && undo.undoActionName == "Include Blemish")
         step { overlay.onToggleBlemish?(42) }
         step { panel.onReset?() }
-        #expect(photo.adjustments.blemishRemoval == .init())
+        #expect(photo.adjustments.blemishRemoval == .init() && blemishes.isHidden)
+        let tuned = PhotoAdjustments.BlemishRemoval(isEnabled: true, blemishes: 0.8, naturalMarks: 0.6)
+        var tunedExcluded = tuned
+        tunedExcluded.excluded = [42]
         for expected: PhotoAdjustments.BlemishRemoval in [
-            .init(isEnabled: true, excluded: [42]), .init(isEnabled: true), .init(isEnabled: true, excluded: [42]), .init(isEnabled: true), .init(),
+            tunedExcluded, tuned, tunedExcluded, tuned, .init(isEnabled: true, blemishes: 0.8), .init(isEnabled: true), .init(),
         ] {
             undo.undo()
             #expect(photo.adjustments.blemishRemoval == expected)
         }
+        // The panel follows undo.
+        #expect(blemishes.isHidden)
+        undo.redo()
+        undo.redo()
+        #expect(!blemishes.isHidden && blemishes.value == 0.8)
     }
 }

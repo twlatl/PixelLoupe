@@ -267,8 +267,12 @@ nonisolated enum PhotoExporter {
     /// The photo with its edits, sized, sharpened, watermarked and bordered, in the export's color
     /// space and bit depth (no alpha). From the photo's Smart Preview when the original can't be read, at no
     /// more than the Smart Preview's size (2560 px on the long edge, before cropping) unless it fills a frame.
-    static func render(_ item: ExportItem, settings: ExportSettings, watermark: Watermark?) throws -> (image: CGImage, isFromSmartPreview: Bool) {
+    /// `prepare` sees the source before it renders (tests give it their own stores).
+    static func render(
+        _ item: ExportItem, settings: ExportSettings, watermark: Watermark?, prepare: (DevelopSource) -> Void = { _ in }
+    ) throws -> (image: CGImage, isFromSmartPreview: Bool) {
         guard let develop = DevelopSource.open(item.location) else { throw ExportError.unreadable(item.fileName) }
+        prepare(develop)
         let size = develop.croppedSize(item.adjustments)
         // A frame is always filled, from whatever pixels there are.
         let available = develop.smartPreview?.scale ?? .infinity

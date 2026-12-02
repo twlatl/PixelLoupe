@@ -1877,6 +1877,11 @@ final class DevelopViewController: NSViewController, MTKViewDelegate {
         removePanel.onBlemishApply = { [weak self] on in
             self?.changeBlemishRemoval("Blemish Removal") { $0.isEnabled = on }
         }
+        // The sliders: live while dragging (the outlines follow), one undo step when the drag ends.
+        removePanel.onBlemishChange = { [weak self] setting, isFinal, action in
+            self?.changeBlemishRemoval(action, isFinal: isFinal) { $0 = setting }
+        }
+        removePanel.onBlemishFocusChange = { [weak self] focused in self?.removeOverlay.isBlemishFocused = focused }
         removeOverlay.onToggleBlemish = { [weak self] id in
             guard let self else { return }
             let isExcluded = adjustments.blemishRemoval.excluded.contains(id)
@@ -1912,14 +1917,14 @@ final class DevelopViewController: NSViewController, MTKViewDelegate {
         refreshBlemishes()
     }
 
-    /// Changes Blemish Removal's settings, as one undo step.
-    private func changeBlemishRemoval(_ actionName: String, _ edit: (inout PhotoAdjustments.BlemishRemoval) -> Void) {
+    /// Changes Blemish Removal's settings, as one undo step once `isFinal`.
+    private func changeBlemishRemoval(_ actionName: String, isFinal: Bool = true, _ edit: (inout PhotoAdjustments.BlemishRemoval) -> Void) {
         guard let source else { return }
         var newValue = adjustments
         edit(&newValue.blemishRemoval)
         // Keep the Adjust panel's copy current, or its next edit would undo this one.
         panel.display(newValue, asShotWhiteBalance: source.asShotWhiteBalance, isRaw: source.isRaw)
-        adjustmentsChanged(newValue, isFinal: true, actionName: actionName)
+        adjustmentsChanged(newValue, isFinal: isFinal, actionName: actionName)
         refreshBlemishes()
     }
 
@@ -1938,9 +1943,9 @@ final class DevelopViewController: NSViewController, MTKViewDelegate {
             return
         }
         let spots = setting.spots(for: candidates)
-        let chosen = candidates.filter(setting.selects)
-        removeOverlay.blemishMarks = chosen.compactMap { candidate in
-            candidate.spot.area.map { .init(id: candidate.id, area: $0, isExcluded: setting.excluded.contains(candidate.id)) }
+        let chosen = setting.outlined(candidates)
+        removeOverlay.blemishMarks = chosen.compactMap { candidate, isExcluded in
+            candidate.spot.area.map { .init(id: candidate.id, area: $0, isExcluded: isExcluded) }
         }
         let status: String
         if chosen.isEmpty {
