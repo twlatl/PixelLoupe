@@ -10,7 +10,7 @@ import Foundation
 /// sliders can choose between them. Pure, so it can be tested on made-up skin.
 nonisolated enum BlemishDetector {
     /// Bump when what's found or how it's scored changes: photos are then looked at again.
-    static let version = 2
+    static let version = 3
 
     /// Gamma-encoded RGB, 0…1, rows from the bottom.
     struct Image: Sendable {
@@ -33,6 +33,14 @@ nonisolated enum BlemishDetector {
         var darkness: Double
         var redness: Double
         var roundness: Double
+        /// 0…1: how gently its edge fades into the skin (1 soft, 0 sharp).
+        var softness: Double
+        /// 0…1: how even it is inside (1 even, 0 peaked in the middle).
+        var uniformity: Double
+        /// Its radius over the largest blemish's.
+        var size: Double
+        /// 0…1: how many other natural-looking marks of its size are near it (a field of freckles).
+        var cluster = 0.0
         var blemish: Double
         var natural: Double
     }
@@ -174,13 +182,96 @@ nonisolated enum BlemishDetector {
             }
             stack.removeAll(keepingCapacity: true)
             guard Double(pixels.count) >= minArea, Double(pixels.count) <= maxArea else { continue }
-            guard let mark = mark(pixels, width: w, height: h, dark: dark, red: red, signal: signal) else { continue }
+            guard let mark = mark(pixels, width: w, height: h, dark: dark, red: red, signal: signal, skin: skin, sizes: sizes) else { continue }
             // Beside hair (the hairline, lashes, brows) skin is shaded and reddened by it.
             let own = Set(pixels)
             if darkShare(around: mark, own: own, luma: luma, below: toneLuma * 0.5, reach: sizes.maximum, width: w, height: h) > maximumDarkShare { continue }
             marks.append(mark)
         }
-        return marks
+        return clustered(marks, sizes: sizes)
+    }
+
+    // MARK: - Scoring
+
+    /// One term of a score: `weight` times how far a feature is from `from` to `to`, 0…1 (reversed when `to < from`).
+    struct Term: Sendable {
+        var weight: Double
+        var from: Double
+        var to: Double
+
+        func callAsFunction(_ value: Double) -> Double { weight * ramp(value, from, to) }
+    }
+
+    /// How marks are scored (RAW-312), in one place. Each score is 0…1; a blemish is removed when its blemish score is at
+    /// least 1 − Blemishes, unless it looks like a natural mark (natural ≥ 0.5) and Natural Marks is below that score.
+    /// Tuned by eye on sample portraits: bump ``version`` whenever any of these change, so photos are looked at again.
+    enum Scoring {
+        // Blemish: the weighted sum of these (the weights add up to 1), then scaled down when the mark isn't round.
+        /// Redder than the skin around it (mean Cr above the surroundings'): inflamed. The strongest sign.
+        static let redness = Term(weight: 0.45, from: 0.01, to: 0.045)
+        /// Darker than the skin around it (relative luma): it shows. Weak alone, since shading is dark too.
+        static let darkness = Term(weight: 0.2, from: 0.05, to: 0.25)
+        /// A soft edge that fades into the skin (the signal just outside over the signal inside), as a raised spot has.
+        static let softEdge = Term(weight: 0.2, from: 0.15, to: 0.4)
+        /// Small to medium for the face (radius over the largest blemish's): neither a speck nor a patch.
+        static let smallSize = Term(weight: 0.15, from: 0.08, to: 0.2)
+        static let notLarge = Term(weight: 1, from: 0.9, to: 0.6)
+        /// How round a mark must be to count fully (roundness): less round is shading or a crease, scaled down to
+        /// `minimumShape` of its score.
+        static let shape = Term(weight: 1, from: 0.25, to: 0.5)
+        static let minimumShape = 0.4
+
+        // Natural: needs to be brown and dark (both multiply), then the weighted sum of these (adding up to 1).
+        /// Brown or neutral, not red: its redness is under this share of how much it differs (red × 2 over dark + red × 2).
+        static let brown = Term(weight: 1, from: 0.3, to: 0.1)
+        /// Dark enough to be pigment (relative luma).
+        static let pigment = Term(weight: 1, from: 0.04, to: 0.1)
+        /// Round (roundness): moles and freckles are discs.
+        static let round = Term(weight: 0.35, from: 0.3, to: 0.55)
+        /// A sharp edge (the reverse of the soft edge above).
+        static let sharpEdge = Term(weight: 0.25, from: 0.4, to: 0.2)
+        /// Even inside (the spread of the signal inside over its mean): pigment is even, a pimple peaks in the middle.
+        static let even = Term(weight: 0.2, from: 0.3, to: 0.12)
+        /// With others like it nearby (how many, within `clusterReach` largest blemishes): a field of freckles.
+        static let clustered = Term(weight: 0.2, from: 0, to: 3)
+        static let clusterReach = 8.0
+    }
+
+    static func blemishScore(redness: Double, darkness: Double, softness: Double, size: Double, roundness: Double) -> Double {
+        let s = Scoring.self
+        let sum = s.redness(redness) + s.darkness(darkness) + s.softEdge(softness) + s.smallSize(size) * s.notLarge(size)
+        return min(1, sum * (s.minimumShape + (1 - s.minimumShape) * s.shape(roundness)))
+    }
+
+    static func naturalScore(redShare: Double, darkness: Double, roundness: Double, softness: Double, uniformity: Double, cluster: Double) -> Double {
+        let s = Scoring.self
+        let sum = s.round(roundness) + s.sharpEdge(softness) + s.even(1 - uniformity) + s.clustered(cluster)
+        return min(1, s.brown(redShare) * s.pigment(darkness) * sum)
+    }
+
+    /// The share of how a mark differs that's redness rather than darkness.
+    static func redShare(darkness: Double, redness: Double) -> Double {
+        redness * 2 / max(darkness + redness * 2, 1e-6)
+    }
+
+    /// `marks` with how many natural-looking marks of a similar size are near each counted in, and scored again.
+    private static func clustered(_ marks: [Mark], sizes: Sizes) -> [Mark] {
+        let reach = sizes.maximum * Scoring.clusterReach
+        let brownish = marks.map { Scoring.brown(redShare(darkness: $0.darkness, redness: $0.redness)) * Scoring.pigment($0.darkness) >= 0.5 }
+        return marks.enumerated().map { index, mark in
+            var mark = mark
+            guard brownish[index] else { return mark }
+            mark.cluster = Double(marks.indices.filter { other in
+                other != index && brownish[other]
+                    && hypot(mark.center.x - marks[other].center.x, mark.center.y - marks[other].center.y) <= reach
+                    && max(mark.size, marks[other].size) <= min(mark.size, marks[other].size) * 2
+            }.count)
+            mark.natural = naturalScore(
+                redShare: redShare(darkness: mark.darkness, redness: mark.redness), darkness: mark.darkness, roundness: mark.roundness,
+                softness: mark.softness, uniformity: mark.uniformity, cluster: mark.cluster
+            )
+            return mark
+        }
     }
 
     /// How much of a mark's surroundings can be as dark as hair.
@@ -204,15 +295,17 @@ nonisolated enum BlemishDetector {
     }
 
     /// A mark from its pixels, or nil when it's too thin or straggly to be one (a wrinkle, a hair).
-    private static func mark(_ pixels: [Int], width w: Int, height h: Int, dark: [Float], red: [Float], signal: [Float]) -> Mark? {
+    private static func mark(
+        _ pixels: [Int], width w: Int, height h: Int, dark: [Float], red: [Float], signal: [Float], skin: [Float], sizes: Sizes
+    ) -> Mark? {
         var minX = Int.max, minY = Int.max, maxX = Int.min, maxY = Int.min
-        var sx = 0.0, sy = 0.0, sumDark = 0.0, sumRed = 0.0, peak: Float = 0
+        var sx = 0.0, sy = 0.0, sumDark = 0.0, sumRed = 0.0, sumSignal = 0.0, sumSignalSquared = 0.0
         for i in pixels {
             let x = i % w, y = i / w
             minX = min(minX, x); maxX = max(maxX, x); minY = min(minY, y); maxY = max(maxY, y)
             sx += Double(x); sy += Double(y)
             sumDark += Double(dark[i]); sumRed += Double(red[i])
-            peak = max(peak, signal[i])
+            sumSignal += Double(signal[i]); sumSignalSquared += Double(signal[i]) * Double(signal[i])
         }
         let count = Double(pixels.count)
         let cx = sx / count, cy = sy / count
@@ -228,14 +321,35 @@ nonisolated enum BlemishDetector {
         }
         let roundness = min(1, count / (Double.pi * max(farthest, 0.25) + count * 0.1))
         guard roundness >= 0.25 else { return nil }
-        let meanDark = sumDark / count, meanRed = sumRed / count
-        // A blemish is mostly red (inflamed), helped by being darker; less so the less round it is. A natural mark is
-        // dark without the red (brown), round and distinct. Shading is neither: dark, not red, and not round.
-        func ramp(_ value: Double, _ from: Double, _ to: Double) -> Double { min(1, max(0, (value - from) / (to - from))) }
-        let redShare = meanRed * 2 / max(meanDark + meanRed * 2, 1e-6)
-        let shape = ramp(roundness, 0.25, 0.5)
-        let blemish = (0.7 * ramp(meanRed, 0.01, 0.045) + 0.3 * ramp(meanDark, 0.05, 0.25)) * (0.4 + 0.6 * shape)
-        let natural = ramp(0.3 - redShare, 0, 0.2) * ramp(roundness, 0.3, 0.55) * ramp(meanDark, 0.04, 0.1)
+        let meanDark = sumDark / count, meanRed = sumRed / count, meanSignal = sumSignal / count
+        // Evenness: the signal's spread inside over its mean.
+        let spread = sqrt(max(0, sumSignalSquared / count - meanSignal * meanSignal)) / max(meanSignal, 1e-6)
+        // Softness: the signal in a ring two pixels wide just outside it (on skin), over the signal inside.
+        let own = Set(pixels)
+        var ringSum = 0.0, ringCount = 0
+        for y in max(0, minY - 2)...min(h - 1, maxY + 2) {
+            for x in max(0, minX - 2)...min(w - 1, maxX + 2) {
+                let i = y * w + x
+                guard !own.contains(i), skin[i] > 0 else { continue }
+                var near = false
+                for dy in -2...2 where !near {
+                    for dx in -2...2 where own.contains(i + dy * w + dx) && (0..<w).contains(x + dx) {
+                        near = true
+                        break
+                    }
+                }
+                guard near else { continue }
+                ringSum += Double(signal[i])
+                ringCount += 1
+            }
+        }
+        let softness = min(1, ringSum / Double(max(ringCount, 1)) / max(meanSignal, 1e-6))
+        let size = sqrt(count / Double.pi) / max(sizes.maximum, 1)
+        let blemish = blemishScore(redness: meanRed, darkness: meanDark, softness: softness, size: size, roundness: roundness)
+        let natural = naturalScore(
+            redShare: redShare(darkness: meanDark, redness: meanRed), darkness: meanDark, roundness: roundness, softness: softness,
+            uniformity: 1 - spread, cluster: 0
+        )
 
         // Coverage: the mark grown a little, so the fill takes its soft edge too.
         let pad = max(2, Int((sqrt(count / Double.pi) * 0.4).rounded()))
@@ -248,11 +362,17 @@ nonisolated enum BlemishDetector {
             center: CGPoint(x: cx + 0.5, y: cy + 0.5), radius: max(sqrt(count / Double.pi), sqrt(farthest)) + Double(pad),
             box: CGRect(x: bx, y: by, width: bw, height: bh),
             coverage: inside.map { $0 > 0 ? 255 : 0 }, coverageWidth: bw, coverageHeight: bh,
-            darkness: meanDark, redness: meanRed, roundness: roundness, blemish: blemish, natural: natural
+            darkness: meanDark, redness: meanRed, roundness: roundness, softness: softness, uniformity: 1 - spread, size: size,
+            blemish: blemish, natural: natural
         )
     }
 
     // MARK: - Helpers
+
+    /// 0 at `from`, 1 at `to` (or past it), and straight between: reversed when `to < from`.
+    static func ramp(_ value: Double, _ from: Double, _ to: Double) -> Double {
+        min(1, max(0, (value - from) / (to - from)))
+    }
 
     static func median(_ values: [Float]) -> Float {
         let sorted = values.sorted()
