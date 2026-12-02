@@ -268,6 +268,16 @@ final class CatalogStore: NSObject {
         return context
     }
 
+    /// Saves without registering undo, for saving just after an undo or redo. When a background context saved the same
+    /// photo since the view context last merged, the merge policy resolves the conflict by changing the object, and Core
+    /// Data registers that as an undo action. Registered after an undo, it would clear Redo (RAW-330).
+    func saveWithoutRegisteringUndo() {
+        let undoManager = viewContext.undoManager
+        undoManager?.disableUndoRegistration()
+        defer { undoManager?.enableUndoRegistration() }
+        save()
+    }
+
     func save() {
         guard viewContext.hasChanges else { return }
         do {
