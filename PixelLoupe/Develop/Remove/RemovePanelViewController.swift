@@ -82,6 +82,13 @@ final class RemovePanelViewController: NSViewController {
     var onBlemishApply: ((Bool) -> Void)?
     /// A Blemish Removal slider moved: the new settings, whether the drag ended, and the undo action's name.
     var onBlemishChange: ((_ setting: PhotoAdjustments.BlemishRemoval, _ isFinal: Bool, _ actionName: String) -> Void)?
+    /// The pointer went over or left the Blemish Removal group, or a slider's drag started or ended: with Tool Overlay
+    /// on Selected, the outlines show only while this is true (RAW-313).
+    var onBlemishFocusChange: ((Bool) -> Void)?
+    /// The pointer is over the Blemish Removal group, or one of its sliders is being dragged.
+    var isBlemishFocused: Bool { isPointerOverBlemishes || isDraggingBlemishSlider }
+    private var isPointerOverBlemishes = false
+    private var isDraggingBlemishSlider = false
     var isEditingEnabled = true { didSet { refresh() } }
 
     private let defaults: UserDefaults
@@ -97,6 +104,7 @@ final class RemovePanelViewController: NSViewController {
     private let blemishStatus = NSTextField(wrappingLabelWithString: "")
     private var blemishesRow: SliderRow!
     private var naturalMarksRow: SliderRow!
+    private let blemishGroup = HoverStackView()
     private(set) var blemishRemoval = PhotoAdjustments.BlemishRemoval()
     private let card = CardView()
     private let cardTitle = NSTextField(labelWithString: "Selected")
@@ -313,10 +321,18 @@ final class RemovePanelViewController: NSViewController {
         _ = small(blemishStatus)
         blemishStatus.setAccessibilityIdentifier("removeBlemishStatus")
         let rule = separator()
+        // One group, so the pointer over any of it counts as over Blemish Removal (Tool Overlay's Selected).
+        blemishGroup.orientation = .vertical
+        blemishGroup.alignment = .leading
+        blemishGroup.spacing = 6
+        blemishGroup.setAccessibilityIdentifier("removeBlemishGroup")
+        blemishGroup.onHoverChange = { [weak self] over in self?.setBlemishFocus(pointerOver: over) }
         for view in [rule, row, blemishesRow, naturalMarksRow, blemishStatus] as [NSView] {
-            removeOptions.addArrangedSubview(view)
-            view.widthAnchor.constraint(equalTo: removeOptions.widthAnchor).isActive = true
+            blemishGroup.addArrangedSubview(view)
+            view.widthAnchor.constraint(equalTo: blemishGroup.widthAnchor).isActive = true
         }
+        removeOptions.addArrangedSubview(blemishGroup)
+        blemishGroup.widthAnchor.constraint(equalTo: removeOptions.widthAnchor).isActive = true
         removeOptions.setCustomSpacing(10, after: detectCheckbox)
     }
 
@@ -324,7 +340,16 @@ final class RemovePanelViewController: NSViewController {
         var setting = blemishRemoval
         edit(&setting)
         blemishRemoval = setting
+        setBlemishFocus(dragging: !isFinal)
         onBlemishChange?(setting, isFinal, actionName)
+    }
+
+    /// Notes the pointer over the group or a slider's drag, and reports when the two together change.
+    func setBlemishFocus(pointerOver: Bool? = nil, dragging: Bool? = nil) {
+        let was = isBlemishFocused
+        if let pointerOver { isPointerOverBlemishes = pointerOver }
+        if let dragging { isDraggingBlemishSlider = dragging }
+        if isBlemishFocused != was { onBlemishFocusChange?(isBlemishFocused) }
     }
 
     /// Shows Blemish Removal's settings and what was found (nil hides the line).
@@ -539,6 +564,20 @@ final class RemovePanelViewController: NSViewController {
     var blemishStatusForTesting: NSTextField { blemishStatus }
     var blemishesRowForTesting: SliderRow { blemishesRow }
     var naturalMarksRowForTesting: SliderRow { naturalMarksRow }
+}
+
+/// A stack that reports when the pointer goes over it or leaves.
+final class HoverStackView: NSStackView {
+    var onHoverChange: ((Bool) -> Void)?
+
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        for area in trackingAreas where area.owner === self { removeTrackingArea(area) }
+        addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeInKeyWindow, .inVisibleRect], owner: self))
+    }
+
+    override func mouseEntered(with event: NSEvent) { onHoverChange?(true) }
+    override func mouseExited(with event: NSEvent) { onHoverChange?(false) }
 }
 
 /// The Selected card's rounded, lightly filled background, following the appearance.

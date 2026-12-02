@@ -1881,6 +1881,7 @@ final class DevelopViewController: NSViewController, MTKViewDelegate {
         removePanel.onBlemishChange = { [weak self] setting, isFinal, action in
             self?.changeBlemishRemoval(action, isFinal: isFinal) { $0 = setting }
         }
+        removePanel.onBlemishFocusChange = { [weak self] focused in self?.removeOverlay.isBlemishFocused = focused }
         removeOverlay.onToggleBlemish = { [weak self] id in
             guard let self else { return }
             let isExcluded = adjustments.blemishRemoval.excluded.contains(id)
@@ -1942,9 +1943,9 @@ final class DevelopViewController: NSViewController, MTKViewDelegate {
             return
         }
         let spots = setting.spots(for: candidates)
-        let chosen = candidates.filter(setting.selects)
-        removeOverlay.blemishMarks = chosen.compactMap { candidate in
-            candidate.spot.area.map { .init(id: candidate.id, area: $0, isExcluded: setting.excluded.contains(candidate.id)) }
+        let chosen = setting.outlined(candidates)
+        removeOverlay.blemishMarks = chosen.compactMap { candidate, isExcluded in
+            candidate.spot.area.map { .init(id: candidate.id, area: $0, isExcluded: isExcluded) }
         }
         let status: String
         if chosen.isEmpty {

@@ -29,6 +29,12 @@ nonisolated extension PhotoAdjustments {
             return candidate.natural < 0.5 || candidate.natural <= naturalMarks
         }
 
+        /// The marks to outline, and whether each was put back: what the sliders choose. A mark put back that the sliders
+        /// don't choose isn't drawn (it wouldn't be removed anyway), and stays put back for when they do.
+        func outlined(_ candidates: [BlemishCandidate]) -> [(candidate: BlemishCandidate, isExcluded: Bool)] {
+            candidates.filter(selects).map { ($0, excluded.contains($0.id)) }
+        }
+
         /// The Remove spots that fill what these settings remove.
         func spots(for candidates: [BlemishCandidate]) -> [Spot] {
             candidates.filter(removes).map(\.spot)

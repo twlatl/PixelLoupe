@@ -17,7 +17,8 @@ final class RemoveOverlayView: NSView {
         var area: PhotoAdjustments.RemoveArea
         var isExcluded: Bool
     }
-    /// Blemish Removal's marks: each drawn as a white outline, dashed when put back (unless Tool Overlay is Never).
+    /// Blemish Removal's marks: each drawn as a white outline, dashed when put back (as Tool Overlay says: always, only
+    /// while Blemish Removal is in focus, or never).
     /// A click on one puts it back, or removes it again.
     var blemishMarks: [BlemishMark] = [] {
         didSet {
@@ -35,6 +36,24 @@ final class RemoveOverlayView: NSView {
     var isDetecting = false { didSet { needsDisplay = true } }
     var mode = RemovePanelViewController.Mode.remove
     var toolOverlay = RemovePanelViewController.ToolOverlay.always { didSet { needsDisplay = true } }
+    /// The pointer is over the panel's Blemish Removal group or a slider is being dragged: with Tool Overlay on
+    /// Selected, the blemish outlines show (and can be clicked) only then.
+    var isBlemishFocused = false {
+        didSet {
+            guard isBlemishFocused != oldValue else { return }
+            if !showsBlemishOutlines { hoveredBlemish = nil }
+            needsDisplay = true
+        }
+    }
+
+    /// Whether Blemish Removal's outlines are drawn and clickable, as Tool Overlay says.
+    var showsBlemishOutlines: Bool {
+        switch toolOverlay {
+        case .always: true
+        case .selected: isBlemishFocused
+        case .never: false
+        }
+    }
     /// The brush's radius as a fraction of the photo's long edge.
     var brushSize = 0.02 { didSet { needsDisplay = true } }
     /// Painting takes away from the pending area (the Selected card's Subtract).
@@ -187,7 +206,7 @@ final class RemoveOverlayView: NSView {
 
     /// The blemish mark at `point`: the smallest, when they overlap. Pins and the selected spot's source win over it.
     func blemish(at point: CGPoint) -> BlemishMark? {
-        guard mode == .remove, toolOverlay != .never, pendingArea == nil, !isDetecting, target(at: point) == nil,
+        guard mode == .remove, showsBlemishOutlines, pendingArea == nil, !isDetecting, target(at: point) == nil,
               previewFrame.visible.contains(point) else { return nil }
         // A little around it, so a tiny mark can be clicked.
         let center = unit(point), slop: CGFloat = 3
@@ -301,7 +320,7 @@ final class RemoveOverlayView: NSView {
         NSGraphicsContext.saveGraphicsState()
         previewFrame.outline.addClip()
         // Blemish Removal's marks, outlined (under the selected spot).
-        if toolOverlay != .never, pendingArea == nil {
+        if showsBlemishOutlines, pendingArea == nil {
             for mark in blemishMarks {
                 if mark.id == hoveredBlemish { drawArea(mark.area, color: NSColor.white.withAlphaComponent(0.28)) }
                 drawArea(mark.area, color: NSColor.black.withAlphaComponent(0.45), style: mark.isExcluded ? .dashedShadow : .outlineShadow)

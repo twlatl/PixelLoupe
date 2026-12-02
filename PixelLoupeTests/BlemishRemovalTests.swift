@@ -358,6 +358,73 @@ struct BlemishRemovalTests {
         #expect(toggled.count == 2, "hidden, or not Remove")
     }
 
+    @Test("Tool Overlay Selected: outlines show and can be clicked only while Blemish Removal is in focus")
+    func selectedToolOverlay() throws {
+        let overlay = overlay()
+        overlay.blemishMarks = [try mark(1)]
+        var toggled: [UInt64] = [], strokes = 0
+        overlay.onToggleBlemish = { toggled.append($0) }
+        overlay.onStroke = { _ in strokes += 1 }
+        func click() {
+            overlay.mouseDown(with: mouse(.leftMouseDown, 200))
+            overlay.mouseUp(with: mouse(.leftMouseUp, 200))
+        }
+        overlay.toolOverlay = .selected
+        #expect(!overlay.showsBlemishOutlines && overlay.blemish(at: CGPoint(x: 200, y: 150)) == nil)
+        #expect(overlay.cursor(at: CGPoint(x: 200, y: 150)) == .crosshair)
+        click()
+        #expect(toggled.isEmpty && strokes == 1, "hidden: a click paints")
+        overlay.isBlemishFocused = true
+        #expect(overlay.showsBlemishOutlines && overlay.cursor(at: CGPoint(x: 200, y: 150)) == .pointingHand)
+        click()
+        #expect(toggled == [1])
+        overlay.toolOverlay = .never
+        #expect(!overlay.showsBlemishOutlines, "Never wins over focus")
+        overlay.toolOverlay = .always
+        overlay.isBlemishFocused = false
+        #expect(overlay.showsBlemishOutlines)
+    }
+
+    @Test("Blemish Removal is in focus while the pointer is over its group or a slider is dragged")
+    func blemishFocus() throws {
+        let suite = "net.pixegen.PixelLoupe.BlemishRemovalTests.\(UUID().uuidString)"
+        defer { UserDefaults.standard.removePersistentDomain(forName: suite) }
+        let panel = RemovePanelViewController(defaults: try #require(UserDefaults(suiteName: suite)))
+        _ = panel.view
+        var changes: [Bool] = []
+        panel.onBlemishFocusChange = { changes.append($0) }
+        panel.blemishesRowForTesting.onChange?(0.6, false)
+        panel.blemishesRowForTesting.onChange?(0.7, false)
+        #expect(panel.isBlemishFocused && changes == [true], "reported once when the drag starts")
+        panel.blemishesRowForTesting.onChange?(0.7, true)
+        #expect(!panel.isBlemishFocused && changes == [true, false])
+        let group = try #require(panel.view.descendants.first { $0.accessibilityIdentifier() == "removeBlemishGroup" } as? HoverStackView)
+        #expect(group.descendants.contains { $0 === panel.blemishesRowForTesting } && group.descendants.contains { $0 === panel.blemishSwitchForTesting })
+        group.onHoverChange?(true)
+        panel.naturalMarksRowForTesting.onChange?(0.2, false)
+        panel.naturalMarksRowForTesting.onChange?(0.2, true)
+        #expect(panel.isBlemishFocused && changes == [true, false, true], "still over the group after the drag")
+        group.onHoverChange?(false)
+        #expect(changes == [true, false, true, false])
+    }
+
+    @Test("Outlines: what the sliders choose, dashed when put back; put-back marks outlast slider changes and stale ids are ignored")
+    func outlines() {
+        var setting = PhotoAdjustments.BlemishRemoval(isEnabled: true, excluded: [2, 3])
+        let marks = [candidate(1, blemish: 0.9), candidate(2, blemish: 0.9), candidate(3, blemish: 0.3)]
+        #expect(setting.outlined(marks).map { [$0.candidate.id, $0.isExcluded ? 1 : 0] } == [[1, 0], [2, 1]], "3 is put back but not chosen: not drawn")
+        setting.blemishes = 0.8
+        #expect(setting.outlined(marks).map { [$0.candidate.id, $0.isExcluded ? 1 : 0] } == [[1, 0], [2, 1], [3, 1]])
+        #expect(setting.spots(for: marks).map(\.id) == [marks[0].spot.id])
+        setting.blemishes = 0
+        setting.naturalMarks = 1
+        #expect(setting.outlined(marks).isEmpty && setting.excluded == [2, 3], "the sliders never clear what was put back")
+        // Found again differently (a new detector version): ids that match nothing are left alone.
+        setting.blemishes = 0.5
+        let refound = [candidate(10, blemish: 0.9), candidate(11, blemish: 0.9)]
+        #expect(setting.outlined(refound).allSatisfy { !$0.isExcluded } && setting.spots(for: refound).count == 2)
+    }
+
     @Test("A mark put back is drawn dashed: some of its outline, not all")
     func dashes() throws {
         // How much is drawn, in points: not how many pixels, which depends on the screen's scale and how lines fall on it.
