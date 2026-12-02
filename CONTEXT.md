@@ -48,6 +48,15 @@ tickets use. Where Lightroom has a name for something, PixelLoupe uses it.
 - **Smart Preview**: a 2560 px Linear DNG stand-in for an original that's offline, so the photo can still be
   edited (`SmartPreviewStore`; see `docs/design/RAW-85-smart-previews.md`).
 
+## Remove
+
+- **Blemish Removal**: Remove's automatic retouching of skin (RAW-306). With **Apply** on, marks on skin are found
+  (`BlemishDetector`, cached by `BlemishStore`) and each one removed is filled as a Remove spot. A *candidate* is a
+  mark found, with a *blemish* score and a *natural* score. The **Blemishes** and **Natural Marks** sliders choose
+  which are removed; a mark the user clicks to put back is *excluded*. Only the switch, the sliders and the excluded ids
+  are stored; the marks are *derived* again from the file (ADR 0006). *Not* Spot Removal, whose spots are placed by
+  hand. *Not* a spot: generated marks can't be moved, resized or converted to spots.
+
 ## Detail
 
 - **Denoise**: AI Denoise (RAW-316), the Develop section under Sharpen. An on-device model takes the noise out of a RAW

@@ -380,7 +380,7 @@ final class PresetsPanelViewController: NSViewController, NSOutlineViewDataSourc
         checks.spacing = 4
         for section in PresetSection.allCases {
             let box = NSButton(checkboxWithTitle: section.title, target: nil, action: nil)
-            box.state = .on
+            box.state = section.isCheckedByDefault ? .on : .off
             boxes.append((section, box))
             checks.addArrangedSubview(box)
         }
