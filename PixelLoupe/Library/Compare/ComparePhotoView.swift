@@ -25,6 +25,8 @@ final class ComparePhotoView: NSView {
     var onActivate: () -> Void = {}
     /// Called with the new viewport after the user pans this pane.
     var onPan: (CompareViewport) -> Void = { _ in }
+    /// Called with the point of the photo clicked (unit coordinates, origin bottom-left) to toggle the zoom.
+    var onClick: (CGPoint) -> Void = { _ in }
 
     private(set) var photoID: NSManagedObjectID?
     private(set) var viewport: CompareViewport?
@@ -46,6 +48,9 @@ final class ComparePhotoView: NSView {
     private var renderTask: Task<Void, Never>?
     private var renderGeneration = 0
     private var lastDragPoint: CGPoint?
+    /// Where a press on the photo began, while it may still be a click.
+    private var downPoint: CGPoint?
+    private var isPanning = false
 
     init(role: Role, store: CatalogStore) {
         self.role = role
@@ -205,23 +210,29 @@ final class ComparePhotoView: NSView {
         }
     }
 
-    /// Fits the whole photo in the pane, and keeps it fitted as the pane resizes.
-    func fitToPane() {
+    /// Fits the whole photo in the pane, and keeps it fitted as the pane resizes. `animated` zooms out smoothly,
+    /// as the enlarged Library view does.
+    func fitToPane(animated: Bool = false) {
         isFitted = true
         viewport = fitZoom.map { CompareViewport(zoom: $0) }
-        layoutLayers()
-        scheduleRender()
+        layoutLayers(animated: animated)
+        scheduleRender(delay: renderDelay(animated: animated))
     }
 
-    func setViewport(_ newValue: CompareViewport) {
+    func setViewport(_ newValue: CompareViewport, animated: Bool = false) {
         isFitted = false
         var viewport = newValue
         if let imageSize {
             viewport.clampCenter(imageSize: imageSize, paneBounds: imageArea.bounds, backingScale: backingScale)
         }
         self.viewport = viewport
-        layoutLayers()
-        scheduleRender()
+        layoutLayers(animated: animated)
+        scheduleRender(delay: renderDelay(animated: animated))
+    }
+
+    /// After a zoom animation, so the sharp render doesn't appear mid-motion.
+    private func renderDelay(animated: Bool) -> TimeInterval {
+        animated ? PhotoViewer.zoomAnimationDuration + 0.05 : 0.12
     }
 
     /// Re-reads the rating and flag, and re-renders if the saved Develop settings changed.
@@ -273,15 +284,40 @@ final class ComparePhotoView: NSView {
         scheduleRender()
     }
 
-    private func layoutLayers() {
+    private func layoutLayers(animated: Bool = false) {
         guard let imageSize, let viewport else { return }
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         let rect = viewport.imageRect(imageSize: imageSize, paneBounds: imageArea.bounds, backingScale: backingScale)
-        baseLayer.frame = rect
+        setBaseFrame(rect, animated: animated && window != nil)
         // The sharp detail render is only valid for the viewport it was made for.
         detailLayer.isHidden = true
         CATransaction.commit()
+        window?.invalidateCursorRects(for: self)   // magnifier while fitted, hand while zoomed
+    }
+
+    /// Moves the photo to `frame`, animating from where it shows now when asked (as the enlarged Library view
+    /// zooms).
+    private func setBaseFrame(_ frame: CGRect, animated: Bool) {
+        let from = baseLayer.presentation()?.frame ?? baseLayer.frame
+        let previous = baseLayer.frame
+        baseLayer.frame = frame
+        guard animated, from != frame, !from.isEmpty else {
+            // A layout pass that leaves the frame alone mustn't cut a running zoom short.
+            if previous != frame { baseLayer.removeAnimation(forKey: "zoom") }
+            return
+        }
+        let bounds = CABasicAnimation(keyPath: "bounds")
+        bounds.fromValue = NSValue(rect: CGRect(origin: .zero, size: from.size))
+        bounds.toValue = NSValue(rect: CGRect(origin: .zero, size: frame.size))
+        let position = CABasicAnimation(keyPath: "position")
+        position.fromValue = NSValue(point: CGPoint(x: from.midX, y: from.midY))
+        position.toValue = NSValue(point: CGPoint(x: frame.midX, y: frame.midY))
+        let group = CAAnimationGroup()
+        group.animations = [bounds, position]
+        group.duration = PhotoViewer.zoomAnimationDuration
+        group.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+        baseLayer.add(group, forKey: "zoom")
     }
 
     private func scheduleRender(delay: TimeInterval = 0.12) {
@@ -335,16 +371,26 @@ final class ComparePhotoView: NSView {
 
     // MARK: - Mouse
 
+    /// Lightroom's click-to-zoom, as in the enlarged Library view: a click on the photo (not a drag) switches
+    /// between fitting and the zoom, centered where you clicked; dragging a zoomed photo pans it. The pointer is
+    /// a magnifying glass while the photo fits and a hand while it's zoomed.
     override func mouseDown(with event: NSEvent) {
         onActivate()
-        lastDragPoint = convert(event.locationInWindow, from: nil)
-        if canPan { NSCursor.closedHand.set() }
+        let point = convert(event.locationInWindow, from: nil)
+        downPoint = imageArea.frame.contains(point) ? point : nil
+        lastDragPoint = point
+        isPanning = false
     }
 
     override func mouseDragged(with event: NSEvent) {
         let point = convert(event.locationInWindow, from: nil)
         defer { lastDragPoint = point }
-        guard canPan, let last = lastDragPoint, var viewport, let imageSize else { return }
+        guard isZoomedIn, let last = lastDragPoint, var viewport, let imageSize else { return }
+        if !isPanning {
+            guard let down = downPoint, hypot(point.x - down.x, point.y - down.y) >= Self.clickSlop else { return }
+            isPanning = true
+            NSCursor.closedHand.set()
+        }
         viewport.pan(
             by: CGVector(dx: point.x - last.x, dy: point.y - last.y),
             imageSize: imageSize, paneBounds: imageArea.bounds, backingScale: backingScale
@@ -356,11 +402,27 @@ final class ComparePhotoView: NSView {
     }
 
     override func mouseUp(with event: NSEvent) {
-        lastDragPoint = nil
-        NSCursor.arrow.set()
+        defer {
+            downPoint = nil
+            lastDragPoint = nil
+            isPanning = false
+            window?.invalidateCursorRects(for: self)
+        }
+        guard let down = downPoint, !isPanning, let viewport, let imageSize else { return }
+        let areaPoint = imageArea.convert(down, from: self)
+        onClick(viewport.unitPoint(at: areaPoint, imageSize: imageSize, paneBounds: imageArea.bounds, backingScale: backingScale))
     }
 
-    private var canPan: Bool {
+    override func resetCursorRects() {
+        guard photoID != nil else { return }
+        addCursorRect(imageArea.frame, cursor: isZoomedIn ? .openHand : .zoomIn)
+    }
+
+    /// Movement under this many points is still a click.
+    private static let clickSlop: CGFloat = 3
+
+    /// Whether the photo is zoomed in past fitting, so it can be panned (and a click fits it again).
+    var isZoomedIn: Bool {
         guard let viewport, let fitZoom else { return false }
         return viewport.zoom > fitZoom * 1.02
     }

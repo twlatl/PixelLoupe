@@ -382,10 +382,13 @@ final class CatalogWindowController: NSWindowController, NSWindowDelegate, NSToo
             if state.mode != .library { switchTo(.library) }
             state.selectedPhotoIDs = [selection[0]]
             state.presentation = .loupe
+        case .toggleZoom where state.presentation == .compare:
+            // Compare zooms the active photo (both while locked), as a click on it does.
+            activeCompareController.toggleZoom()
         case .toggleZoom:
             // Like Lightroom's Z: in the Library grid it enlarges the photo zoomed in; otherwise it switches
             // between the Navigator's fit choice and its zoom.
-            guard !selection.isEmpty, state.presentation != .compare, state.presentation != .survey,
+            guard !selection.isEmpty, state.presentation != .survey,
                   state.presentation != .fullScreen else { return false }
             if state.mode == .library, state.presentation == .grid {
                 state.selectedPhotoIDs = [selection[0]]
@@ -511,9 +514,11 @@ final class CatalogWindowController: NSWindowController, NSWindowDelegate, NSToo
             setSecondaryView(.grid)
         case .compare:
             setSecondaryView(secondary.view == .compare ? .grid : .compare)
+        case .toggleZoom where secondary.view == .compare:
+            secondary.content.compare.toggleZoom()
         case .toggleZoom:
             // Z or Space: the loupe's own zoom (the choices along the bottom of the screen).
-            guard secondary.view != .grid, secondary.view != .compare, secondary.view != .survey else { return false }
+            guard secondary.view != .grid, secondary.view != .survey else { return false }
             secondary.state.zoom.toggle()
         case .previous where secondary.view == .compare, .next where secondary.view == .compare:
             secondary.content.compare.stepCandidate(by: command == .previous ? -1 : 1)
