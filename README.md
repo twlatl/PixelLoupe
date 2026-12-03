@@ -135,7 +135,7 @@ Developer ID, as notarization requires. The disk image is APFS with LZFSE compre
 | `6` / `7` / `8` / `9` | Color label red / yellow / green / blue; press the same key again to clear it (purple has no key, as in Lightroom: Photo ▸ Set Color Label) |
 | Shift-click | Select every photo between the last one clicked and this one (grid and filmstrip); `⌘⇧`-click adds the range |
 | `E`, `Return` or double-click | Enlarge the photo to fill the grid area (`Return` again or `Esc` to go back) |
-| `Z` or `Space` | Toggle zoom: between the Navigator's fit choice (FIT or FILL) and its zoom (1:1 or a ratio); from the grid it enlarges the photo zoomed in |
+| `Z` or `Space` | Toggle zoom: between the Navigator's fit choice (FIT or FILL) and its zoom (1:1 or a ratio); from the grid it enlarges the photo zoomed in; in Compare it zooms the active photo (both while locked) |
 | `F` | View the photo full screen (`Esc` returns to the grid) |
 | `←` / `→` | Previous / next photo while enlarged, full screen or in Develop (filmstrip); next candidate in Compare; next photo in Survey |
 | `=` / `-` | Larger / smaller thumbnails |
@@ -502,6 +502,10 @@ the second the **Candidate** (right). With one photo selected, the candidate is 
 view, as in Lightroom: pressing `C` in Develop switches to Library.
 
 - Click a photo to make it active; ratings and flags apply to the active photo.
+- As in the enlarged Library view, a click on a photo switches between fitting it and the Navigator's zoom (1:1 or
+  a ratio), centered where you clicked, and `Z` or `Space` does the same for the active photo. Zooming in and out
+  animates. The pointer is a
+  magnifying glass while the photo fits and a hand while it's zoomed; drag to move around.
 - The bar below has the lock, zoom slider, **Sync**, swap, previous/next candidate and **Done**. While locked (the
   default), zooming and dragging to pan apply to both photos; unlocked, only to the active one. **Sync** zooms and
   positions the Candidate like the Select photo.

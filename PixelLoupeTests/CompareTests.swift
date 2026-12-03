@@ -33,6 +33,22 @@ struct CompareViewportTests {
         #expect(abs(region.minY) < 0.5, "stops at the bottom edge")
     }
 
+    @Test func unitPointFindsThePhotoPointUnderAPaneLocation() {
+        // Fitted at 20%: the photo is 600 × 400 points, from y = 50 to 450.
+        let fitted = CompareViewport(zoom: 0.2)
+        let center = fitted.unitPoint(at: CGPoint(x: 300, y: 250), imageSize: imageSize, paneBounds: pane, backingScale: 2)
+        #expect(abs(center.x - 0.5) < 0.0001 && abs(center.y - 0.5) < 0.0001)
+        let corner = fitted.unitPoint(at: CGPoint(x: 150, y: 150), imageSize: imageSize, paneBounds: pane, backingScale: 2)
+        #expect(abs(corner.x - 0.25) < 0.0001 && abs(corner.y - 0.25) < 0.0001)
+        let outside = fitted.unitPoint(at: CGPoint(x: 300, y: 10), imageSize: imageSize, paneBounds: pane, backingScale: 2)
+        #expect(outside.y == 0, "a click on the matte below the photo is clamped to its edge")
+
+        // Zoomed in: the pane's center is the viewport's center.
+        let zoomed = CompareViewport(zoom: 1, center: CGPoint(x: 0.3, y: 0.6))
+        let point = zoomed.unitPoint(at: CGPoint(x: 300, y: 250), imageSize: imageSize, paneBounds: pane, backingScale: 2)
+        #expect(abs(point.x - 0.3) < 0.0001 && abs(point.y - 0.6) < 0.0001)
+    }
+
     @Test func sliderMappingRoundTrips() {
         for zoom in [0.2, 0.5, 1, 2, 4] {
             let value = CompareViewport.sliderValue(forZoom: zoom, fit: 0.2)
@@ -149,6 +165,73 @@ struct CompareViewTests {
         #expect(panes[1].viewport == panes[0].viewport, "Sync matches the Select photo")
     }
 
+    /// A click on `pane` at `offset` points from its middle: a press and release without moving (RAW-331).
+    private func click(_ pane: ComparePhotoView, in window: NSWindow, offset: CGVector = .zero, dragTo drag: CGVector? = nil) {
+        let start = pane.convert(CGPoint(x: pane.bounds.midX + offset.dx, y: pane.bounds.midY + offset.dy), to: nil)
+        func event(_ type: NSEvent.EventType, _ point: CGPoint) -> NSEvent {
+            NSEvent.mouseEvent(with: type, location: point, modifierFlags: [], timestamp: 0, windowNumber: window.windowNumber,
+                               context: nil, eventNumber: 0, clickCount: 1, pressure: 1)!
+        }
+        pane.mouseDown(with: event(.leftMouseDown, start))
+        var end = start
+        if let drag {
+            end = CGPoint(x: start.x + drag.dx, y: start.y + drag.dy)
+            pane.mouseDragged(with: event(.leftMouseDragged, CGPoint(x: (start.x + end.x) / 2, y: (start.y + end.y) / 2)))
+            pane.mouseDragged(with: event(.leftMouseDragged, end))
+        }
+        pane.mouseUp(with: event(.leftMouseUp, end))
+    }
+
+    @Test func clickZoomsWhereClickedAndClickingAgainFits() throws {
+        let (compare, window) = try makeCompare()
+        let panes = panes(compare.view)
+        #expect(panes.allSatisfy { !$0.isZoomedIn })
+
+        click(panes[0], in: window, offset: CGVector(dx: 100, dy: 0))
+        for pane in panes {
+            #expect(pane.isZoomedIn, "locked: both photos zoom")
+            #expect(pane.viewport?.zoom == 1, "to the Navigator's 1:1")
+        }
+        let center = try #require(panes[0].viewport?.center)
+        #expect(center.x > 0.6, "centered right of the middle, where the click was (\(center.x))")
+        #expect(abs(center.y - 0.5) < 0.05)
+        #expect(panes[1].viewport?.center == center, "locked: both show the same spot")
+
+        click(panes[0], in: window)
+        #expect(panes.allSatisfy { $0.isFitted && !$0.isZoomedIn }, "a second click fits both again")
+    }
+
+    @Test func dragPansWithoutTogglingTheZoom() throws {
+        let (compare, window) = try makeCompare()
+        let panes = panes(compare.view)
+        click(panes[0], in: window)
+        let before = try #require(panes[0].viewport?.center)
+        click(panes[0], in: window, dragTo: CGVector(dx: -80, dy: 0))
+        #expect(panes[0].isZoomedIn, "a drag isn't a click")
+        #expect(panes[0].viewport!.center.x > before.x, "dragging left shows more of the right side")
+    }
+
+    @Test func unlockedClickZoomsOnlyTheClickedPhoto() throws {
+        let (compare, window) = try makeCompare()
+        let panes = panes(compare.view)
+        let lock = compare.view.descendants.compactMap { $0 as? NSButton }.first { $0.accessibilityIdentifier() == "compareLock" }!
+        lock.performClick(nil)
+        click(panes[1], in: window)
+        #expect(state.activeCompareIndex == 1, "the click makes the Candidate active")
+        #expect(panes[1].isZoomedIn)
+        #expect(!panes[0].isZoomedIn && panes[0].isFitted)
+        #expect(label("compareZoomValue", in: compare.view) == "100.0%", "the bar shows the active photo's zoom")
+    }
+
+    @Test func toggleZoomUsesTheActivePhoto() throws {
+        let (compare, _) = try makeCompare()
+        let panes = panes(compare.view)
+        compare.toggleZoom()
+        #expect(panes.allSatisfy { $0.isZoomedIn && $0.viewport?.center == CGPoint(x: 0.5, y: 0.5) }, "zooms on the middle")
+        compare.toggleZoom()
+        #expect(panes.allSatisfy { $0.isFitted })
+    }
+
     @Test func swapAndCandidateStepping() throws {
         let (compare, _) = try makeCompare()
         compare.swap(nil)
@@ -221,6 +304,26 @@ struct CompareFixTests {
         #expect(controller.state.mode == .library)
         #expect(controller.state.presentation == .compare)
         #expect(controller.state.comparePhotos?.select == ids[0] && controller.state.comparePhotos?.candidate == ids[2])
+    }
+
+    /// RAW-331: `Z` and `Space` were ignored in Compare.
+    @Test func toggleZoomKeyZoomsInCompare() throws {
+        let controller = CatalogWindowController(store: store)
+        defer { controller.close() }
+        controller.showWindow(nil)
+        controller.state.photoOrder = ids
+        controller.state.selectedPhotoIDs = [ids[0], ids[1]]
+        #expect(controller.perform(.compare))
+        let content = try #require(controller.window?.contentView)
+        content.layoutSubtreeIfNeeded()
+        let panes = content.descendants.compactMap { $0 as? ComparePhotoView }.filter { !$0.isHiddenOrHasHiddenAncestor }
+        try #require(panes.count == 2)
+        #expect(controller.perform(.toggleZoom))
+        #expect(panes.allSatisfy { $0.isZoomedIn })
+        #expect(controller.state.presentation == .compare, "stays in Compare")
+        #expect(!controller.state.zoom.isZoomed, "leaves the Library's own zoom alone")
+        #expect(controller.perform(.toggleZoom))
+        #expect(panes.allSatisfy { $0.isFitted })
     }
 
     @Test func settingsOpenOverAFullScreenApp() throws {

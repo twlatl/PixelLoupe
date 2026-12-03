@@ -46,6 +46,7 @@ final class CompareViewController: NSViewController {
         for (index, pane) in panes.enumerated() {
             pane.onActivate = { [weak self] in self?.activate(index) }
             pane.onPan = { [weak self] viewport in self?.paneDidPan(index, viewport) }
+            pane.onClick = { [weak self] point in self?.toggleZoom(at: point) }
         }
 
         lockButton.setButtonType(.momentaryPushIn)
@@ -197,6 +198,25 @@ final class CompareViewController: NSViewController {
 
     override func viewDidLayout() {
         super.viewDidLayout()
+        updateZoomControls()
+    }
+
+    /// A click on a photo, `Z` or `Space` (Lightroom's Toggle Zoom View): zooms the active photo (both while
+    /// locked) to the Navigator's zoom ratio, centered on `point` (unit coordinates) if given, or fits it again
+    /// if it's zoomed in. Zooming animates, as in the enlarged Library view.
+    func toggleZoom(at point: CGPoint? = nil) {
+        let targets = isLocked ? panes : [activePane]
+        if activePane.isZoomedIn {
+            for pane in targets { pane.fitToPane(animated: true) }
+        } else {
+            let zoom = state.zoom.ratio.scale.clamped(to: CompareViewport.minZoom...CompareViewport.maxZoom)
+            for pane in targets {
+                pane.setViewport(
+                    CompareViewport(zoom: zoom, center: point ?? pane.viewport?.center ?? CGPoint(x: 0.5, y: 0.5)),
+                    animated: true
+                )
+            }
+        }
         updateZoomControls()
     }
 

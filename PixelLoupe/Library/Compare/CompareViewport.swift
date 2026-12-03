@@ -32,6 +32,17 @@ nonisolated struct CompareViewport: Equatable {
         return CGRect(origin: origin, size: size)
     }
 
+    /// The point of the photo under `point` (pane points), in unit coordinates (origin bottom-left), clamped to
+    /// the photo.
+    func unitPoint(at point: CGPoint, imageSize: CGSize, paneBounds: CGRect, backingScale: CGFloat) -> CGPoint {
+        let rect = imageRect(imageSize: imageSize, paneBounds: paneBounds, backingScale: backingScale)
+        guard rect.width > 0, rect.height > 0 else { return CGPoint(x: 0.5, y: 0.5) }
+        return CGPoint(
+            x: ((point.x - rect.minX) / rect.width).clamped(to: 0...1),
+            y: ((point.y - rect.minY) / rect.height).clamped(to: 0...1)
+        )
+    }
+
     /// Moves the photo by `delta` points (drag direction), keeping the pane covered where possible.
     mutating func pan(by delta: CGVector, imageSize: CGSize, paneBounds: CGRect, backingScale: CGFloat) {
         let rect = imageRect(imageSize: imageSize, paneBounds: paneBounds, backingScale: backingScale)
