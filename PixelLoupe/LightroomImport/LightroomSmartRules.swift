@@ -191,6 +191,7 @@ nonisolated enum LightroomSmartRules {
         case "JPG", "JPEG": "JPEG"
         case "TIFF", "TIF": "TIFF"
         case "PNG": "PNG"
+        case "WEBP": "WebP"
         case "HEIC", "HEIF": "HEIF"
         case "VIDEO": "Video"
         default: nil

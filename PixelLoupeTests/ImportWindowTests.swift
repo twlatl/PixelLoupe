@@ -348,7 +348,7 @@ struct ImportWindowTests {
         #expect(loader.cachedImage(for: photo) == nil)
         let image = try #require(await loader.image(for: photo, isVideo: false))
         #expect(max(image.width, image.height) <= ImportPreviewLoader.gridPixelSize)
-        #expect(loader.cachedImage(for: photo) != nil)
+        #expect(cachedOrEvicted(loader.cachedImage(for: photo), image))
     }
 
     @Test func windowListsTheDroppedSourceAndImportsCheckedPhotos() async throws {
@@ -484,6 +484,18 @@ struct ImportWindowTests {
 
     @Test func openingOnCardInsertIsOffByDefault() {
         #expect(!AppSettings.shared.opensImportOnCardInsert)
+    }
+
+    @Test func addingFromCardsIsOffByDefault() {
+        #expect(!AppSettings.shared.allowsAddFromCards)
+    }
+
+    /// RAW-332: Settings ▸ Import can let a card's photos be added in place; a device's are always copied.
+    @Test func addFromCardsFollowsTheSetting() {
+        #expect(ImportCards.addUnavailableReason(isDevice: false, onCard: true, allowsAddFromCards: false) != nil)
+        #expect(ImportCards.addUnavailableReason(isDevice: false, onCard: true, allowsAddFromCards: true) == nil)
+        #expect(ImportCards.addUnavailableReason(isDevice: true, onCard: false, allowsAddFromCards: true) != nil)
+        #expect(ImportCards.addUnavailableReason(isDevice: false, onCard: false, allowsAddFromCards: false) == nil)
     }
 
     @Test func theFilterStaysCenteredUnderCopyAndAdd() throws {

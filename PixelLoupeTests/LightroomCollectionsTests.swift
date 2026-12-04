@@ -97,7 +97,7 @@ struct LightroomSmartRulesTests {
         #expect(try one(#"criteria = "cropped", operation = "==", value = true"#) == Rule(field: .cropped, operator: .is, value: "true"))
         #expect(try one(#"criteria = "treatment", operation = "==", value = "grayscale""#) == Rule(field: .blackAndWhite, operator: .is, value: "true"))
         #expect(try one(#"criteria = "treatment", operation = "!=", value = "color""#) == Rule(field: .blackAndWhite, operator: .is, value: "true"))
-        for (format, type) in [("RAW", "Raw"), ("DNG", "DNG"), ("JPG", "JPEG"), ("TIFF", "TIFF"), ("PNG", "PNG"), ("HEIC", "HEIF"), ("VIDEO", "Video")] {
+        for (format, type) in [("RAW", "Raw"), ("DNG", "DNG"), ("JPG", "JPEG"), ("TIFF", "TIFF"), ("PNG", "PNG"), ("HEIC", "HEIF"), ("WEBP", "WebP"), ("VIDEO", "Video")] {
             #expect(try one("criteria = \"fileFormat\", operation = \"==\", value = \"\(format)\"") == Rule(field: .fileType, operator: .is, value: type))
         }
         #expect(try one(#"criteria = "fileFormat", operation = "!=", value = "PSD""#) == nil)

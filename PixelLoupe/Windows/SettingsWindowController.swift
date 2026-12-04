@@ -168,6 +168,13 @@ struct ImportSettingsView: View {
                 .font(.callout)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
+            Toggle("Allow adding files from SD cards in addition to copying", isOn: $settings.allowsAddFromCards)
+                .accessibilityIdentifier("addFromCardsToggle")
+                .padding(.top, 8)
+            Text("SD cards are slower than normal SSDs, and referencing files from them will negatively impact PixelLoupe's performance. Photos added from a card are offline while it's ejected, like those on any external drive.")
+                .font(.callout)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
         }
         .padding(20)
         .frame(width: SettingsTabViewController.paneWidth)

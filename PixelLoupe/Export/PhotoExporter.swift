@@ -157,12 +157,15 @@ nonisolated enum PhotoExporter {
         case unreadable(String), unwritable(String)
         /// Exporting next to an original whose folder isn't there (its drive is disconnected).
         case folderUnavailable(String)
+        /// Wider or taller than WebP allows.
+        case tooLargeForWebP(String)
 
         var errorDescription: String? {
             switch self {
             case .unreadable(let name): "“\(name)” could not be read."
             case .unwritable(let name): "“\(name)” could not be written."
             case .folderUnavailable(let name): "The folder of “\(name)” isn’t available."
+            case .tooLargeForWebP(let name): "“\(name)” is larger than WebP allows (16,383 pixels on a side)."
             }
         }
     }
@@ -346,7 +349,7 @@ nonisolated enum PhotoExporter {
     // MARK: - Encoding
 
     static func encode(_ image: CGImage, metadata: CGImageMetadata, settings: ExportSettings, name: String) throws -> Data {
-        // ImageIO reads JPEG XL but doesn't write it.
+        // ImageIO reads JPEG XL and WebP but doesn't write them.
         if settings.format == .jxl {
             do {
                 return try JXLImageEncoder.encode(image, metadata: metadata, settings: settings)
@@ -354,9 +357,18 @@ nonisolated enum PhotoExporter {
                 throw ExportError.unwritable(name)
             }
         }
+        if settings.format == .webp {
+            do {
+                return try WebPImageEncoder.encode(image, metadata: metadata, settings: settings)
+            } catch WebPImageEncoder.EncodeError.tooLarge {
+                throw ExportError.tooLargeForWebP(name)
+            } catch {
+                throw ExportError.unwritable(name)
+            }
+        }
         func encode(quality: Double) -> Data? {
             let type: UTType = switch settings.format {
-            case .jpeg, .jxl, .original: .jpeg  // JPEG XL is encoded above.
+            case .jpeg, .jxl, .webp, .original: .jpeg  // JPEG XL and WebP are encoded above.
             case .heic: .heic
             case .tiff: .tiff
             case .png: .png

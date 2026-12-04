@@ -29,6 +29,17 @@ nonisolated enum ImportCards {
         !urls.isEmpty && urls.allSatisfy { card(containing: $0) != nil }
     }
 
+    /// Why Add can't be chosen for a source, or nil when it can. A device's photos are always copied; a card's
+    /// are too, unless Settings ▸ Import allows adding from cards (RAW-332), when they're referenced like those
+    /// on any external drive.
+    static func addUnavailableReason(isDevice: Bool, onCard: Bool, allowsAddFromCards: Bool) -> String? {
+        if isDevice { return "Add isn't available for cameras and phones; photos on them are copied" }
+        if onCard && !allowsAddFromCards {
+            return "Add isn't available for memory cards; photos on them are copied. Settings ▸ Import can allow it."
+        }
+        return nil
+    }
+
     /// The camera that shot the first photo on the card ("Sony ILCE-7M4"), read from one file's
     /// metadata, for the card's row.
     @concurrent

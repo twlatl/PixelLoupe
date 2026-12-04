@@ -30,6 +30,14 @@ struct CreditsTests {
         #expect(license.contains("The Highway Project Authors") && license.contains("the Brotli Authors") && license.contains("Google Inc."))
     }
 
+    @Test func theAboutWindowCreditsLibwebpAndItsLicenseShips() throws {
+        let bundle = Bundle(for: Photo.self)
+        let credits = try String(contentsOf: try #require(bundle.url(forResource: "Credits", withExtension: "html")), encoding: .utf8)
+        #expect(credits.contains("libwebp") && credits.contains("BSD 3-Clause License"))
+        let license = try String(contentsOf: try #require(bundle.url(forResource: "libwebp-LICENSE", withExtension: "txt")), encoding: .utf8)
+        #expect(license.contains("Copyright (c) 2010, Google Inc.") && license.contains("Additional IP Rights Grant (Patents)"))
+    }
+
     @Test func theAboutWindowCreditsRobbieTiltonForRimLightAndCompositorsLicenseShips() throws {
         let bundle = Bundle(for: Photo.self)
         let credits = try String(contentsOf: try #require(bundle.url(forResource: "Credits", withExtension: "html")), encoding: .utf8)

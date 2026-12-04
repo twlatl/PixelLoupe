@@ -23,6 +23,9 @@ The JPEG XL encoder Smart Previews and Export use, libjxl, is checked in already
 the pinned libjxl release (it needs CMake: `brew install cmake`). The build is reproducible: with the same Xcode it
 gives the same bytes, so the checked-in copy can be verified with `git diff --stat` after running it.
 
+Export's WebP encoder, libwebp, is checked in the same way, as `Packages/WebPEncoder/libwebp.xcframework`;
+`Scripts/build-libwebp.sh` rebuilds it from the pinned libwebp release (it also needs CMake).
+
 ## Updates
 
 PixelLoupe updates itself with [Sparkle](https://sparkle-project.org). **PixelLoupe ▸ Check for Updates…** checks now; at
@@ -135,7 +138,7 @@ Developer ID, as notarization requires. The disk image is APFS with LZFSE compre
 | `6` / `7` / `8` / `9` | Color label red / yellow / green / blue; press the same key again to clear it (purple has no key, as in Lightroom: Photo ▸ Set Color Label) |
 | Shift-click | Select every photo between the last one clicked and this one (grid and filmstrip); `⌘⇧`-click adds the range |
 | `E`, `Return` or double-click | Enlarge the photo to fill the grid area (`Return` again or `Esc` to go back) |
-| `Z` or `Space` | Toggle zoom: between the Navigator's fit choice (FIT or FILL) and its zoom (1:1 or a ratio); from the grid it enlarges the photo zoomed in |
+| `Z` or `Space` | Toggle zoom: between the Navigator's fit choice (FIT or FILL) and its zoom (1:1 or a ratio); from the grid it enlarges the photo zoomed in; in Compare it zooms the active photo (both while locked) |
 | `F` | View the photo full screen (`Esc` returns to the grid) |
 | `←` / `→` | Previous / next photo while enlarged, full screen or in Develop (filmstrip); next candidate in Compare; next photo in Survey |
 | `=` / `-` | Larger / smaller thumbnails |
@@ -261,8 +264,10 @@ badge when it has photos the catalog doesn't), **Volumes** and **Locations** (Pi
 ten folders imported from) as folder trees, and **Choose Folder…**. Cards and removable volumes have an eject button.
 **Include Subfolders** (on by default) decides whether a folder's subfolders are read too; **Eject After Import** (off
 by default) ejects a card once all its checked photos have come across. Choosing a source reads its photos and videos
-without importing anything, and shows the count on its row. Photos on a card are always copied (Add is dimmed, and
-choosing it says why: the catalog would point at a card that's about to be ejected). Ejecting the card being shown, or
+without importing anything, and shows the count on its row. Photos on a card are copied (Add is dimmed, and
+choosing it says why: the catalog would point at a card that's about to be ejected), unless Settings ▸ Import ▸
+**Allow adding files from SD cards in addition to copying** (off by default) is on: then Add references them on the card
+like any external drive's, and they're offline while it's out. Cards are slower than SSDs, so working from one is slower. Ejecting the card being shown, or
 unplugging the device, empties the grid. With Settings ▸ Import ▸ **Open the import window when a
 memory card is inserted** (off by default), inserting a card brings PixelLoupe forward with the card chosen. A phone's or camera's
 photos show their thumbnails from the device; importing downloads the checked ones to a temporary folder, imports
@@ -502,6 +507,10 @@ the second the **Candidate** (right). With one photo selected, the candidate is 
 view, as in Lightroom: pressing `C` in Develop switches to Library.
 
 - Click a photo to make it active; ratings and flags apply to the active photo.
+- As in the enlarged Library view, a click on a photo switches between fitting it and the Navigator's zoom (1:1 or
+  a ratio), centered where you clicked, and `Z` or `Space` does the same for the active photo. Zooming in and out
+  animates. The pointer is a
+  magnifying glass while the photo fits and a hand while it's zoomed; drag to move around.
 - The bar below has the lock, zoom slider, **Sync**, swap, previous/next candidate and **Done**. While locked (the
   default), zooming and dragging to pan apply to both photos; unlocked, only to the active one. **Sync** zooms and
   positions the Candidate like the Select photo.
@@ -1035,8 +1044,8 @@ right:
   what to do with existing files (ask, choose a new name, overwrite or skip).
 - **File Naming:** Filename, Filename - Sequence, Filename-Edit, Custom Name (with a sequence, or "x of y"), Date - Filename; lower- or
   uppercase extensions.
-- **File Settings:** JPEG (quality, or a file size limit), HEIC, JPEG XL (quality, or lossless), TIFF (8/16-bit, LZW or ZIP),
-  PNG (8/16-bit), PSD, or the untouched Original; sRGB, Display P3, Adobe RGB (1998) or ProPhoto RGB.
+- **File Settings:** JPEG (quality, or a file size limit), HEIC, JPEG XL (quality, or lossless), WebP (quality, or
+  lossless; up to 16,383 pixels a side), TIFF (8/16-bit, LZW or ZIP), PNG (8/16-bit), PSD, or the untouched Original; sRGB, Display P3, Adobe RGB (1998) or ProPhoto RGB.
 - **Image Sizing:** width & height, dimensions, long or short edge, megapixels or percentage, in pixels, inches or
   cm; resolution; Don't Enlarge.
 - **Output Sharpening** for screen, matte or glossy paper; **Metadata** (from copyright only to all, removing person

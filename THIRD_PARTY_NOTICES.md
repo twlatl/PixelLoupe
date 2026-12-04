@@ -43,6 +43,16 @@ material from others.
   License. The full texts ship in the app as `libjxl-LICENSE.txt`, which the build script writes from the same source.
 - **Changes:** none to the source. The build leaves out libjxl's tools, plugins, jpegli and thread pool.
 
+### libwebp (WebP encoder)
+
+- **What:** the WebP encoder linked into the app, which writes WebP exports (GH-209). Only encoding is used; macOS
+  decodes WebP itself.
+- **From:** [libwebp](https://github.com/webmproject/libwebp), © Google, built from a pinned release by
+  `Scripts/build-libwebp.sh` into `Packages/WebPEncoder/libwebp.xcframework`, with its SharpYUV and mux libraries.
+- **License:** the BSD 3-Clause License, with Google's patent grant for WebP. The full texts ship in the app as
+  `libwebp-LICENSE.txt`, which the build script writes from the same source.
+- **Changes:** none to the source. The build leaves out libwebp's tools, extras and demux library.
+
 ### Rim Light (from Compositor, by way of Pixegen)
 
 - **What:** Develop's Rim Light (RAW-203): the lighting model, its Metal kernels and the guided filter that refines the

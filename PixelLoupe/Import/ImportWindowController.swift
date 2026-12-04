@@ -44,6 +44,8 @@ final class ImportWindowController: NSWindowController, NSWindowDelegate, NSTool
     private let previews = ImportPreviewLoader()
     private var selection = ImportSelection(files: [])
     private var currentSource: Source?
+    /// Whether every file in `currentSource` is on a memory card, worked out once when it's chosen.
+    private var currentSourceIsOnCard = false
     private var scanTask: Task<Void, Never>?
     private var keyMonitor: Any?
     /// The photo filling the grid's space, if one is enlarged.
@@ -200,7 +202,16 @@ final class ImportWindowController: NSWindowController, NSWindowDelegate, NSTool
 
     @objc private func settingsDidChange(_ notification: Notification) {
         applyAccent()
+        updateAddAvailability()
         collectionView.reloadData()
+    }
+
+    /// Dims Add for the source being shown when its photos must be copied.
+    private func updateAddAvailability() {
+        guard let currentSource else { return }
+        options.addUnavailableReason = ImportCards.addUnavailableReason(
+            isDevice: currentSource.isDevice, onCard: currentSourceIsOnCard,
+            allowsAddFromCards: AppSettings.shared.allowsAddFromCards)
     }
 
     private func applyAccent() {
@@ -864,14 +875,10 @@ final class ImportWindowController: NSWindowController, NSWindowDelegate, NSTool
         currentSource = source
         currentSourceTitle = source.title
         // A card's or a device's photos are copied: added in place, they'd be gone once it's ejected.
+        // Settings ▸ Import can allow adding from cards.
         let onCard = ImportCards.isOnCard(source.urls)
-        options.addUnavailableReason = if source.isDevice {
-            "Add isn't available for cameras and phones; photos on them are copied"
-        } else if onCard {
-            "Add isn't available for memory cards; photos on them are copied"
-        } else {
-            nil
-        }
+        currentSourceIsOnCard = onCard
+        updateAddAvailability()
         ejectAfterImport.isEnabled = onCard || source.isDevice
         scanTask?.cancel()
         showGrid()
