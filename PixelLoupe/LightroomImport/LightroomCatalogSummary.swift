@@ -24,7 +24,7 @@ nonisolated struct LightroomCatalogSummary: Codable, Equatable, Sendable {
 
 nonisolated extension LightroomCatalog {
     /// File formats (Lightroom's `fileFormat`) PixelLoupe can open.
-    private static let supportedFormats: Set<String> = ["RAW", "DNG", "JPG", "TIFF", "PNG", "HEIC", "HEIF", "PSD", "VIDEO"]
+    private static let supportedFormats: Set<String> = ["RAW", "DNG", "JPG", "TIFF", "PNG", "HEIC", "HEIF", "WEBP", "PSD", "VIDEO"]
 
     /// Counts what the catalog holds, with a handful of aggregate queries (no per-photo work).
     func summary() throws -> LightroomCatalogSummary {

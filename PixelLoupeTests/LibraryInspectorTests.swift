@@ -155,6 +155,7 @@ struct LibraryInspectorTests {
         let other = MetadataValues(info: .init(photo: photos[1]), file: file)
         #expect(MetadataValues.common(.title, of: [values, other]) == nil, "mixed")
         #expect(MetadataValues.common(.fileType, of: [values, other]) == "JPEG")
+        #expect(MetadataValues.fileTypeName("webp") == "WebP", "not \"RAW (WEBP)\"")
         _ = store
     }
 

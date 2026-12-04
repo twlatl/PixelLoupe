@@ -11,6 +11,7 @@
 		0A0000000000000000000061 /* Sparkle in Frameworks */ = {isa = PBXBuildFile; productRef = 0A0000000000000000000062 /* Sparkle */; };
 		0A0000000000000000000064 /* JXLEncoder in Frameworks */ = {isa = PBXBuildFile; productRef = 0A0000000000000000000065 /* JXLEncoder */; };
 		0A0000000000000000000069 /* Secrets+Generated.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A0000000000000000000068 /* Secrets+Generated.swift */; };
+		0A000000000000000000006A /* WebPEncoder in Frameworks */ = {isa = PBXBuildFile; productRef = 0A000000000000000000006B /* WebPEncoder */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -64,6 +65,7 @@
 			files = (
 				0A0000000000000000000061 /* Sparkle in Frameworks */,
 				0A0000000000000000000064 /* JXLEncoder in Frameworks */,
+				0A000000000000000000006A /* WebPEncoder in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -146,6 +148,7 @@
 			packageProductDependencies = (
 				0A0000000000000000000062 /* Sparkle */,
 				0A0000000000000000000065 /* JXLEncoder */,
+				0A000000000000000000006B /* WebPEncoder */,
 			);
 			productName = PixelLoupe;
 			productReference = 0A0000000000000000000011 /* PixelLoupe.app */;
@@ -232,6 +235,7 @@
 			packageReferences = (
 				0A0000000000000000000063 /* XCRemoteSwiftPackageReference "Sparkle" */,
 				0A0000000000000000000066 /* XCLocalSwiftPackageReference "Packages/JXLEncoder" */,
+				0A000000000000000000006C /* XCLocalSwiftPackageReference "Packages/WebPEncoder" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 0A0000000000000000000003 /* Products */;
@@ -572,6 +576,10 @@
 			isa = XCLocalSwiftPackageReference;
 			relativePath = Packages/JXLEncoder;
 		};
+		0A000000000000000000006C /* XCLocalSwiftPackageReference "Packages/WebPEncoder" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = Packages/WebPEncoder;
+		};
 /* End XCLocalSwiftPackageReference section */
 
 /* Begin XCRemoteSwiftPackageReference section */
@@ -594,6 +602,10 @@
 		0A0000000000000000000065 /* JXLEncoder */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = JXLEncoder;
+		};
+		0A000000000000000000006B /* WebPEncoder */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = WebPEncoder;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

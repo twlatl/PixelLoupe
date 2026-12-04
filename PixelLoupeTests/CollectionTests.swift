@@ -103,6 +103,11 @@ struct SmartCollectionRuleTests {
         #expect(try library.matches(Rule(field: .fileType, operator: .is, value: "Raw")) == ["A.ARW", "B.ARW", "F.CR3"])
         #expect(try library.matches(Rule(field: .fileType, operator: .is, value: "HEIF")) == ["D.HEIC"])
         #expect(try library.matches(Rule(field: .fileType, operator: .isNot, value: "JPEG")).count == 5)
+        #expect(try library.matches(Rule(field: .fileType, operator: .is, value: "WebP")).isEmpty)
+        let webP = Rule(field: .fileType, operator: .is, value: "WebP").predicate(now: Date(), calendar: .current)
+        #expect(webP.evaluate(with: ["fileType": "WEBP"]) && !webP.evaluate(with: ["fileType": "PNG"]))
+        let raw = Rule(field: .fileType, operator: .is, value: "Raw").predicate(now: Date(), calendar: .current)
+        #expect(!raw.evaluate(with: ["fileType": "WEBP"]), "WebP isn't RAW")
         #expect(try library.matches(Rule(field: .edited, operator: .is, value: "true")) == ["A.ARW", "D.HEIC"])
     }
 

@@ -188,11 +188,11 @@ nonisolated struct SmartCollectionRules: Codable, Equatable, Sendable {
         groups = try container.decodeIfPresent([SmartCollectionRules].self, forKey: .groups) ?? []
     }
 
-    static let fileTypes = ["Raw", "JPEG", "HEIF", "TIFF", "PNG", "DNG", "Video"]
+    static let fileTypes = ["Raw", "JPEG", "HEIF", "TIFF", "PNG", "WebP", "DNG", "Video"]
     /// Extensions of video files (not imported yet, but Lightroom catalogs have them).
     static let videoExtensions = ["MOV", "MP4", "M4V", "AVI", "MTS", "M2TS", "3GP", "MPG", "MPEG", "WMV"]
     /// Extensions of the formats that aren't camera RAW.
-    static let nonRawExtensions = ["JPG", "JPEG", "HEIC", "HEIF", "TIF", "TIFF", "PNG", "DNG", "PSD"] + videoExtensions
+    static let nonRawExtensions = ["JPG", "JPEG", "HEIC", "HEIF", "TIF", "TIFF", "PNG", "WEBP", "DNG", "PSD"] + videoExtensions
 
     /// Dates in rules are calendar days, stored as "yyyy-MM-dd".
     static let dayFormatter: DateFormatter = {
@@ -258,6 +258,7 @@ nonisolated extension SmartCollectionRules.Rule {
         case "HEIF": ["HEIC", "HEIF"]
         case "TIFF": ["TIF", "TIFF"]
         case "PNG": ["PNG"]
+        case "WebP": ["WEBP"]
         case "DNG": ["DNG"]
         case "Video": SmartCollectionRules.videoExtensions
         default: []

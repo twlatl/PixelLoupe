@@ -78,13 +78,14 @@ nonisolated struct ExportSettings: Codable, Equatable, Sendable {
     // MARK: File Settings
 
     enum Format: String, Codable, Sendable, CaseIterable {
-        case jpeg, heic, jxl, tiff, png, psd, original
+        case jpeg, heic, jxl, webp, tiff, png, psd, original
 
         var title: String {
             switch self {
             case .jpeg: "JPEG"
             case .heic: "HEIC"
             case .jxl: "JPEG XL"
+            case .webp: "WebP"
             case .tiff: "TIFF"
             case .png: "PNG"
             case .psd: "PSD"
@@ -97,6 +98,7 @@ nonisolated struct ExportSettings: Codable, Equatable, Sendable {
             case .jpeg: "jpg"
             case .heic: "heic"
             case .jxl: "jxl"
+            case .webp: "webp"
             case .tiff: "tif"
             case .png: "png"
             case .psd: "psd"
@@ -104,7 +106,9 @@ nonisolated struct ExportSettings: Codable, Equatable, Sendable {
             }
         }
 
-        var isLossy: Bool { self == .jpeg || self == .heic || self == .jxl }
+        var isLossy: Bool { self == .jpeg || self == .heic || self == .jxl || self == .webp }
+        /// JPEG XL and WebP have a lossless mode of their own.
+        var hasLossless: Bool { self == .jxl || self == .webp }
         var hasBitDepth: Bool { self == .tiff || self == .png || self == .psd }
     }
 
@@ -155,7 +159,7 @@ nonisolated struct ExportSettings: Codable, Equatable, Sendable {
     var format = Format.jpeg
     /// 0…100.
     var quality = 80.0
-    /// JPEG XL only: every pixel exactly, whatever the quality.
+    /// JPEG XL and WebP only: every pixel exactly, whatever the quality.
     var isLossless = false
     var limitsFileSize = false
     /// Kilobytes.

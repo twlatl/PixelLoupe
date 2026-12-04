@@ -54,7 +54,7 @@ struct AboutWindowTests {
         let controller = AboutWindowController()
         let text = controller.creditsView.string
         #expect(text.contains("Free and open source under the MIT License."))
-        #expect(text.contains("LensFun") && text.contains("Sparkle") && text.contains("libjxl"))
+        #expect(text.contains("LensFun") && text.contains("Sparkle") && text.contains("libjxl") && text.contains("libwebp"))
         #expect(text.contains("Rim Light comes from Compositor by Robbie Tilton"))
         #expect(text.contains("Denoise uses NAFNet"))
         #expect(text.contains("This app isn’t affiliated with or endorsed by Adobe."))
@@ -66,7 +66,7 @@ struct AboutWindowTests {
             if let url = value as? URL { links.insert(url.absoluteString) } else if let string = value as? String { links.insert(string) }
         }
         let hrefs = Set(html.matches(of: /href="([^"]+)"/).map { String($0.output.1) })
-        #expect(hrefs.count == 16)
+        #expect(hrefs.count == 18)
         // The importer writes https://sparkle-project.org as https://sparkle-project.org/.
         func trimmed(_ urls: Set<String>) -> Set<String> { Set(urls.map { $0.hasSuffix("/") ? String($0.dropLast()) : $0 }) }
         #expect(trimmed(links) == trimmed(hrefs))
