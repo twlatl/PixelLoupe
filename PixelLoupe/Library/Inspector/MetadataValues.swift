@@ -111,6 +111,7 @@ nonisolated struct MetadataValues: Sendable {
         case "HEIC", "HEIF": "HEIF"
         case "TIF", "TIFF": "TIFF"
         case "PNG": "PNG"
+        case "WEBP": "WebP"
         case "DNG": "Digital Negative (DNG)"
         case "": ""
         default: "RAW (\(type.uppercased()))"

@@ -1,3 +1,4 @@
+import CoreImage
 import Foundation
 import ImageIO
 import Testing
@@ -50,6 +51,22 @@ struct ImageMetadataTests {
         #expect(ImageMetadata(properties: both).lensModel == "RF24-70mm F2.8 L IS USM")
     }
 
+    /// A 64×48 lossless WebP (ImageIO reads WebP but can't write it, so the bytes are inline).
+    static let webP = Data(base64Encoded: "UklGRiQAAABXRUJQVlA4TBcAAAAvP8ALAAdQszJ3pv8BICH8Xy9G9D/1AwA=")!
+
+    @Test func readsWebP() throws {
+        let directory = try TemporaryDirectory()
+        let url = directory.url.appending(path: "photo.webp")
+        try Self.webP.write(to: url)
+        let metadata = try #require(ImageMetadata.read(from: url))
+        #expect(metadata.pixelWidth == 64 && metadata.pixelHeight == 48)
+
+        let thumbnail = directory.url.appending(path: "thumbnail.jpg")
+        try ThumbnailStore.generateThumbnail(from: url, to: thumbnail)
+        #expect(ImageMetadata.read(from: thumbnail)?.pixelWidth == 64)
+        #expect(DevelopSource.decodedImage(contentsOf: url)?.extent.size == CGSize(width: 64, height: 48), "Develop opens it")
+    }
+
     @Test func nonImageReturnsNil() throws {
         let directory = try TemporaryDirectory()
         let url = directory.url.appending(path: "notes.jpg")
@@ -64,7 +81,7 @@ struct ImageMetadataTests {
         #expect(SupportedImageTypes.isRaw(url))
     }
 
-    @Test(arguments: ["jpg", "JPEG", "heic", "HEIF", "tif", "tiff", "png"])
+    @Test(arguments: ["jpg", "JPEG", "heic", "HEIF", "tif", "tiff", "png", "webp", "WEBP"])
     func standardFormatsAreSupported(ext: String) {
         let url = URL(filePath: "/tmp/photo.\(ext)")
         #expect(SupportedImageTypes.isSupported(url))

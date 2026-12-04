@@ -3,13 +3,13 @@ import UniformTypeIdentifiers
 
 /// File types PixelLoupe can import: every camera RAW format Core Image supports plus common image formats.
 nonisolated enum SupportedImageTypes {
-    static let standardTypes: [UTType] = [.jpeg, .heic, .heif, .tiff, .png]
+    static let standardTypes: [UTType] = [.jpeg, .heic, .heif, .tiff, .png, .webP]
 
     /// Photoshop documents: ImageIO reads their flattened composite, so they view and edit like TIFFs.
     static let photoshop = UTType("com.adobe.photoshop-image")
 
     /// Extensions of image files that can be a raw file's JPEG (or similar) sidecar.
-    static let sidecarImageExtensions: Set<String> = ["JPG", "JPEG", "TIF", "TIFF", "PNG", "HEIC", "HEIF"]
+    static let sidecarImageExtensions: Set<String> = ["JPG", "JPEG", "TIF", "TIFF", "PNG", "HEIC", "HEIF", "WEBP"]
 
     static func isSupported(_ url: URL) -> Bool {
         if isVideo(url) { return true }
