@@ -75,6 +75,7 @@ final class AppSettings {
     private static let monochromeKey = "MonochromeMode"
     private static let confirmQuitKey = "ConfirmQuit"
     private static let importOnCardKey = "OpenImportOnCardInsert"
+    private static let addFromCardsKey = "AllowAddFromCards"
     /// The system's per-app accent override; -1 is Graphite. macOS reads it when the app launches.
     private static let systemAccentKey = "AppleAccentColor"
 
@@ -193,10 +194,21 @@ final class AppSettings {
         didSet { Defaults.store.set(opensImportOnCardInsert, forKey: Self.importOnCardKey) }
     }
 
+    /// Settings ▸ Import ▸ Allow adding files from SD cards in addition to copying. Off by default: a card is
+    /// slower than an internal disk, and photos added from it go offline when it's ejected.
+    var allowsAddFromCards: Bool {
+        didSet {
+            guard allowsAddFromCards != oldValue else { return }
+            Defaults.store.set(allowsAddFromCards, forKey: Self.addFromCardsKey)
+            NotificationCenter.default.post(name: Self.didChangeNotification, object: self)
+        }
+    }
+
     private init() {
         confirmsQuit = Defaults.store.object(forKey: Self.confirmQuitKey) as? Bool ?? true
         treatJPEGsAsSeparate = Self.treatsJPEGsAsSeparate
         opensImportOnCardInsert = Defaults.store.bool(forKey: Self.importOnCardKey)
+        allowsAddFromCards = Defaults.store.bool(forKey: Self.addFromCardsKey)
         appearance = Self.storedAppearance()
         matte = Self.storedMatte()
         isMonochrome = Defaults.store.bool(forKey: Self.monochromeKey)

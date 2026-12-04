@@ -486,6 +486,18 @@ struct ImportWindowTests {
         #expect(!AppSettings.shared.opensImportOnCardInsert)
     }
 
+    @Test func addingFromCardsIsOffByDefault() {
+        #expect(!AppSettings.shared.allowsAddFromCards)
+    }
+
+    /// RAW-332: Settings ▸ Import can let a card's photos be added in place; a device's are always copied.
+    @Test func addFromCardsFollowsTheSetting() {
+        #expect(ImportCards.addUnavailableReason(isDevice: false, onCard: true, allowsAddFromCards: false) != nil)
+        #expect(ImportCards.addUnavailableReason(isDevice: false, onCard: true, allowsAddFromCards: true) == nil)
+        #expect(ImportCards.addUnavailableReason(isDevice: true, onCard: false, allowsAddFromCards: true) != nil)
+        #expect(ImportCards.addUnavailableReason(isDevice: false, onCard: false, allowsAddFromCards: false) == nil)
+    }
+
     @Test func theFilterStaysCenteredUnderCopyAndAdd() throws {
         let directory = try TemporaryDirectory()
         let info = Fixtures.managedInfo(storage: try directory.subdirectory("Storage"))

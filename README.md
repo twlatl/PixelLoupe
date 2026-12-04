@@ -261,8 +261,10 @@ badge when it has photos the catalog doesn't), **Volumes** and **Locations** (Pi
 ten folders imported from) as folder trees, and **Choose Folder…**. Cards and removable volumes have an eject button.
 **Include Subfolders** (on by default) decides whether a folder's subfolders are read too; **Eject After Import** (off
 by default) ejects a card once all its checked photos have come across. Choosing a source reads its photos and videos
-without importing anything, and shows the count on its row. Photos on a card are always copied (Add is dimmed, and
-choosing it says why: the catalog would point at a card that's about to be ejected). Ejecting the card being shown, or
+without importing anything, and shows the count on its row. Photos on a card are copied (Add is dimmed, and
+choosing it says why: the catalog would point at a card that's about to be ejected), unless Settings ▸ Import ▸
+**Allow adding files from SD cards in addition to copying** (off by default) is on: then Add references them on the card
+like any external drive's, and they're offline while it's out. Cards are slower than SSDs, so working from one is slower. Ejecting the card being shown, or
 unplugging the device, empties the grid. With Settings ▸ Import ▸ **Open the import window when a
 memory card is inserted** (off by default), inserting a card brings PixelLoupe forward with the card chosen. A phone's or camera's
 photos show their thumbnails from the device; importing downloads the checked ones to a temporary folder, imports
