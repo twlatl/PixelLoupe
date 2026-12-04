@@ -23,6 +23,9 @@ The JPEG XL encoder Smart Previews and Export use, libjxl, is checked in already
 the pinned libjxl release (it needs CMake: `brew install cmake`). The build is reproducible: with the same Xcode it
 gives the same bytes, so the checked-in copy can be verified with `git diff --stat` after running it.
 
+Export's WebP encoder, libwebp, is checked in the same way, as `Packages/WebPEncoder/libwebp.xcframework`;
+`Scripts/build-libwebp.sh` rebuilds it from the pinned libwebp release (it also needs CMake).
+
 ## Updates
 
 PixelLoupe updates itself with [Sparkle](https://sparkle-project.org). **PixelLoupe ▸ Check for Updates…** checks now; at
@@ -1041,8 +1044,8 @@ right:
   what to do with existing files (ask, choose a new name, overwrite or skip).
 - **File Naming:** Filename, Filename - Sequence, Filename-Edit, Custom Name (with a sequence, or "x of y"), Date - Filename; lower- or
   uppercase extensions.
-- **File Settings:** JPEG (quality, or a file size limit), HEIC, JPEG XL (quality, or lossless), TIFF (8/16-bit, LZW or ZIP),
-  PNG (8/16-bit), PSD, or the untouched Original; sRGB, Display P3, Adobe RGB (1998) or ProPhoto RGB.
+- **File Settings:** JPEG (quality, or a file size limit), HEIC, JPEG XL (quality, or lossless), WebP (quality, or
+  lossless; up to 16,383 pixels a side), TIFF (8/16-bit, LZW or ZIP), PNG (8/16-bit), PSD, or the untouched Original; sRGB, Display P3, Adobe RGB (1998) or ProPhoto RGB.
 - **Image Sizing:** width & height, dimensions, long or short edge, megapixels or percentage, in pixels, inches or
   cm; resolution; Don't Enlarge.
 - **Output Sharpening** for screen, matte or glossy paper; **Metadata** (from copyright only to all, removing person

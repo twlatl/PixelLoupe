@@ -297,12 +297,12 @@ final class ExportSettingsForm: NSObject, NSTextFieldDelegate {
         qualityRow.value = settings.quality
         let usesQuality = switch format {
         case .jpeg: !settings.limitsFileSize
-        case .jxl: !settings.isLossless
+        case .jxl, .webp: !settings.isLossless
         default: format.isLossy
         }
         qualityRow.isEnabled = usesQuality
         losslessCheckbox.state = settings.isLossless ? .on : .off
-        losslessCheckbox.isEnabled = format == .jxl
+        losslessCheckbox.isEnabled = format.hasLossless
         limitSizeCheckbox.state = settings.limitsFileSize ? .on : .off
         limitSizeCheckbox.isEnabled = format == .jpeg
         setText(sizeLimitField, String(settings.fileSizeLimit))

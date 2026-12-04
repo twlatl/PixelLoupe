@@ -225,7 +225,7 @@ struct PhotoExporterTests {
         #expect(try size(limited) <= settings.fileSizeLimit * 1024)
     }
 
-    @Test(arguments: [ExportSettings.Format.heic, .jxl, .tiff, .png, .psd])
+    @Test(arguments: [ExportSettings.Format.heic, .jxl, .webp, .tiff, .png, .psd])
     func otherFormats(format: ExportSettings.Format) async throws {
         let directory = try TemporaryDirectory()
         let item = try makeItem(in: directory)
@@ -239,6 +239,7 @@ struct PhotoExporterTests {
         let expected: String = switch format {
         case .heic: UTType.heic.identifier
         case .jxl: "public.jpeg-xl"
+        case .webp: "org.webmproject.webp"
         case .tiff: UTType.tiff.identifier
         case .png: UTType.png.identifier
         default: "com.adobe.photoshop-image"
@@ -436,6 +437,14 @@ struct ExportDialogTests {
         dialog.form.losslessCheckbox.performClick(nil)
         #expect(dialog.settings.isLossless && !dialog.form.qualityRow.slider.isEnabled)
         #expect(dialog.form.exampleLabel.stringValue == "IMG_0.jxl")
+        dialog.form.formatPopUp.selectItem(withTitle: "WebP")
+        dialog.form.formatPopUp.sendAction(dialog.form.formatPopUp.action, to: dialog.form.formatPopUp.target)
+        #expect(dialog.settings.format == .webp && dialog.form.losslessCheckbox.isEnabled)
+        #expect(!dialog.form.qualityRow.slider.isEnabled, "still lossless")
+        dialog.form.losslessCheckbox.performClick(nil)
+        #expect(!dialog.settings.isLossless && dialog.form.qualityRow.slider.isEnabled)
+        #expect(!dialog.form.bitDepthPopUp.isEnabled && !dialog.form.limitSizeCheckbox.isEnabled)
+        #expect(dialog.form.exampleLabel.stringValue == "IMG_0.webp")
         dialog.form.formatPopUp.selectItem(withTitle: "Original")
         dialog.form.formatPopUp.sendAction(dialog.form.formatPopUp.action, to: dialog.form.formatPopUp.target)
         #expect(!dialog.form.resizeCheckbox.isEnabled && !dialog.form.watermarkCheckbox.isEnabled, "originals are copied as they are")
