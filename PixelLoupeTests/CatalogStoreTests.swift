@@ -71,6 +71,6 @@ struct CatalogStoreTests {
         #expect(store.thumbnails.cachedImage(for: id) == nil)
         let image = try #require(await store.thumbnails.image(for: id))
         #expect(max(image.width, image.height) == ThumbnailStore.maxPixelSize)
-        #expect(store.thumbnails.cachedImage(for: id) != nil)
+        #expect(cachedOrEvicted(store.thumbnails.cachedImage(for: id), image))
     }
 }

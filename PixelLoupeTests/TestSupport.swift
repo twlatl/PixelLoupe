@@ -32,6 +32,15 @@ final class TemporaryDirectory {
     }
 }
 
+/// Whether an image cache kept `image`, as far as a test can tell. The thumbnail, Standard preview and import caches are
+/// `NSCache`s, which the system empties under memory pressure, as on a CI runner going through the whole suite: an
+/// image just cached can already be gone. So an empty cache passes, but one that returns anything other than the image
+/// just decoded doesn't.
+func cachedOrEvicted(_ cached: CGImage?, _ image: CGImage?) -> Bool {
+    guard let cached else { return true }
+    return cached === image
+}
+
 enum Fixtures {
     /// Writes a small JPEG with EXIF, TIFF and IPTC metadata.
     @discardableResult

@@ -97,7 +97,7 @@ struct StandardPreviewTests {
         #expect(reported.last == .some(nil), "idle again")
         let decoded = await previews.image(for: setup.raw.id)
         #expect(decoded?.width == preview.width)
-        #expect(previews.cachedImage(for: setup.raw.id) != nil)
+        #expect(cachedOrEvicted(previews.cachedImage(for: setup.raw.id), decoded))
     }
 
     /// Catalog Settings ▸ Previews (RAW-267): a preview drawn at another size or quality is still shown, and drawn

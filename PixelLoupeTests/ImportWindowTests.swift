@@ -348,7 +348,7 @@ struct ImportWindowTests {
         #expect(loader.cachedImage(for: photo) == nil)
         let image = try #require(await loader.image(for: photo, isVideo: false))
         #expect(max(image.width, image.height) <= ImportPreviewLoader.gridPixelSize)
-        #expect(loader.cachedImage(for: photo) != nil)
+        #expect(cachedOrEvicted(loader.cachedImage(for: photo), image))
     }
 
     @Test func windowListsTheDroppedSourceAndImportsCheckedPhotos() async throws {
