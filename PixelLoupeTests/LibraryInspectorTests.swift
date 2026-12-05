@@ -438,12 +438,40 @@ struct KeywordFocusTests {
         // RAW-153: like the left sidebar button, it never shows the accent; only its accessibility value says on or off.
         #expect(button()?.state == .off && button()?.accessibilityValue() as? String == "on" && main.isRightSidebarVisible)
         controller.toggleRightSidebar(nil)
-        #expect(!main.isDevelopPanelVisible && !main.isRightSidebarVisible && button()?.state == .off)
+        #expect(!main.isRightSidebarVisible && button()?.state == .off)
         #expect(button()?.accessibilityValue() as? String == "off")
         controller.toggleRightSidebar(nil)
-        #expect(main.isDevelopPanelVisible && button()?.state == .off && button()?.accessibilityValue() as? String == "on")
-        controller.state.mode = .library
-        #expect(main.isLibraryInspectorVisible == main.isRightSidebarVisible)
+        #expect(main.isRightSidebarVisible && button()?.state == .off && button()?.accessibilityValue() as? String == "on")
+    }
+
+    /// RAW-336: the toolbar centers the Library/Develop/Map control over the content area between the
+    /// sidebars. With the right sidebar hidden in the Library but Develop's panel open, the control moved
+    /// half the panel's width on every switch. Hiding it hides it in every module.
+    @Test func hidingTheRightSidebarHidesItInEveryModule() throws {
+        let key = "LibraryInspectorVisible"
+        let saved = Defaults.store.object(forKey: key)
+        defer { Defaults.store.set(saved, forKey: key) }
+        Defaults.store.set(false, forKey: key)
+        let (controller, directory) = try window(selectingFirstOf: 2)
+        defer { controller.close(); _ = directory }
+        let window = try #require(controller.window)
+        window.setFrame(NSRect(x: 0, y: 0, width: 1400, height: 700), display: true)
+        window.layoutIfNeeded()
+        let fitsItsScreen = window.frame.width <= (window.screen ?? NSScreen.main)?.visibleFrame.width ?? .infinity
+        func pickerFrame() -> NSRect? {
+            window.toolbar?.items.compactMap(\.view).first { $0.accessibilityIdentifier() == "modeControl" }
+                .map { $0.convert($0.bounds, to: nil) }
+        }
+        let main = controller.rootViewController.main
+        let columns = { main.splitView.arrangedSubviews.filter { !main.splitView.isSubviewCollapsed($0) }.count }
+        let libraryPicker = pickerFrame()
+        #expect(!main.isRightSidebarVisible && columns() == 2)
+        for mode in [AppMode.develop, .map, .library] {
+            controller.state.mode = mode
+            window.layoutIfNeeded()
+            #expect(!main.isRightSidebarVisible && columns() == 2, "no right sidebar in \(mode.title)")
+            if fitsItsScreen { #expect(pickerFrame() == libraryPicker, "the control stays put in \(mode.title)") }
+        }
     }
 
     @Test func commandKShowsTheSidebarAndFocusesKeywords() throws {
@@ -458,7 +486,7 @@ struct KeywordFocusTests {
         controller.addKeywords(nil)
         let main = controller.rootViewController.main
         #expect(controller.state.mode == .library, "switches to the Library")
-        #expect(main.isLibraryInspectorVisible, "shows the right sidebar")
+        #expect(main.isRightSidebarVisible, "shows the right sidebar")
         #expect(main.inspector.keywordField.isFocused)
     }
 }
@@ -478,24 +506,25 @@ struct SidebarToggleTests {
         defer { controller.close() }
         controller.showWindow(nil)
         let main = controller.rootViewController.main
-        #expect(main.isSidebarVisible && main.isLibraryInspectorVisible)
+        #expect(main.isSidebarVisible && main.isRightSidebarVisible)
 
         #expect(controller.perform(.toggleSidebars))
-        #expect(!main.isSidebarVisible && !main.isLibraryInspectorVisible, "Tab hides both")
+        #expect(!main.isSidebarVisible && !main.isRightSidebarVisible, "Tab hides both")
         #expect(controller.perform(.toggleSidebars))
-        #expect(main.isSidebarVisible && main.isLibraryInspectorVisible, "and shows both")
+        #expect(main.isSidebarVisible && main.isRightSidebarVisible, "and shows both")
 
         controller.toggleRightSidebar(nil)
-        #expect(!main.isLibraryInspectorVisible && main.isSidebarVisible, "the toolbar button: just the right one")
+        #expect(!main.isRightSidebarVisible && main.isSidebarVisible, "the toolbar button: just the right one")
         controller.toggleRightSidebar(nil)
 
-        // In Develop, the right sidebar is Develop's panel.
+        // In Develop, the right sidebar is Develop's panel; hiding it there hides it in the Library too.
         controller.state.mode = .develop
         #expect(controller.perform(.toggleSidebars))
-        #expect(!main.isDevelopPanelVisible && !main.isSidebarVisible)
-        #expect(main.isLibraryInspectorVisible, "Library's right sidebar keeps its setting")
+        #expect(!main.isRightSidebarVisible && !main.isSidebarVisible)
+        controller.state.mode = .library
+        #expect(!main.isRightSidebarVisible, "one setting for every module")
         #expect(controller.perform(.toggleSidebars))
-        #expect(main.isDevelopPanelVisible)
+        #expect(main.isRightSidebarVisible)
     }
 
     @Test func tabIsAKeyCommand() {

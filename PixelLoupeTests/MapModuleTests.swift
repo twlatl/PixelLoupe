@@ -81,7 +81,6 @@ struct MapModuleTests {
         let map = await showMap(controller)
         #expect(controller.state.mode == .map && map.view.window != nil)
         #expect(main.inspector.view.window != nil, "the Library's inspector, not Develop's panel")
-        #expect(main.isRightSidebarVisible == main.isLibraryInspectorVisible)
         let item = try #require(NSApp.mainMenu?.items.lazy.compactMap { $0.submenu?.items.first { $0.title == "Map" } }.first)
         #expect(item.keyEquivalent == "3" && item.keyEquivalentModifierMask == .command)
     }
