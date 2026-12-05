@@ -168,10 +168,10 @@ final class LibraryViewController: NSViewController {
     }
 
     @objc func increaseThumbnailSize(_ sender: Any?) {
-        state.thumbnailSize += 40
+        state.stepThumbnailSize(by: 1)
     }
 
     @objc func decreaseThumbnailSize(_ sender: Any?) {
-        state.thumbnailSize -= 40
+        state.stepThumbnailSize(by: -1)
     }
 }

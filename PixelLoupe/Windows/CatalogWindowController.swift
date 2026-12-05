@@ -399,7 +399,7 @@ final class CatalogWindowController: NSWindowController, NSWindowDelegate, NSToo
             }
         case .largerThumbnails, .smallerThumbnails:
             guard state.mode == .library, state.presentation == .grid else { return false }
-            state.thumbnailSize += command == .largerThumbnails ? 40 : -40
+            state.stepThumbnailSize(by: command == .largerThumbnails ? 1 : -1)
         case .fullScreen:
             if state.presentation == .fullScreen {
                 state.presentation = .grid
@@ -506,7 +506,7 @@ final class CatalogWindowController: NSWindowController, NSWindowDelegate, NSToo
         switch command {
         case .largerThumbnails, .smallerThumbnails:
             guard secondary.view == .grid else { return false }
-            secondary.state.thumbnailSize += command == .largerThumbnails ? 40 : -40
+            secondary.state.stepThumbnailSize(by: command == .largerThumbnails ? 1 : -1)
         case .enlarge, .toggleEnlarge:
             setSecondaryView(secondary.view == .grid ? .loupe : .grid)
         case .exit:
