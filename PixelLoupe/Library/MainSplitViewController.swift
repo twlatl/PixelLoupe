@@ -11,6 +11,7 @@ final class MainSplitViewController: NSSplitViewController {
     private var sidebarItem: NSSplitViewItem?
     private var inspectorItem: NSSplitViewItem?
     private var inspectorHost: InspectorHostViewController?
+    /// The right sidebar's visibility, in every module (named from when only the Library's was remembered).
     private static let inspectorVisibleKey = "LibraryInspectorVisible"
     private static let inspectorMinimumWidth: CGFloat = 366
     private static let inspectorMaximumWidth: CGFloat = 420
@@ -73,9 +74,9 @@ final class MainSplitViewController: NSSplitViewController {
         content.minimumThickness = 600
         addSplitViewItem(content)
 
-        // The right column is shared: the Library's inspector, or Develop's panel. Keeping it open in both
-        // modules leaves the content area the same width, so the toolbar's Library/Develop control (which
-        // is centered over that area) doesn't move when switching.
+        // The right column is shared: the Library's inspector, or Develop's panel. It is open or closed in
+        // every module alike, which leaves the content area the same width, so the toolbar's Library/Develop
+        // control (which is centered over that area) doesn't move when switching.
         let host = InspectorHostViewController(library: inspector, develop: { [weak self] in
             self?.develop.loadViewIfNeeded()
             return self?.develop.sidebarView
@@ -95,7 +96,6 @@ final class MainSplitViewController: NSSplitViewController {
         state.addObserver(self) { [weak self] change in
             guard let self, change == .mode else { return }
             inspectorHost?.show(state.mode)
-            inspectorItem?.isCollapsed = !isRightSidebarVisible
         }
     }
 
@@ -153,19 +153,15 @@ final class MainSplitViewController: NSSplitViewController {
         defaults.set(Double(item.viewController.view.frame.width), forKey: key)
     }
 
-    /// Whether the Library's right sidebar is shown (remembered while in Develop and across launches).
-    var isLibraryInspectorVisible: Bool {
+    /// Whether the right sidebar (the Library's inspector, or Develop's panel) is shown, remembered across
+    /// launches. One setting for every module: the toolbar's Library/Develop/Map control is centered over
+    /// the content area between the sidebars, so a right sidebar open in one module and hidden in another
+    /// moved the control on every switch (RAW-336).
+    var isRightSidebarVisible: Bool {
         get { Defaults.store.object(forKey: Self.inspectorVisibleKey) as? Bool ?? true }
         set {
             Defaults.store.set(newValue, forKey: Self.inspectorVisibleKey)
-            if state.mode.showsLibraryInspector { inspectorItem?.animator().isCollapsed = !newValue }
-        }
-    }
-
-    /// Whether Develop's panel is shown (for this run; Tab or the toolbar button hides it).
-    var isDevelopPanelVisible = true {
-        didSet {
-            if state.mode == .develop { inspectorItem?.animator().isCollapsed = !isDevelopPanelVisible }
+            inspectorItem?.animator().isCollapsed = !newValue
         }
     }
 
@@ -173,44 +169,24 @@ final class MainSplitViewController: NSSplitViewController {
 
     /// Photo ▸ Add Keywords: shows the right sidebar (in Library) and the cursor in Keywords.
     func addKeywords() {
-        if !isLibraryInspectorVisible {
-            isLibraryInspectorVisible = true
+        if !isRightSidebarVisible {
+            isRightSidebarVisible = true
             inspectorItem?.isCollapsed = false
         }
         view.layoutSubtreeIfNeeded()
         inspector.focusKeywords()
     }
 
-    /// The toolbar's right-sidebar button.
-    func toggleLibraryInspector() {
-        isLibraryInspectorVisible.toggle()
-    }
-
-    /// Whether the right sidebar of the current module (the Library's inspector, or Develop's panel) is showing.
-    var isRightSidebarVisible: Bool {
-        state.mode.showsLibraryInspector ? isLibraryInspectorVisible : isDevelopPanelVisible
-    }
-
-    /// The toolbar's right-sidebar button, in either module.
+    /// The toolbar's right-sidebar button, in any module.
     func toggleRightSidebar() {
-        if state.mode.showsLibraryInspector {
-            toggleLibraryInspector()
-        } else {
-            isDevelopPanelVisible.toggle()
-        }
+        isRightSidebarVisible.toggle()
     }
 
-    /// Tab: hides both sidebars, or shows both when either is hidden (as in Lightroom). In Develop
-    /// the right sidebar is Develop's panel.
+    /// Tab: hides both sidebars, or shows both when either is hidden (as in Lightroom).
     func toggleSidebars() {
-        let rightVisible = isRightSidebarVisible
-        let show = !(isSidebarVisible && rightVisible)
+        let show = !(isSidebarVisible && isRightSidebarVisible)
         sidebarItem?.animator().isCollapsed = !show
-        if state.mode.showsLibraryInspector {
-            isLibraryInspectorVisible = show
-        } else {
-            isDevelopPanelVisible = show
-        }
+        isRightSidebarVisible = show
     }
 }
 

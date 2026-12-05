@@ -356,6 +356,11 @@ struct NavigatorZoomTests {
 
     /// RAW-254: hiding the panels widens the preview a frame at a time.
     @Test(.timeLimit(.minutes(3))) func developPreviewKeepsItsShapeAsThePanelsSlide() async throws {
+        // Tab hides the right sidebar in every module, a remembered setting other tests' windows open with.
+        let key = "LibraryInspectorVisible"
+        let saved = Defaults.store.object(forKey: key)
+        defer { Defaults.store.set(saved, forKey: key) }
+        Defaults.store.set(true, forKey: key)
         let setup = try setup(count: 1, withFile: true)
         defer { setup.controller.close() }
         let window = try #require(setup.controller.window)

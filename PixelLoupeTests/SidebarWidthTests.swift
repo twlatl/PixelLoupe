@@ -8,6 +8,8 @@ import Testing
 struct SidebarWidthTests {
     /// The window's split view, with its own defaults so other tests' widths don't leak in.
     private func window(_ store: CatalogStore, defaults: UserDefaults, width: CGFloat = 1600) async throws -> (NSWindow, MainSplitViewController) {
+        // Both sidebars showing (the right one's visibility is a shared setting other tests change).
+        Defaults.store.set(true, forKey: "LibraryInspectorVisible")
         let split = MainSplitViewController(store: store, state: LibraryState(), defaults: defaults)
         split.isDraggingDivider = { false }
         let window = TestWindow(contentViewController: split)

@@ -602,7 +602,9 @@ change is undoable.
 
 ## Right sidebar (Library)
 
-The `sidebar.right` toolbar button shows or hides the Library's right sidebar, for the selected photos:
+The `sidebar.right` toolbar button shows or hides the right sidebar. It is shown or hidden in every module alike (in
+Develop it holds the adjustment panel), so the Library/Develop/Map control stays put when you switch. In the Library
+it is for the selected photos:
 
 - **Histogram:** as in Develop, but not editable. Computed from the thumbnail, so it reflects edits.
 - **Keywords:** click in the field or press `⌘K` (Photo ▸ Add Keywords), then type keywords separated by commas (or
