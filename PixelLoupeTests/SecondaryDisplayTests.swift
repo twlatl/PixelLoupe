@@ -164,9 +164,9 @@ struct SecondaryWindowTests {
         main.thumbnailSize = 200
         let controller = SecondaryWindowController(store: store, main: main, view: .grid)
         defer { controller.closeQuietly() }
-        controller.state.thumbnailSize = 120
+        controller.state.thumbnailSize = 300
         #expect(main.thumbnailSize == 200)
-        #expect(Defaults.store.double(forKey: SecondaryDisplaySettings.thumbnailSizeKey) == 120)
+        #expect(Defaults.store.double(forKey: SecondaryDisplaySettings.thumbnailSizeKey) == 300)
     }
 
     @Test func switchesBetweenGridAndLoupe() throws {

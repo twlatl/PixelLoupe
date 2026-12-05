@@ -55,6 +55,8 @@ final class LibraryState {
         case metadataBrowserHeight
         case selection
         case thumbnailSize
+        /// The Thumbnails slider's stops changed with the grid's width.
+        case thumbnailSizeStops
         case mode
         case photoCount
         case importStatus
@@ -85,7 +87,8 @@ final class LibraryState {
         var total: Int
     }
 
-    static let thumbnailSizeRange: ClosedRange<Double> = 80...400
+    /// The slider's least size is the smallest a cell may be; cells grow from there to fill the row.
+    static let thumbnailSizeRange: ClosedRange<Double> = 185...400
     static let thumbnailSizeKey = "ThumbnailSize"
     /// Where the thumbnail size is saved: the main window's, or the secondary window's own.
     private let thumbnailSizeKey: String
@@ -123,6 +126,21 @@ final class LibraryState {
             Defaults.store.set(thumbnailSize, forKey: thumbnailSizeKey)
             notify(.thumbnailSize)
         }
+    }
+
+    /// The thumbnail sizes the slider steps between, one per column count the grid can have at its width (RAW-337).
+    var thumbnailSizeStops: [Double] = [] {
+        didSet { if thumbnailSizeStops != oldValue { notify(.thumbnailSizeStops) } }
+    }
+
+    /// Moves the thumbnail size `steps` stops larger (or smaller, if negative): a column fewer or more per step.
+    func stepThumbnailSize(by steps: Int) {
+        guard let current = GridSizing.stop(for: thumbnailSize, in: thumbnailSizeStops),
+              let index = thumbnailSizeStops.firstIndex(of: current) else {
+            thumbnailSize += Double(steps) * 40   // no grid laid out to step through
+            return
+        }
+        thumbnailSize = thumbnailSizeStops[min(max(index + steps, 0), thumbnailSizeStops.count - 1)]
     }
 
     var mode: AppMode = .library {
@@ -333,7 +351,7 @@ final class LibraryState {
     init(thumbnailSizeKey: String = LibraryState.thumbnailSizeKey) {
         self.thumbnailSizeKey = thumbnailSizeKey
         let stored = Defaults.store.double(forKey: thumbnailSizeKey)
-        thumbnailSize = stored > 0 ? stored.clamped(to: Self.thumbnailSizeRange) : 180
+        thumbnailSize = stored > 0 ? stored.clamped(to: Self.thumbnailSizeRange) : 200
     }
 
     /// Calls `handler` on every change for as long as `owner` is alive.

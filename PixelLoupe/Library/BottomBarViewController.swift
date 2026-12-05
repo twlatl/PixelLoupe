@@ -163,9 +163,7 @@ final class BottomBarViewController: NSViewController {
             accessibilityDescription: filter.ascending ? "Ascending" : "Descending"
         )
         directionButton.toolTip = filter.ascending ? "Ascending — click for descending" : "Descending — click for ascending"
-        if sizeSlider.doubleValue != state.thumbnailSize {
-            sizeSlider.doubleValue = state.thumbnailSize
-        }
+        updateSizeSlider()
     }
 
     @objc private func sortChanged(_ sender: NSPopUpButton) {
@@ -178,7 +176,44 @@ final class BottomBarViewController: NSViewController {
         state.filter.ascending.toggle()
     }
 
+    /// Once the grid has laid out, the slider steps through its stops, one evenly spaced tick per column count
+    /// (RAW-337); its value is the stop's index. Until then it sets the size directly.
+    private func updateSizeSlider() {
+        let stops = state.thumbnailSizeStops
+        if stops.isEmpty {
+            sizeSlider.numberOfTickMarks = 0
+            sizeSlider.allowsTickMarkValuesOnly = false
+            sizeSlider.minValue = LibraryState.thumbnailSizeRange.lowerBound
+            sizeSlider.maxValue = LibraryState.thumbnailSizeRange.upperBound
+            sizeSlider.isEnabled = true
+            if sizeSlider.doubleValue != state.thumbnailSize { sizeSlider.doubleValue = state.thumbnailSize }
+            return
+        }
+        // A grid too narrow for two columns has nothing to step through.
+        sizeSlider.isEnabled = stops.count > 1
+        sizeSlider.minValue = 0
+        sizeSlider.maxValue = Double(max(stops.count - 1, 1))
+        sizeSlider.numberOfTickMarks = stops.count > 1 ? stops.count : 0
+        sizeSlider.allowsTickMarkValuesOnly = true
+        sizeSlider.altIncrementValue = 1
+        let index = Double(shownStopIndex ?? 0)
+        if sizeSlider.doubleValue != index { sizeSlider.doubleValue = index }
+    }
+
+    /// The index of the stop showing the grid's columns at the current size.
+    private var shownStopIndex: Int? {
+        GridSizing.stop(for: state.thumbnailSize, in: state.thumbnailSizeStops).flatMap { state.thumbnailSizeStops.firstIndex(of: $0) }
+    }
+
     @objc private func sizeChanged(_ sender: NSSlider) {
-        state.thumbnailSize = sender.doubleValue
+        let stops = state.thumbnailSizeStops
+        guard !stops.isEmpty else {
+            state.thumbnailSize = sender.doubleValue
+            return
+        }
+        let index = Int(sender.doubleValue.rounded()).clamped(to: 0...(stops.count - 1))
+        // Leave a size between stops alone while its stop is the one still chosen.
+        guard index != shownStopIndex else { return }
+        state.thumbnailSize = stops[index]
     }
 }

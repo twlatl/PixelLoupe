@@ -71,6 +71,9 @@ final class GridViewController: NSViewController, NSCollectionViewDelegate, NSFe
             scrollView.trailingAnchor.constraint(equalTo: matte.trailingAnchor),
             scrollView.bottomAnchor.constraint(equalTo: matte.bottomAnchor),
         ])
+        scrollView.contentView.postsFrameChangedNotifications = true
+        NotificationCenter.default.addObserver(self, selector: #selector(gridWidthDidChange(_:)),
+                                               name: NSView.frameDidChangeNotification, object: scrollView.contentView)
         matte.onMatteChange = { [weak self] in self?.refreshCellColors() }
         view = matte
     }
@@ -462,10 +465,31 @@ final class GridViewController: NSViewController, NSCollectionViewDelegate, NSFe
 
     // MARK: - Layout
 
+    /// Sizes the cells to fill each row exactly, so the gaps between them stay at the layout's spacing (RAW-337).
     private func updateItemSize() {
-        let side = state.thumbnailSize.rounded()
-        layout.itemSize = NSSize(width: side, height: side + PhotoGridItem.footerHeight)
+        let minimum = state.thumbnailSize.rounded()
+        let insets = layout.sectionInset
+        let available = (collectionView.enclosingScrollView?.contentView.bounds.width ?? 0) - insets.left - insets.right
+        // Until the grid is laid out it has no width; the slider's size stands in rather than a sliver-wide column.
+        let width = available > 0 ? GridSizing(
+            availableWidth: available,
+            minimumCellWidth: minimum,
+            spacing: layout.minimumInteritemSpacing,
+            scale: view.window?.backingScaleFactor ?? NSScreen.main?.backingScaleFactor ?? 2
+        ).cellWidth : minimum
+        if available > 0 {
+            state.thumbnailSizeStops = GridSizing.sizeStops(availableWidth: available, spacing: layout.minimumInteritemSpacing,
+                                                            in: LibraryState.thumbnailSizeRange)
+        }
+        let size = NSSize(width: width, height: width + PhotoGridItem.footerHeight)
+        guard size != layout.itemSize else { return }
+        layout.itemSize = size
         layout.invalidateLayout()
+    }
+
+    /// The row width follows the window, the sidebars and the scroller, and the cells follow the row.
+    @objc private func gridWidthDidChange(_ notification: Notification) {
+        updateItemSize()
     }
 
     // MARK: - Selection
