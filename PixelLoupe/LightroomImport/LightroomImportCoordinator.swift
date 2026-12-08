@@ -80,6 +80,17 @@ final class LightroomImportCoordinator {
     }
 
     @concurrent
+    private static func rootFolderPaths(_ catalog: LightroomCatalog) async -> [String] {
+        ((try? catalog.rootFolders()) ?? []).map(\.absolutePath).filter { !$0.isEmpty }
+    }
+
+    /// Lightroom's root folders the app can't read yet: in the App Sandbox, until the user gives them (RAW-334).
+    @concurrent
+    private static func unreadableRoots(_ paths: [String]) async -> [String] {
+        paths.filter { !AccessRequest.canRead(URL(filePath: $0, directoryHint: .isDirectory)) && FolderAccess.isMounted($0) }
+    }
+
+    @concurrent
     private static func countMissingFiles(_ catalog: LightroomCatalog) async throws -> Int {
         try catalog.countMissingFiles()
     }
@@ -89,6 +100,8 @@ final class LightroomImportCoordinator {
             do {
                 let catalog = try await Self.openCatalog(url, access: access)
                 self.catalog = catalog
+                // Before the summary counts missing files, which it can't see in folders it can't read.
+                await requestAccessToRootFolders(of: catalog)
                 showSummary(of: catalog, from: url)
             } catch LightroomCatalogError.openInLightroom {
                 offerSnapshot(of: url)
@@ -96,6 +109,36 @@ final class LightroomImportCoordinator {
                 report(error)
                 completion(nil, nil)
             }
+        }
+    }
+
+    /// Asks for the root folders of the catalog's photos that the app can't read, so the import finds them and the new
+    /// catalog's folders keep bookmarks to them. Outside the sandbox every folder can be read and nothing is asked.
+    private func requestAccessToRootFolders(of catalog: LightroomCatalog) async {
+        var roots = await Self.unreadableRoots(await Self.rootFolderPaths(catalog))
+        guard !roots.isEmpty else { return }
+        let alert = NSAlert()
+        alert.messageText = roots.count == 1
+            ? "Give PixelLoupe access to “\(FileManager.default.displayName(atPath: roots[0]))”?"
+            : "Give PixelLoupe access to the \(roots.count) folders this catalog’s photos are in?"
+        alert.informativeText = "Lightroom keeps the photos in this catalog in folders PixelLoupe hasn’t been given yet. "
+            + "Choose each folder (or a folder that holds them) so the photos can be imported. Photos in folders you skip "
+            + "are imported as missing."
+        alert.addButton(withTitle: "Choose Folders…")
+        alert.addButton(withTitle: "Skip")
+        let response: NSApplication.ModalResponse
+        if let parentWindow, parentWindow.attachedSheet == nil {
+            response = await alert.beginSheetModal(for: parentWindow)
+        } else {
+            response = alert.runModal()
+        }
+        guard response == .alertFirstButtonReturn else { return }
+        while let root = roots.first {
+            let url = URL(filePath: root, directoryHint: .isDirectory)
+            let message = "Choose “\(FileManager.default.displayName(atPath: root))” to import the Lightroom photos in it."
+            guard let granted = await AccessRequest.folder(url, message: message, in: parentWindow) else { break }
+            // Access from the panel lasts while the app runs; the new catalog's folders get their bookmarks as they're saved.
+            roots.removeAll { SecurityScopedBookmark.url(URL(filePath: $0), isWithin: granted) }
         }
     }
 

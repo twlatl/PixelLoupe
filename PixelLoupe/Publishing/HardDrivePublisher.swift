@@ -30,7 +30,7 @@ nonisolated final class HardDrivePublisher: Publisher {
     var folder: URL? {
         let path = settings.export.folderPath.trimmingCharacters(in: .whitespaces)
         guard !path.isEmpty else { return nil }
-        var folder = URL(filePath: path, directoryHint: .isDirectory)
+        var folder = path == settings.export.folderPath ? settings.export.folderURL : URL(filePath: path, directoryHint: .isDirectory)
         let subfolder = settings.export.subfolderName.trimmingCharacters(in: .whitespaces)
         if settings.export.usesSubfolder, !subfolder.isEmpty {
             folder = folder.appending(path: subfolder, directoryHint: .isDirectory)

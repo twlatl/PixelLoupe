@@ -22,6 +22,30 @@ struct RecentCatalogsTests {
         URL(filePath: "/Volumes/Photo SSD/\(name).pixelloupe", directoryHint: .isDirectory)
     }
 
+    @Test("A catalog is remembered with a bookmark, which follows it when it's renamed (RAW-334)")
+    func bookmarks() throws {
+        let directory = try TemporaryDirectory()
+        let package = try directory.subdirectory("Family.pixelloupe")
+        let recents = recents
+        recents.noteOpened(package, name: "Family")
+        let entry = try #require(recents.entries.first)
+        #expect(entry.bookmark != nil && entry.isAvailable)
+        let renamed = directory.url.appending(path: "Family 2026.pixelloupe", directoryHint: .isDirectory)
+        try FileManager.default.moveItem(at: package, to: renamed)
+        #expect(entry.url.lastPathComponent == "Family 2026.pixelloupe")
+        #expect(entry.isAvailable)
+    }
+
+    @Test("A list saved before bookmarks still reads")
+    func readsListsWithoutBookmarks() throws {
+        let old: [[String: Any]] = [["path": "/Volumes/Photo SSD/Old.pixelloupe", "name": "Old", "openedAt": Date(timeIntervalSince1970: 0)]]
+        scratch.defaults.set(try PropertyListSerialization.data(fromPropertyList: old, format: .binary, options: 0),
+                             forKey: RecentCatalogs.defaultsKey)
+        let entry = try #require(recents.entries.first)
+        #expect(entry.name == "Old" && entry.bookmark == nil)
+        #expect(entry.url == URL(filePath: "/Volumes/Photo SSD/Old.pixelloupe", directoryHint: .isDirectory))
+    }
+
     @Test func newestFirstAndCappedAtFive() {
         let recents = recents
         for (index, name) in ["A", "B", "C", "D", "E", "F"].enumerated() {

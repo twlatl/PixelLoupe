@@ -12,6 +12,10 @@
 		0A0000000000000000000064 /* JXLEncoder in Frameworks */ = {isa = PBXBuildFile; productRef = 0A0000000000000000000065 /* JXLEncoder */; };
 		0A0000000000000000000069 /* Secrets+Generated.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A0000000000000000000068 /* Secrets+Generated.swift */; };
 		0A000000000000000000006A /* WebPEncoder in Frameworks */ = {isa = PBXBuildFile; productRef = 0A000000000000000000006B /* WebPEncoder */; };
+		0A0000000000000000000070 /* PixelLoupeIcon.icon in Resources */ = {isa = PBXBuildFile; fileRef = 0A000000000000000000000D /* PixelLoupeIcon.icon */; };
+		0A0000000000000000000071 /* JXLEncoder in Frameworks */ = {isa = PBXBuildFile; productRef = 0A000000000000000000007A /* JXLEncoder */; };
+		0A0000000000000000000072 /* WebPEncoder in Frameworks */ = {isa = PBXBuildFile; productRef = 0A000000000000000000007B /* WebPEncoder */; };
+		0A0000000000000000000073 /* Secrets+Generated.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A0000000000000000000068 /* Secrets+Generated.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -38,6 +42,7 @@
 		0A0000000000000000000012 /* PixelLoupeTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = PixelLoupeTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		0A0000000000000000000013 /* PixelLoupeUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = PixelLoupeUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		0A0000000000000000000068 /* Secrets+Generated.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Secrets+Generated.swift"; sourceTree = DERIVED_FILE_DIR; };
+		0A0000000000000000000074 /* PixelLoupe.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = PixelLoupe.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -83,6 +88,15 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		0A0000000000000000000077 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				0A0000000000000000000071 /* JXLEncoder in Frameworks */,
+				0A0000000000000000000072 /* WebPEncoder in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -104,6 +118,7 @@
 				0A0000000000000000000011 /* PixelLoupe.app */,
 				0A0000000000000000000012 /* PixelLoupeTests.xctest */,
 				0A0000000000000000000013 /* PixelLoupeUITests.xctest */,
+				0A0000000000000000000074 /* PixelLoupe.app */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -200,6 +215,32 @@
 			productReference = 0A0000000000000000000013 /* PixelLoupeUITests.xctest */;
 			productType = "com.apple.product-type.bundle.ui-testing";
 		};
+		0A0000000000000000000075 /* PixelLoupe App Store */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 0A000000000000000000007D /* Build configuration list for PBXNativeTarget "PixelLoupe App Store" */;
+			buildPhases = (
+				0A0000000000000000000079 /* Generate Secrets */,
+				0A0000000000000000000076 /* Sources */,
+				0A0000000000000000000077 /* Frameworks */,
+				0A0000000000000000000078 /* Resources */,
+				0A000000000000000000007C /* Leave Out Sparkle */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				0A0000000000000000000004 /* PixelLoupe */,
+			);
+			name = "PixelLoupe App Store";
+			packageProductDependencies = (
+				0A000000000000000000007A /* JXLEncoder */,
+				0A000000000000000000007B /* WebPEncoder */,
+			);
+			productName = PixelLoupe;
+			productReference = 0A0000000000000000000074 /* PixelLoupe.app */;
+			productType = "com.apple.product-type.application";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -220,6 +261,9 @@
 					0A0000000000000000000023 = {
 						CreatedOnToolsVersion = 27.2;
 						TestTargetID = 0A0000000000000000000021;
+					};
+					0A0000000000000000000075 = {
+						CreatedOnToolsVersion = 27.2;
 					};
 				};
 			};
@@ -245,6 +289,7 @@
 				0A0000000000000000000021 /* PixelLoupe */,
 				0A0000000000000000000022 /* PixelLoupeTests */,
 				0A0000000000000000000023 /* PixelLoupeUITests */,
+				0A0000000000000000000075 /* PixelLoupe App Store */,
 			);
 		};
 /* End PBXProject section */
@@ -272,6 +317,14 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		0A0000000000000000000078 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				0A0000000000000000000070 /* PixelLoupeIcon.icon in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXShellScriptBuildPhase section */
@@ -295,6 +348,47 @@
 			shellPath = /bin/sh;
 			shellScript = "\"$SRCROOT/Scripts/generate-secrets.sh\" \"$DERIVED_FILE_DIR/Secrets+Generated.swift\"\n";
 		};
+		0A0000000000000000000079 /* Generate Secrets */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+			);
+			name = "Generate Secrets";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+				"$(DERIVED_FILE_DIR)/Secrets+Generated.swift",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "\"$SRCROOT/Scripts/generate-secrets.sh\" \"$DERIVED_FILE_DIR/Secrets+Generated.swift\"\n";
+		};
+		0A000000000000000000007C /* Leave Out Sparkle */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+				"$(TARGET_BUILD_DIR)/$(INFOPLIST_PATH)",
+				"$(TARGET_BUILD_DIR)/$(EXECUTABLE_PATH)",
+			);
+			name = "Leave Out Sparkle";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "# The App Store build doesn't update itself (App Review rejects apps that do, and Sparkle can't install from the\n# sandbox): Sparkle's keys come out of Info.plist, and the build fails if anything in the app links Sparkle.\nset -euo pipefail\nplist=\"$TARGET_BUILD_DIR/$INFOPLIST_PATH\"\nfor key in SUFeedURL SUPublicEDKey SUEnableAutomaticChecks SUScheduledCheckInterval; do\n  /usr/libexec/PlistBuddy -c \"Delete :$key\" \"$plist\" 2>/dev/null || true\ndone\nif /usr/libexec/PlistBuddy -c 'Print' \"$plist\" | grep -q '^ *SU'; then\n  echo \"error: Info.plist still has Sparkle (SU) keys\"; exit 1\nfi\napp=\"$TARGET_BUILD_DIR/$WRAPPER_NAME\"\nif [ -e \"$app/Contents/Frameworks/Sparkle.framework\" ]; then\n  echo \"error: Sparkle.framework is embedded in the App Store build\"; exit 1\nfi\nfor binary in \"$app/Contents/MacOS\"/*; do\n  if otool -L \"$binary\" 2>/dev/null | grep -q Sparkle; then\n    echo \"error: $(basename \"$binary\") links Sparkle in the App Store build\"; exit 1\n  fi\ndone\n";
+		};
 /* End PBXShellScriptBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
@@ -317,6 +411,14 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		0A0000000000000000000076 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				0A0000000000000000000073 /* Secrets+Generated.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -530,6 +632,76 @@
 			};
 			name = Release;
 		};
+		0A000000000000000000007E /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = PixelLoupeIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = Config/PixelLoupe-AppStore.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				COMBINE_HIDPI_IMAGES = YES;
+				CONFIGURATION_BUILD_DIR = "$(BUILD_DIR)/$(CONFIGURATION)-AppStore";
+				CURRENT_PROJECT_VERSION = 97;
+				DEVELOPMENT_TEAM = NLX95WAPTM;
+				ENABLE_HARDENED_RUNTIME = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Config/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = PixelLoupe;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.photography";
+				INFOPLIST_KEY_NSPrincipalClass = NSApplication;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				MTLLINKER_FLAGS = "-fcikernel";
+				MTL_COMPILER_FLAGS = "-fcikernel";
+				PRODUCT_BUNDLE_IDENTIFIER = net.pixegen.PixelLoupe;
+				PRODUCT_NAME = PixelLoupe;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "APP_STORE $(inherited)";
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+			};
+			name = Debug;
+		};
+		0A000000000000000000007F /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = PixelLoupeIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = Config/PixelLoupe-AppStore.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				COMBINE_HIDPI_IMAGES = YES;
+				CONFIGURATION_BUILD_DIR = "$(BUILD_DIR)/$(CONFIGURATION)-AppStore";
+				CURRENT_PROJECT_VERSION = 97;
+				DEVELOPMENT_TEAM = NLX95WAPTM;
+				ENABLE_HARDENED_RUNTIME = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Config/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = PixelLoupe;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.photography";
+				INFOPLIST_KEY_NSPrincipalClass = NSApplication;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				MTLLINKER_FLAGS = "-fcikernel";
+				MTL_COMPILER_FLAGS = "-fcikernel";
+				PRODUCT_BUNDLE_IDENTIFIER = net.pixegen.PixelLoupe;
+				PRODUCT_NAME = PixelLoupe;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "APP_STORE $(inherited)";
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -569,6 +741,15 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
+		0A000000000000000000007D /* Build configuration list for PBXNativeTarget "PixelLoupe App Store" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				0A000000000000000000007E /* Debug */,
+				0A000000000000000000007F /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
 /* End XCConfigurationList section */
 
 /* Begin XCLocalSwiftPackageReference section */
@@ -604,6 +785,14 @@
 			productName = JXLEncoder;
 		};
 		0A000000000000000000006B /* WebPEncoder */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = WebPEncoder;
+		};
+		0A000000000000000000007A /* JXLEncoder */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = JXLEncoder;
+		};
+		0A000000000000000000007B /* WebPEncoder */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = WebPEncoder;
 		};

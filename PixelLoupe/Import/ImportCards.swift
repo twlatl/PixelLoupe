@@ -5,6 +5,8 @@ import AppKit
 nonisolated enum ImportCards {
     /// Whether `volume` looks like a camera card.
     static func isCard(_ volume: URL) -> Bool {
+        // A card the user gave the app before (RAW-334); in the sandbox its DCIM folder can't be seen otherwise.
+        if (try? volume.resourceValues(forKeys: [.isVolumeKey]))?.isVolume == true { VolumeAccess.shared.startAccessing(volume) }
         var isDirectory: ObjCBool = false
         let dcim = volume.appending(path: "DCIM", directoryHint: .isDirectory).path(percentEncoded: false)
         return FileManager.default.fileExists(atPath: dcim, isDirectory: &isDirectory) && isDirectory.boolValue

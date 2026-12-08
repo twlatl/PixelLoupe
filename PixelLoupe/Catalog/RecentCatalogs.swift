@@ -10,8 +10,15 @@ final class RecentCatalogs {
         /// The catalog's name (`CatalogInfo.name`), saved so building the menu doesn't read the package.
         var name: String
         var openedAt: Date
+        /// A security-scoped bookmark to the catalog (RAW-334), so a sandboxed app can open it again after a relaunch.
+        /// Nil in lists saved before it, and when one couldn't be made: `path` is used then.
+        var bookmark: Data?
 
-        var url: URL { URL(filePath: path, directoryHint: .isDirectory) }
+        /// The catalog, through its bookmark when it has one (which follows it if it was moved or renamed), so opening
+        /// it can start access.
+        var url: URL {
+            bookmark.flatMap(SecurityScopedBookmark.resolve)?.url ?? URL(filePath: path, directoryHint: .isDirectory)
+        }
     }
 
     static let shared = RecentCatalogs(defaults: Defaults.store)
@@ -46,7 +53,7 @@ final class RecentCatalogs {
     func noteOpened(_ url: URL, name: String, at date: Date = .now) {
         let path = Self.path(of: url)
         var entries = entries.filter { $0.path != path }
-        entries.insert(Entry(path: path, name: name, openedAt: date), at: 0)
+        entries.insert(Entry(path: path, name: name, openedAt: date, bookmark: SecurityScopedBookmark.make(for: url)), at: 0)
         self.entries = Array(entries.prefix(Self.maximumCount))
     }
 
@@ -78,7 +85,12 @@ extension RecentCatalogs.Entry {
 
     /// Whether the catalog can be opened now; false when its drive isn't mounted or it was deleted.
     var isAvailable: Bool {
-        FileManager.default.fileExists(atPath: path)
+        if let bookmark, let resolved = SecurityScopedBookmark.resolve(bookmark) {
+            let access = ScopedAccess(url: resolved.url)
+            defer { access.stop() }
+            return FileManager.default.fileExists(atPath: resolved.url.path(percentEncoded: false))
+        }
+        return FileManager.default.fileExists(atPath: path)
     }
 }
 
@@ -104,6 +116,8 @@ extension RecentCatalogs {
     /// A small preview of a catalog: the cached thumbnail of the photo selected when it was last
     /// closed, or else any of its thumbnails. Nil when it has none (or can't be read).
     @concurrent nonisolated static func previewImage(forCatalogAt package: URL, maxPixelSize: Int = 96) async -> CGImage? {
+        let access = ScopedAccess(url: package)
+        defer { access.stop() }
         let thumbnails = CatalogPackage.thumbnailsURL(in: package)
         var candidates = CatalogViewState.load(from: package).selectedPhotos.prefix(1)
             .map { ThumbnailStore.url(for: $0, in: thumbnails) }

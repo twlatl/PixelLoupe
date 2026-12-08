@@ -110,6 +110,21 @@ jobs:
             SWIFT_TREAT_WARNINGS_AS_ERRORS=YES GCC_TREAT_WARNINGS_AS_ERRORS=YES \
             -quiet
 
+      - name: Build the App Store version
+        if: steps.tested.outputs.skip != 'true'
+        # The PixelLoupe App Store target: sandboxed, compiled with APP_STORE, and without Sparkle. Its Leave Out
+        # Sparkle build phase fails the build if Sparkle is linked or its Info.plist keys are there (ADR 0007).
+        run: |
+          set -o pipefail
+          xcodebuild build \
+            -project PixelLoupe.xcodeproj \
+            -scheme 'PixelLoupe App Store' \
+            -destination 'platform=macOS' \
+            -derivedDataPath DerivedData \
+            DEVELOPMENT_TEAM= \
+            SWIFT_TREAT_WARNINGS_AS_ERRORS=YES GCC_TREAT_WARNINGS_AS_ERRORS=YES \
+            -quiet
+
       - name: Upload test results
         if: failure()
         uses: actions/upload-artifact@v4

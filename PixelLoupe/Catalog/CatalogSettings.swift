@@ -143,6 +143,8 @@ nonisolated struct CatalogSettings: Codable, Equatable, Sendable {
     private(set) var scheduleBeforeNextExit: BackupSchedule?
     /// Where backups go; nil for a Backups folder next to the catalog.
     var backupFolderPath: String?
+    /// A security-scoped bookmark to `backupFolderPath` (RAW-334), so a sandboxed app can write there after a relaunch.
+    var backupFolderBookmark: Data?
     /// Keep the last N backups: older ones are deleted once a new one is made.
     var backupsToKeep = 10
     /// The quit sheet's Test integrity before backing up checkbox, remembered.
@@ -172,6 +174,14 @@ nonisolated struct CatalogSettings: Codable, Equatable, Sendable {
         return package.deletingLastPathComponent().appending(path: "Backups", directoryHint: .isDirectory)
     }
 
+    /// Starts access to the chosen backup folder through its bookmark, for as long as the result is kept.
+    func backupFolderAccess(forCatalogAt package: URL) -> ScopedAccess {
+        if backupFolderPath != nil, let bookmark = backupFolderBookmark, let resolved = SecurityScopedBookmark.resolve(bookmark) {
+            return ScopedAccess(url: resolved.url)
+        }
+        return ScopedAccess(url: backupFolder(forCatalogAt: package))
+    }
+
     /// The cache limit in bytes; nil for none (a limit of zero or less is none).
     var previewCacheLimitBytes: Int64? {
         guard let previewCacheLimitGB, previewCacheLimitGB > 0 else { return nil }
@@ -191,7 +201,7 @@ nonisolated struct CatalogSettings: Codable, Equatable, Sendable {
     private enum CodingKeys: String, CodingKey {
         case standardPreviewSize, previewQuality, previewCacheLimitGB, includesDevelopSettingsInExports, detectsDuplicates
         case historyCleanup, historyCleanupChosen, lastHistoryCleanup
-        case backupSchedule, scheduleBeforeNextExit, backupFolderPath, backupsToKeep, testsBackupIntegrity
+        case backupSchedule, scheduleBeforeNextExit, backupFolderPath, backupFolderBookmark, backupsToKeep, testsBackupIntegrity
     }
 
     /// Missing keys, and values a later version wrote that this one doesn't know, read as the defaults.
@@ -208,6 +218,7 @@ nonisolated struct CatalogSettings: Codable, Equatable, Sendable {
         backupSchedule = (try? container.decodeIfPresent(BackupSchedule.self, forKey: .backupSchedule)) ?? .weekly
         scheduleBeforeNextExit = try? container.decodeIfPresent(BackupSchedule.self, forKey: .scheduleBeforeNextExit)
         backupFolderPath = try? container.decodeIfPresent(String.self, forKey: .backupFolderPath)
+        backupFolderBookmark = try? container.decodeIfPresent(Data.self, forKey: .backupFolderBookmark)
         backupsToKeep = max(1, (try? container.decodeIfPresent(Int.self, forKey: .backupsToKeep)) ?? 10)
         testsBackupIntegrity = (try? container.decodeIfPresent(Bool.self, forKey: .testsBackupIntegrity)) ?? true
     }

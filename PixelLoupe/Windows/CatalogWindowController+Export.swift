@@ -89,7 +89,7 @@ extension CatalogWindowController {
         case .sameFolderAsOriginal:
             completion(nil)
         case .specificFolder:
-            completion(URL(filePath: settings.folderPath, directoryHint: .isDirectory))
+            completion(settings.folderURL)
         case .chooseLater:
             guard let window else { return }
             let panel = NSOpenPanel()
@@ -127,8 +127,8 @@ extension CatalogWindowController {
             case .showInFinder:
                 NSWorkspace.shared.activateFileViewerSelecting(result.exported)
             case .openInApplication:
-                if let path = settings.applicationPath {
-                    NSWorkspace.shared.open(result.exported, withApplicationAt: URL(filePath: path), configuration: NSWorkspace.OpenConfiguration())
+                if let application = settings.applicationURL {
+                    NSWorkspace.shared.open(result.exported, withApplicationAt: application, configuration: NSWorkspace.OpenConfiguration())
                 }
             }
         }

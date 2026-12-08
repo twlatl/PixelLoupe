@@ -212,7 +212,7 @@ final class ExportSettingsForm: NSObject, NSTextFieldDelegate {
         panel.beginSheetModal(for: window) { [weak self] response in
             guard response == .OK, let url = panel.url else { return }
             self?.change {
-                $0.folderPath = url.path(percentEncoded: false)
+                $0.setFolder(url)
                 $0.destination = .specificFolder
             }
         }
@@ -226,7 +226,7 @@ final class ExportSettingsForm: NSObject, NSTextFieldDelegate {
         panel.beginSheetModal(for: window) { [weak self] response in
             guard let self else { return }
             if response == .OK, let url = panel.url {
-                change { $0.applicationPath = url.path(percentEncoded: false) }
+                change { $0.setApplication(url) }
             } else if settings.applicationPath == nil {
                 change { $0.afterExport = .nothing }
             }

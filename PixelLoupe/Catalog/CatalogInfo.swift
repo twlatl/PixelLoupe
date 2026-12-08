@@ -17,6 +17,8 @@ nonisolated struct CatalogInfo: Codable, Equatable, Sendable {
     var storageMode: StorageMode
     /// Root folder for imported photos. Only set for `.managed` catalogs.
     var storagePath: String?
+    /// A security-scoped bookmark to `storagePath` (RAW-334), so a sandboxed app can copy photos there after a relaunch.
+    var storageBookmark: Data?
     /// Whole seconds, since XML property lists don't store fractional dates.
     var createdAt = Date(timeIntervalSince1970: Date().timeIntervalSince1970.rounded(.down))
 
