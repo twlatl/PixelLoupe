@@ -184,6 +184,7 @@ final class CatalogWindowController: NSWindowController, NSWindowDelegate, NSToo
         mergeTask?.cancel()
         editInTask?.cancel()
         store.save()
+        store.stopAccessing()
         rootViewController.main.sidebar.stop()
         onClose?()
     }

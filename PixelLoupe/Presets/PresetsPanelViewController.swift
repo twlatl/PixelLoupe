@@ -183,8 +183,8 @@ final class PresetsPanelViewController: NSViewController, NSOutlineViewDataSourc
         importFiles.controlSize = .small
         importFiles.setAccessibilityIdentifier("importPresetFiles")
         var emptyViews: [NSView] = [emptyLabel, importFiles]
-        if !PresetLibrary.lightroomSources.isEmpty {
-            let importLightroom = NSButton(title: "Import Lightroom’s Presets", target: self, action: #selector(importLightroom(_:)))
+        if let title = Self.importLightroomTitle {
+            let importLightroom = NSButton(title: title, target: self, action: #selector(importLightroom(_:)))
             importLightroom.controlSize = .small
             importLightroom.setAccessibilityIdentifier("importLightroomPresets")
             emptyViews.append(importLightroom)
@@ -538,8 +538,8 @@ final class PresetsPanelViewController: NSViewController, NSOutlineViewDataSourc
     @objc private func showImportMenu(_ sender: NSButton) {
         let menu = NSMenu()
         menu.addItem(withTitle: "Import Profiles & Presets…", action: #selector(importFiles(_:)), keyEquivalent: "").target = self
-        if !PresetLibrary.lightroomSources.isEmpty {
-            menu.addItem(withTitle: "Import Lightroom’s Presets", action: #selector(importLightroom(_:)), keyEquivalent: "").target = self
+        if let title = Self.importLightroomTitle {
+            menu.addItem(withTitle: title, action: #selector(importLightroom(_:)), keyEquivalent: "").target = self
         }
         menu.addItem(.separator())
         menu.addItem(withTitle: "Show Presets Folder", action: #selector(showFolder(_:)), keyEquivalent: "").target = self
@@ -567,9 +567,37 @@ final class PresetsPanelViewController: NSViewController, NSOutlineViewDataSourc
         importPresets(from: panel.urls)
     }
 
+    /// Import Lightroom's Presets, when it's offered: outside the sandbox only when Lightroom's folders are there, read
+    /// straight away; in the App Sandbox always, with "…", since it asks for the folders (RAW-334).
+    static var importLightroomTitle: String? {
+        if FolderAccess.isSandboxed { return "Import Lightroom’s Presets…" }
+        return PresetLibrary.lightroomSources.isEmpty ? nil : "Import Lightroom’s Presets"
+    }
+
     @objc func importLightroom(_ sender: Any?) {
+        guard FolderAccess.isSandboxed else {
+            // Lightroom's camera profiles come too, each kept to its own camera.
+            importPresets(from: PresetLibrary.lightroomSources, cameraProfilesForTheirCameraOnly: true)
+            return
+        }
+        chooseLightroomFolders()
+    }
+
+    /// In the App Sandbox, Lightroom's presets and profiles come from the folders the user chooses: the app can't read
+    /// Adobe's folders until it's given them (RAW-334). The panel opens where Lightroom keeps them.
+    private func chooseLightroomFolders() {
+        let panel = NSOpenPanel()
+        panel.title = "Import Lightroom’s Presets"
+        panel.message = "Choose Lightroom’s Settings folder, and its CameraProfiles folder to bring camera profiles too "
+            + "(⌘-click to choose both)."
+        panel.prompt = "Import"
+        panel.canChooseFiles = false
+        panel.canChooseDirectories = true
+        panel.allowsMultipleSelection = true
+        panel.directoryURL = PresetLibrary.lightroomStartingDirectory
+        guard panel.runModal() == .OK, !panel.urls.isEmpty else { return }
         // Lightroom's camera profiles come too, each kept to its own camera.
-        importPresets(from: PresetLibrary.lightroomSources, cameraProfilesForTheirCameraOnly: true)
+        importPresets(from: panel.urls, cameraProfilesForTheirCameraOnly: true)
     }
 
     @objc private func showFolder(_ sender: Any?) {

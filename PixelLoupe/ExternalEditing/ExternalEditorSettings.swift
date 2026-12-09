@@ -13,8 +13,19 @@ nonisolated struct ExternalEditorSettings: Codable, Equatable, Sendable {
         var exportFormat: ExportSettings.Format { self == .tiff ? .tiff : .psd }
     }
 
-    /// The editor's `.app`; nil until one is chosen.
-    var applicationPath: String?
+    /// The editor's `.app`; nil until one is chosen. Choosing one (from an open panel, which gives a sandboxed app
+    /// access to it) also bookmarks it.
+    var applicationPath: String? {
+        didSet {
+            guard applicationPath != oldValue else { return }
+            applicationBookmark = applicationPath.flatMap {
+                SecurityScopedBookmark.make(for: URL(filePath: $0, directoryHint: .isDirectory), readOnly: true)
+            }
+        }
+    }
+    /// A security-scoped bookmark to `applicationPath` (RAW-334), so a sandboxed app can still open the editor after a
+    /// relaunch.
+    private(set) var applicationBookmark: Data?
     var format = Format.tiff
     var colorSpace = ExportSettings.ColorSpace.proPhotoRGB
     /// 8 or 16.
@@ -42,11 +53,15 @@ nonisolated struct ExternalEditorSettings: Codable, Equatable, Sendable {
             if let decoded = try? container.decodeIfPresent(T.self, forKey: key) { value = decoded }
         }
         applicationPath = try? container.decodeIfPresent(String.self, forKey: .applicationPath)
+        applicationBookmark = try? container.decodeIfPresent(Data.self, forKey: .applicationBookmark)
         read(.format, &format); read(.colorSpace, &colorSpace); read(.bitDepth, &bitDepth)
         read(.resolution, &resolution); read(.compression, &compression)
     }
 
-    var applicationURL: URL? { applicationPath.map { URL(filePath: $0) } }
+    /// The editor, through its bookmark.
+    var applicationURL: URL? {
+        applicationPath.map { SecurityScopedBookmark.url(bookmark: applicationBookmark, path: $0, isDirectory: true) }
+    }
 
     /// The app's name as Finder shows it ("Pixelmator Pro"), or nil when none is chosen.
     var applicationName: String? {

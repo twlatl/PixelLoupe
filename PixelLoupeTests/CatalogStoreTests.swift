@@ -28,7 +28,11 @@ struct CatalogStoreTests {
         #expect(FileManager.default.fileExists(atPath: CatalogPackage.databaseURL(in: packageURL).path(percentEncoded: false)))
 
         let reopened = try CatalogStore.open(at: packageURL)
-        #expect(reopened.info == info)
+        // The storage folder gained a bookmark as the catalog was created (RAW-334); the rest is as it was.
+        #expect(reopened.info.storageBookmark != nil)
+        var withoutBookmark = reopened.info
+        withoutBookmark.storageBookmark = nil
+        #expect(withoutBookmark == info)
         let photos = try reopened.viewContext.fetch(Photo.fetchRequest())
         #expect(photos.map(\.rating) == [4])
     }

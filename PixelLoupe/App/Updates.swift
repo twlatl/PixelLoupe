@@ -1,6 +1,8 @@
 import AppKit
 import Observation
+#if !APP_STORE
 import Sparkle
+#endif
 
 /// What PixelLoupe asks of an updater, so development builds and tests can use one that never checks.
 protocol Updater: AnyObject {
@@ -60,7 +62,8 @@ final class Updates {
     }
 
     private static func makeUpdater() -> Updater {
-        #if DEBUG
+        // The App Store updates the App Store build (the PixelLoupe App Store target), which doesn't link Sparkle.
+        #if DEBUG || APP_STORE
         return NoUpdater()
         #else
         return AppDelegate.isRunningUnitTests ? NoUpdater() : SparkleUpdater()
@@ -68,6 +71,7 @@ final class Updates {
     }
 }
 
+#if !APP_STORE
 /// Sparkle's standard updater and update windows, started at launch.
 final class SparkleUpdater: Updater {
     private let controller = SPUStandardUpdaterController(startingUpdater: true, updaterDelegate: nil, userDriverDelegate: nil)
@@ -88,8 +92,9 @@ final class SparkleUpdater: Updater {
         controller.checkForUpdates(nil)
     }
 }
+#endif
 
-/// Development builds and tests: never checks, and leaves Sparkle's preferences alone.
+/// Development builds, tests and the App Store build: never checks, and leaves Sparkle's preferences alone.
 final class NoUpdater: Updater {
     let canCheckForUpdates = false
     var automaticallyChecksForUpdates = false

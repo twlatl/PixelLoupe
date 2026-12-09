@@ -26,13 +26,29 @@ gives the same bytes, so the checked-in copy can be verified with `git diff --st
 Export's WebP encoder, libwebp, is checked in the same way, as `Packages/WebPEncoder/libwebp.xcframework`;
 `Scripts/build-libwebp.sh` rebuilds it from the pinned libwebp release (it also needs CMake).
 
+### The App Store build
+
+The **PixelLoupe App Store** scheme builds the same sources as the App Store version
+([ADR 0007](docs/adr/0007-app-store-build.md)): sandboxed (`Config/PixelLoupe-AppStore.entitlements`), compiled with
+`APP_STORE`, and without Sparkle. It doesn't link it, its Info.plist has no `SU` keys, and its Leave Out Sparkle build
+phase fails the build if either comes back. It builds into `Debug-AppStore` and `Release-AppStore`, beside the
+Developer ID build:
+
+```sh
+xcodebuild -project PixelLoupe.xcodeproj -scheme "PixelLoupe App Store" -destination 'platform=macOS' build
+```
+
+Sandboxed, the app reaches the user's folders through security-scoped bookmarks (RAW-334), and asks for a folder it
+hasn't been given: a catalog's photo folders, a memory card the first time it's used, Lightroom's folders when importing
+its catalog or presets. The Developer ID build keeps the same bookmarks but never needs them, and never asks.
+
 ## Updates
 
 PixelLoupe updates itself with [Sparkle](https://sparkle-project.org). **PixelLoupe ▸ Check for Updates…** checks now; at
 the second launch Sparkle asks whether to check automatically (daily) and whether to download and install updates by
 itself, and **Settings ▸ General** changes those answers later. An update window shows what's new in the version on
 offer (its GitHub release notes) before anything is installed. Development builds don't check (Debug builds would
-always find the release newer), and neither do the tests.
+always find the release newer), and neither do the tests. The App Store build has no updater: the App Store updates it.
 
 The app looks for `appcast.xml` on the latest published release
 (`https://github.com/twlatl/PixelLoupe/releases/latest/download/appcast.xml`, `SUFeedURL`). Only stable releases are

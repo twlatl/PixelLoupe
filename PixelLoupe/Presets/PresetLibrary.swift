@@ -48,6 +48,17 @@ final class PresetLibrary {
     /// Everything "Import Lightroom's Presets" brings in: its presets and profiles, and its camera profiles.
     nonisolated static var lightroomSources: [URL] { lightroomDirectories + lightroomCameraProfileDirectories }
 
+    /// In the App Sandbox, where Import Lightroom's Presets opens its panel: Camera Raw's folder in the user's Library,
+    /// which holds Lightroom Classic's presets and profiles (`Settings`) and camera profiles (`CameraProfiles`), or the
+    /// Adobe folder or Library when it isn't there. The user chooses the folders (RAW-334): a sandboxed app can't read them until then,
+    /// and inside the sandbox the Library it sees is its container's, so this one is found from the home folder itself.
+    nonisolated static var lightroomStartingDirectory: URL {
+        let library = AppSupport.realHomeDirectory.appending(path: "Library", directoryHint: .isDirectory)
+        let adobe = library.appending(path: "Application Support/Adobe", directoryHint: .isDirectory)
+        let cameraRaw = adobe.appending(path: "CameraRaw", directoryHint: .isDirectory)
+        return [cameraRaw, adobe].first { FileManager.default.fileExists(atPath: $0.path(percentEncoded: false)) } ?? library
+    }
+
     static let didChangeNotification = Notification.Name("PresetLibraryDidChange")
 
     let directory: URL

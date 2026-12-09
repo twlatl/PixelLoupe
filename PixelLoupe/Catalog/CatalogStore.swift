@@ -51,6 +51,10 @@ final class CatalogStore: NSObject {
     private var photosSavedObserver: NSObjectProtocol?
     /// Brings back edits other apps save to files sent with Photo ▸ Edit In (see ``ExternalEditMonitor``).
     private(set) lazy var externalEdits = ExternalEditMonitor(store: self)
+    /// Access to the folders the catalog's photos are in (see ``FolderAccess``).
+    private(set) lazy var folderAccess = FolderAccess(store: self)
+    /// Access to the package itself, when it was opened through a bookmark (Open Recent) or an open panel.
+    private var packageAccess: ScopedAccess?
 
     static let logger = Logger(subsystem: "net.pixegen.PixelLoupe", category: "Catalog")
 
@@ -102,7 +106,8 @@ final class CatalogStore: NSObject {
         }
     }
 
-    private init(packageURL: URL, info: CatalogInfo, inMemory: Bool) throws {
+    private init(packageURL: URL, info: CatalogInfo, inMemory: Bool, packageAccess: ScopedAccess? = nil) throws {
+        self.packageAccess = packageAccess
         self.packageURL = packageURL
         self.info = info
         self.viewState = CatalogViewState.load(from: packageURL)
@@ -132,6 +137,7 @@ final class CatalogStore: NSObject {
         container.viewContext.automaticallyMergesChangesFromParent = true
         container.viewContext.mergePolicy = NSMergePolicy.mergeByPropertyObjectTrump
         container.viewContext.undoManager = UndoManager()
+        if !inMemory { folderAccess.start() }
 
         NotificationCenter.default.addObserver(
             self, selector: #selector(viewContextObjectsDidChange(_:)),
@@ -170,6 +176,8 @@ final class CatalogStore: NSObject {
         if fileManager.fileExists(atPath: packageURL.path(percentEncoded: false)) {
             throw CatalogError.alreadyExists(packageURL)
         }
+        // The folder it's created in came from a save panel; access to the package lasts while it's open.
+        let packageAccess = ScopedAccess(url: packageURL.deletingLastPathComponent())
         if info.storageMode == .managed {
             guard let storageURL = info.storageURL else { throw CatalogError.missingStorageLocation }
             try fileManager.createDirectory(at: storageURL, withIntermediateDirectories: true)
@@ -178,7 +186,7 @@ final class CatalogStore: NSObject {
         try fileManager.createDirectory(at: CatalogPackage.thumbnailsURL(in: packageURL), withIntermediateDirectories: true)
         try writeInfo(info, to: packageURL)
         logger.info("Created catalog at \(packageURL.path(percentEncoded: false), privacy: .public)")
-        return try CatalogStore(packageURL: packageURL, info: info, inMemory: false)
+        return try CatalogStore(packageURL: packageURL, info: info, inMemory: false, packageAccess: packageAccess)
     }
 
     /// Closes the catalog and deletes its package, e.g. when an import into it is cancelled. The
@@ -188,10 +196,34 @@ final class CatalogStore: NSObject {
         let coordinator = container.persistentStoreCoordinator
         for store in coordinator.persistentStores { try? coordinator.remove(store) }
         try? FileManager.default.removeItem(at: packageURL)
+        stopAccessing()
+    }
+
+    /// Stops access to the package and the photos' folders, as the catalog's window closes (RAW-334).
+    func stopAccessing() {
+        folderAccess.stop()
+        packageAccess?.stop()
+        packageAccess = nil
+    }
+
+    /// Changes the catalog's info and writes it to the package.
+    func updateInfo(_ change: (inout CatalogInfo) -> Void) {
+        var info = info
+        change(&info)
+        guard info != self.info else { return }
+        self.info = info
+        do {
+            try Self.writeInfo(info, to: packageURL)
+        } catch {
+            Self.logger.error("Failed to save catalog info: \(error.localizedDescription, privacy: .public)")
+        }
     }
 
     /// Opens an existing catalog package.
+    /// `packageURL` may come from a bookmark (Open Recent) or an open panel: access through it starts before the package
+    /// is read, and lasts until the catalog closes.
     static func open(at packageURL: URL) throws -> CatalogStore {
+        let packageAccess = ScopedAccess(url: packageURL)
         let infoURL = CatalogPackage.infoURL(in: packageURL)
         guard let data = try? Data(contentsOf: infoURL) else { throw CatalogError.notACatalog(packageURL) }
         let info = try PropertyListDecoder().decode(CatalogInfo.self, from: data)
@@ -201,7 +233,7 @@ final class CatalogStore: NSObject {
         try FileManager.default.createDirectory(
             at: CatalogPackage.thumbnailsURL(in: packageURL), withIntermediateDirectories: true
         )
-        return try CatalogStore(packageURL: packageURL, info: info, inMemory: false)
+        return try CatalogStore(packageURL: packageURL, info: info, inMemory: false, packageAccess: packageAccess)
     }
 
     /// An in-memory catalog for tests and previews. Thumbnails go to `packageURL`.

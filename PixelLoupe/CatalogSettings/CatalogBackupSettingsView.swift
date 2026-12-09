@@ -153,5 +153,6 @@ struct CatalogBackupSettingsView: View {
         // The default folder is stored as no choice, so it follows the catalog if it moves.
         let defaultPath = CatalogSettings().backupFolder(forCatalogAt: store.packageURL).path(percentEncoded: false)
         settings.backupFolderPath = URL(filePath: path, directoryHint: .isDirectory).standardizedFileURL == URL(filePath: defaultPath, directoryHint: .isDirectory).standardizedFileURL ? nil : path
+        settings.backupFolderBookmark = settings.backupFolderPath == nil ? nil : SecurityScopedBookmark.make(for: url)
     }
 }

@@ -39,13 +39,13 @@ nonisolated enum CatalogBackup {
         /// `PRAGMA integrity_check` found problems in the copy; the copy was discarded.
         case integrityCheckFailed([String])
         case database(String)
-        case zip(Int32)
+        case zip(String)
 
         var errorDescription: String? {
             switch self {
             case .integrityCheckFailed: "The catalog failed its integrity check, so it wasn't backed up."
             case .database(let message): "The catalog couldn't be copied: \(message)"
-            case .zip(let status): "The backup couldn't be compressed (ditto exited with \(status))."
+            case .zip(let reason): "The backup couldn't be compressed. \(reason)"
             }
         }
 
@@ -158,7 +158,11 @@ nonisolated enum CatalogBackup {
 
         onPhase(.compressing)
         let zip = scratch.appending(path: name + ".zip")
-        try await ditto(["-c", "-k", "--sequesterRsrc", "--keepParent", copy.path(percentEncoded: false), zip.path(percentEncoded: false)])
+        do {
+            try ZipArchive.create(zip, containing: copy)
+        } catch {
+            throw Failure.zip(error.localizedDescription)
+        }
 
         // Only now does the backup appear in the folder, so a failed one never shows as a backup.
         try fileManager.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -248,18 +252,5 @@ nonisolated enum CatalogBackup {
         }
         sqlite3_busy_timeout(db, 5_000)
         return db
-    }
-
-    // MARK: - Zip
-
-    private static func ditto(_ arguments: [String]) async throws {
-        let process = Process()
-        process.executableURL = URL(filePath: "/usr/bin/ditto")
-        process.arguments = arguments
-        let status: Int32 = try await withCheckedThrowingContinuation { continuation in
-            process.terminationHandler = { continuation.resume(returning: $0.terminationStatus) }
-            do { try process.run() } catch { continuation.resume(throwing: error) }
-        }
-        guard status == 0 else { throw Failure.zip(status) }
     }
 }

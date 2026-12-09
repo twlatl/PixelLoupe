@@ -34,6 +34,8 @@ nonisolated struct ExportSettings: Codable, Equatable, Sendable {
     var destination = Destination.specificFolder
     /// The folder for `.specificFolder`.
     var folderPath = URL.picturesDirectory.path(percentEncoded: false)
+    /// A security-scoped bookmark to `folderPath` (RAW-334), so a sandboxed app can export there after a relaunch.
+    var folderBookmark: Data?
     var usesSubfolder = false
     var subfolderName = "Untitled Export"
     var existingFiles = ExistingFiles.ask
@@ -334,6 +336,28 @@ nonisolated struct ExportSettings: Codable, Equatable, Sendable {
 
     var afterExport = AfterExport.nothing
     var applicationPath: String?
+    /// A security-scoped bookmark to `applicationPath` (RAW-334).
+    var applicationBookmark: Data?
+
+    /// The folder for `.specificFolder`, through its bookmark.
+    var folderURL: URL { SecurityScopedBookmark.url(bookmark: folderBookmark, path: folderPath, isDirectory: true) }
+
+    /// The app for Open in Other Application, through its bookmark.
+    var applicationURL: URL? {
+        applicationPath.map { SecurityScopedBookmark.url(bookmark: applicationBookmark, path: $0, isDirectory: false) }
+    }
+
+    /// Chooses the export folder (from an open panel), with its bookmark.
+    mutating func setFolder(_ url: URL) {
+        folderPath = url.path(percentEncoded: false)
+        folderBookmark = SecurityScopedBookmark.make(for: url)
+    }
+
+    /// Chooses the app for Open in Other Application (from an open panel), with its bookmark.
+    mutating func setApplication(_ url: URL) {
+        applicationPath = url.path(percentEncoded: false)
+        applicationBookmark = SecurityScopedBookmark.make(for: url, readOnly: true)
+    }
 
     init() {}
 
@@ -345,6 +369,8 @@ nonisolated struct ExportSettings: Codable, Equatable, Sendable {
             if let decoded = try? container.decodeIfPresent(T.self, forKey: key) { value = decoded }
         }
         read(.destination, &destination); read(.folderPath, &folderPath); read(.usesSubfolder, &usesSubfolder)
+        folderBookmark = try? container.decodeIfPresent(Data.self, forKey: .folderBookmark)
+        applicationBookmark = try? container.decodeIfPresent(Data.self, forKey: .applicationBookmark)
         read(.subfolderName, &subfolderName); read(.existingFiles, &existingFiles)
         read(.renames, &renames); read(.namingTemplate, &namingTemplate); read(.customText, &customText)
         read(.startNumber, &startNumber); read(.extensionCase, &extensionCase)

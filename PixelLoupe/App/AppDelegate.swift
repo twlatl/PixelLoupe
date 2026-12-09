@@ -15,6 +15,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var keyboardShortcutsWindowController: KeyboardShortcutsWindowController?
 
     private static let lastCatalogKey = "LastCatalogPath"
+    /// A security-scoped bookmark to the last catalog (RAW-334), beside its path.
+    private static let lastCatalogBookmarkKey = "LastCatalogBookmark"
     /// Launch argument (`-PixelLoupeSkipRestore YES`) that starts at the welcome window, used by UI tests.
     private static let skipRestoreKey = "PixelLoupeSkipRestore"
     private static let logger = Logger(subsystem: "net.pixegen.PixelLoupe", category: "App")
@@ -38,14 +40,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSWorkspace.shared.notificationCenter.addObserver(
             self, selector: #selector(volumeDidMount(_:)), name: NSWorkspace.didMountNotification, object: nil)
 
-        let defaults = Defaults.store
-        if !defaults.bool(forKey: Self.skipRestoreKey),
-           let path = defaults.string(forKey: Self.lastCatalogKey),
-           FileManager.default.fileExists(atPath: path),
-           openCatalog(at: URL(filePath: path, directoryHint: .isDirectory), presentErrors: false) {
+        // Opening starts access through the bookmark before it looks for the catalog; one that's gone fails quietly.
+        if !Defaults.store.bool(forKey: Self.skipRestoreKey), let url = Self.lastCatalogURL(),
+           openCatalog(at: url, presentErrors: false) {
             return
         }
         showWelcome()
+    }
+
+    /// The catalog to reopen: through its bookmark, unless a path was passed on the command line (as UI tests do) or
+    /// it was remembered before bookmarks.
+    private static func lastCatalogURL() -> URL? {
+        let defaults = Defaults.store
+        let arguments = UserDefaults.standard.volatileDomain(forName: UserDefaults.argumentDomain)
+        if arguments[lastCatalogKey] == nil, let bookmark = defaults.data(forKey: lastCatalogBookmarkKey),
+           let resolved = SecurityScopedBookmark.resolve(bookmark) {
+            return resolved.url
+        }
+        return defaults.string(forKey: lastCatalogKey).map { URL(filePath: $0, directoryHint: .isDirectory) }
     }
 
     func application(_ application: NSApplication, open urls: [URL]) {
@@ -287,6 +299,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         catalogWindowController = controller
         controller.fillScreen()
         controller.showWindow(nil)
+        controller.requestFolderAccessIfNeeded()
         controller.restoreSecondaryWindow()
         if !pendingImportURLs.isEmpty {
             controller.showImportWindow(source: ImportWindowSource(urls: pendingImportURLs))
@@ -305,6 +318,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let arguments = UserDefaults.standard.volatileDomain(forName: UserDefaults.argumentDomain)
         guard arguments[Self.lastCatalogKey] == nil else { return }
         Defaults.store.set(store.packageURL.path(percentEncoded: false), forKey: Self.lastCatalogKey)
+        Defaults.store.set(SecurityScopedBookmark.make(for: store.packageURL), forKey: Self.lastCatalogBookmarkKey)
         RecentCatalogs.shared.noteOpened(store.packageURL, name: store.info.name)
     }
 

@@ -142,11 +142,7 @@ nonisolated final class DownloadedModel: @unchecked Sendable {
         var model = work.appending(path: name)
         try fileManager.moveItem(at: location, to: model)
         if model.pathExtension == "zip" {
-            let unzip = Process()
-            unzip.executableURL = URL(filePath: "/usr/bin/ditto")
-            unzip.arguments = ["-x", "-k", model.path, work.path]
-            try unzip.run()
-            unzip.waitUntilExit()
+            try ZipArchive.extract(model, into: work)
             guard let found = try fileManager.contentsOfDirectory(at: work, includingPropertiesForKeys: nil)
                 .first(where: { ["mlmodelc", "mlmodel", "mlpackage"].contains($0.pathExtension) }) else {
                 throw CocoaError(.fileReadCorruptFile)

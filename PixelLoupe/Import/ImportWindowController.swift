@@ -871,7 +871,47 @@ final class ImportWindowController: NSWindowController, NSWindowDelegate, NSTool
 
     // MARK: - Sources
 
+    /// Whether the app can read a source's folder or file now, starting access to its volume through a saved bookmark
+    /// if it needs one (RAW-334).
+    private static func canRead(_ url: URL) -> Bool {
+        func readable() -> Bool {
+            var isDirectory: ObjCBool = false
+            let path = url.path(percentEncoded: false)
+            guard FileManager.default.fileExists(atPath: path, isDirectory: &isDirectory) else { return false }
+            return isDirectory.boolValue ? AccessRequest.canRead(url) : FileManager.default.isReadableFile(atPath: path)
+        }
+        if readable() { return true }
+        guard let volume = VolumeAccess.volume(containing: url), VolumeAccess.shared.startAccessing(volume) else { return false }
+        return readable()
+    }
+
+    /// In the App Sandbox, a card, drive or folder the user hasn't given the app yet: asks for it (the whole volume, for
+    /// one that isn't the startup disk, so a card is asked for only once), then shows it.
+    private func requestAccess(to url: URL, for source: Source) {
+        currentSource = source
+        currentSourceTitle = source.title
+        let volume = VolumeAccess.volume(containing: url)
+        let target = volume ?? url
+        let name = FileManager.default.displayName(atPath: target.path(percentEncoded: false))
+        showMessage("PixelLoupe needs permission to read “\(name)”.")
+        Task { [weak self] in
+            guard let self else { return }
+            let message = volume == nil
+                ? "Choose “\(name)” to import photos from it."
+                : "Choose “\(name)” to import photos from it. You won’t be asked again for this card or drive."
+            guard let granted = await AccessRequest.folder(target, message: message, in: window), currentSource == source else { return }
+            if let volume, SecurityScopedBookmark.url(volume, isWithin: granted) { VolumeAccess.shared.remember(volume) }
+            guard source.urls.allSatisfy(Self.canRead) else { return }
+            sources.reload(extra: source)
+            scan(source)
+        }
+    }
+
     private func scan(_ source: Source) {
+        if FolderAccess.isSandboxed, !source.isDevice, let unreadable = source.urls.first(where: { !Self.canRead($0) }) {
+            requestAccess(to: unreadable, for: source)
+            return
+        }
         currentSource = source
         currentSourceTitle = source.title
         // A card's or a device's photos are copied: added in place, they'd be gone once it's ejected.
