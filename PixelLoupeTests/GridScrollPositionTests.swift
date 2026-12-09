@@ -10,6 +10,7 @@ struct GridScrollPositionTests {
     private struct Grid {
         let directory: TemporaryDirectory
         let controller: CatalogWindowController
+        let window: NSWindow
         let collectionView: NSCollectionView
         var clipView: NSClipView { collectionView.enclosingScrollView!.contentView }
 
@@ -48,17 +49,21 @@ struct GridScrollPositionTests {
         }
         try store.viewContext.save()
         let controller = CatalogWindowController(store: store)
-        controller.showWindow(nil)
-        controller.window?.setFrame(NSRect(x: 0, y: 0, width: 1500, height: 900), display: true)
-        controller.window?.layoutIfNeeded()
-        let collectionView = try #require(controller.window?.contentView?.descendants
+        // Not the controller's own window, which macOS would shrink to fit CI's small screen: with less room, a
+        // photo low in view can't stay both whole and at its height.
+        let window = TestWindow(contentViewController: controller.rootViewController)
+        window.isReleasedWhenClosed = false
+        window.setContentSize(NSSize(width: 1500, height: 900))
+        window.makeKeyAndOrderFront(nil)
+        window.layoutIfNeeded()
+        let collectionView = try #require(window.contentView?.descendants
             .first { $0.accessibilityIdentifier() == "photoGrid" } as? NSCollectionView)
-        return Grid(directory: directory, controller: controller, collectionView: collectionView)
+        return Grid(directory: directory, controller: controller, window: window, collectionView: collectionView)
     }
 
     private func toggleSidebars(in grid: Grid) async throws {
         #expect(grid.controller.perform(.toggleSidebars))
-        grid.controller.window?.layoutIfNeeded()
+        grid.window.layoutIfNeeded()
         // The grid looks once more after the layout pass.
         try await Task.sleep(for: .milliseconds(50))
     }
@@ -71,7 +76,7 @@ struct GridScrollPositionTests {
         Defaults.store.set(true, forKey: key)
 
         let grid = try grid(of: 400)
-        defer { grid.controller.close(); _ = grid.directory }
+        defer { grid.window.close(); grid.controller.close(); _ = grid.directory }
         let index = 200
         grid.controller.state.selectedPhotoIDs = [grid.controller.state.photoOrder[index]]
         try grid.scroll(item: index, to: offset)
@@ -96,7 +101,7 @@ struct GridScrollPositionTests {
         Defaults.store.set(true, forKey: key)
 
         let grid = try grid(of: 400)
-        defer { grid.controller.close(); _ = grid.directory }
+        defer { grid.window.close(); grid.controller.close(); _ = grid.directory }
         grid.controller.state.selectedPhotoIDs = [grid.controller.state.photoOrder[0]]
         try grid.scroll(item: 100, to: 0)
         let origin = grid.clipView.bounds.origin
