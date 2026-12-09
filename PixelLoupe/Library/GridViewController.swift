@@ -54,7 +54,8 @@ final class GridViewController: NSViewController, NSCollectionViewDelegate, NSFe
         collectionView.register(PhotoGridItem.self, forItemWithIdentifier: PhotoGridItem.identifier)
         collectionView.setAccessibilityIdentifier("photoGrid")
 
-        let scrollView = NSScrollView()
+        let scrollView = GridScrollView()
+        scrollView.onWidthWillChange = { [weak self] in self?.holdSelectionPosition() }
         scrollView.documentView = collectionView
         scrollView.hasVerticalScroller = true
         scrollView.autohidesScrollers = true
@@ -78,6 +79,8 @@ final class GridViewController: NSViewController, NSCollectionViewDelegate, NSFe
         view = matte
     }
 
+    /// Where the active photo sat in view before the grid's width began changing (RAW-341).
+    private var heldPosition: (photoID: NSManagedObjectID, offset: CGFloat, wasWhollyVisible: Bool)?
     private var hasAppeared = false
     /// The source the grid last showed, to tell switching to another from re-fetching this one (RAW-259).
     private var shownScope: LibraryFilter.Scope?
@@ -490,6 +493,58 @@ final class GridViewController: NSViewController, NSCollectionViewDelegate, NSFe
     /// The row width follows the window, the sidebars and the scroller, and the cells follow the row.
     @objc private func gridWidthDidChange(_ notification: Notification) {
         updateItemSize()
+        guard heldPosition != nil else { return }
+        restoreSelectionPosition()
+        // And once the layout pass this resize is part of has finished.
+        DispatchQueue.main.async { [weak self] in
+            self?.restoreSelectionPosition()
+            self?.heldPosition = nil
+        }
+    }
+
+    /// Notes where the active photo is, if it's in view, so it can be put back there after the reflow (RAW-341).
+    /// The catalog's restored photo has its own pin, which centres it instead.
+    private func holdSelectionPosition() {
+        guard heldPosition == nil, restoredSelectionPin.photoID == nil,
+              let photoID = state.selectedPhotoIDs.first, let indexPath = dataSource?.indexPath(for: photoID),
+              let clipView = collectionView.enclosingScrollView?.contentView,
+              let frame = collectionView.layoutAttributesForItem(at: indexPath)?.frame else { return }
+        let visible = visibleArea(of: clipView)
+        guard frame.maxY > visible.minY, frame.minY < visible.maxY else { return }
+        heldPosition = (photoID, frame.minY - clipView.bounds.minY,
+                        frame.minY >= visible.minY && frame.maxY <= visible.maxY)
+    }
+
+    /// Scrolls so the held photo is as far down the view as it was before, and still whole if it was.
+    private func restoreSelectionPosition() {
+        guard let held = heldPosition, let indexPath = dataSource.indexPath(for: held.photoID),
+              let scrollView = collectionView.enclosingScrollView else { return }
+        // The reflow first, so the item's frame and the grid's height are the new ones.
+        collectionView.layoutSubtreeIfNeeded()
+        guard let frame = collectionView.layoutAttributesForItem(at: indexPath)?.frame else { return }
+        let clipView = scrollView.contentView
+        var bounds = clipView.bounds
+        bounds.origin.y = frame.minY - held.offset
+        if held.wasWhollyVisible {
+            // Cells change size with the width, so one near the bottom could otherwise end up cut off.
+            let visible = visibleArea(of: clipView)
+            let inset = visible.minY - clipView.bounds.minY
+            bounds.origin.y = max(bounds.origin.y, frame.maxY - visible.height - inset)
+            bounds.origin.y = min(bounds.origin.y, frame.minY - inset)
+        }
+        let origin = clipView.constrainBoundsRect(bounds).origin
+        guard origin != clipView.bounds.origin else { return }
+        clipView.scroll(to: origin)
+        scrollView.reflectScrolledClipView(clipView)
+    }
+
+    /// The part of the clip view not covered by the toolbar or other insets.
+    private func visibleArea(of clipView: NSClipView) -> NSRect {
+        let insets = clipView.contentInsets
+        var area = clipView.bounds
+        area.origin.y += insets.top
+        area.size.height -= insets.top + insets.bottom
+        return area
     }
 
     // MARK: - Selection

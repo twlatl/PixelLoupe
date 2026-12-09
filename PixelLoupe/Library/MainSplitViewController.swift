@@ -161,7 +161,7 @@ final class MainSplitViewController: NSSplitViewController {
         get { Defaults.store.object(forKey: Self.inspectorVisibleKey) as? Bool ?? true }
         set {
             Defaults.store.set(newValue, forKey: Self.inspectorVisibleKey)
-            inspectorItem?.animator().isCollapsed = !newValue
+            inspectorItem?.isCollapsed = !newValue
         }
     }
 
@@ -169,12 +169,17 @@ final class MainSplitViewController: NSSplitViewController {
 
     /// Photo ▸ Add Keywords: shows the right sidebar (in Library) and the cursor in Keywords.
     func addKeywords() {
-        if !isRightSidebarVisible {
-            isRightSidebarVisible = true
-            inspectorItem?.isCollapsed = false
-        }
+        if !isRightSidebarVisible { isRightSidebarVisible = true }
         view.layoutSubtreeIfNeeded()
         inspector.focusKeywords()
+    }
+
+    // The sidebars open and close at once, as in Lightroom, rather than sliding: a slide reflows the grid at every
+    // step, so its photos hop from column to column until it ends (RAW-341).
+
+    /// The toolbar's left-sidebar button and View ▸ Toggle Sidebar.
+    override func toggleSidebar(_ sender: Any?) {
+        sidebarItem?.isCollapsed.toggle()
     }
 
     /// The toolbar's right-sidebar button, in any module.
@@ -185,7 +190,7 @@ final class MainSplitViewController: NSSplitViewController {
     /// Tab: hides both sidebars, or shows both when either is hidden (as in Lightroom).
     func toggleSidebars() {
         let show = !(isSidebarVisible && isRightSidebarVisible)
-        sidebarItem?.animator().isCollapsed = !show
+        sidebarItem?.isCollapsed = !show
         isRightSidebarVisible = show
     }
 }
