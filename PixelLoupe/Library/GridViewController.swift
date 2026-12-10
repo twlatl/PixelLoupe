@@ -247,7 +247,7 @@ final class GridViewController: NSViewController, NSCollectionViewDelegate, NSFe
         guard let section = dataSource.snapshot().sectionIdentifiers.dropFirst(index).first,
               let state = Self.publishState(forSection: section), let groups = publishGroups else { return }
         let orphans = state == .deleted && groups.deletedFromCatalog > 0
-            ? "\(groups.deletedFromCatalog.formatted()) no longer in the catalog" : nil
+            ? String(localized: "\(groups.deletedFromCatalog.formatted()) no longer in the catalog") : nil
         header.show(state, count: groups.count(of: state), isCollapsed: collapsedPublishGroups.contains(state), note: orphans)
         header.onToggle = { [weak self] in self?.togglePublishGroup(state) }
     }
@@ -355,7 +355,7 @@ final class GridViewController: NSViewController, NSCollectionViewDelegate, NSFe
         guard !moving.isEmpty else { return false }
         var shown = CustomOrder.moved(moving, to: indexPath.item, in: current)
         if !state.filter.ascending { shown.reverse() }
-        editing.performUndoable("Reorder Photos") { collection.customOrder = shown }
+        editing.performUndoable(String(localized: "Reorder Photos")) { collection.customOrder = shown }
         draggedIndexPaths = []
         refetch()
         return true
@@ -621,18 +621,18 @@ final class GridViewController: NSViewController, NSCollectionViewDelegate, NSFe
         let menu = NSMenu()
 
         let ratings = Set(photos.map(\.rating))
-        let ratingMenu = NSMenu(title: "Rating")
+        let ratingMenu = NSMenu(title: String(localized: "Rating"))
         for item in RatingFormatter.ratingItems(target: self) {
             if item.action == #selector(setRatingFromMenu(_:)) { item.state = ratings == [Int16(item.tag)] ? .on : .off }
             ratingMenu.addItem(item)
         }
-        let ratingItem = NSMenuItem(title: "Rating", action: nil, keyEquivalent: "")
+        let ratingItem = NSMenuItem(title: String(localized: "Rating"), action: nil, keyEquivalent: "")
         ratingItem.submenu = ratingMenu
         menu.addItem(ratingItem)
 
         let flags = Set(photos.map(\.photoFlag))
         let labels = Set(photos.map(\.label))
-        let labelMenu = NSMenu(title: "Color Label")
+        let labelMenu = NSMenu(title: String(localized: "Color Label"))
         for label in ColorLabel.allCases {
             let item = NSMenuItem(title: label.title, action: #selector(setColorLabelFromMenu(_:)), keyEquivalent: "")
             item.tag = Int(label.rawValue)
@@ -644,7 +644,7 @@ final class GridViewController: NSViewController, NSCollectionViewDelegate, NSFe
             }
             labelMenu.addItem(item)
         }
-        let labelItem = NSMenuItem(title: "Color Label", action: nil, keyEquivalent: "")
+        let labelItem = NSMenuItem(title: String(localized: "Color Label"), action: nil, keyEquivalent: "")
         labelItem.submenu = labelMenu
         menu.addItem(labelItem)
 
@@ -655,26 +655,26 @@ final class GridViewController: NSViewController, NSCollectionViewDelegate, NSFe
         }
 
         menu.addItem(.separator())
-        menu.addItem(NSMenuItem(title: "Create Virtual Copy", action: #selector(PixelLoupeActions.createVirtualCopy(_:)), keyEquivalent: ""))
+        menu.addItem(NSMenuItem(title: String(localized: "Create Virtual Copy"), action: #selector(PixelLoupeActions.createVirtualCopy(_:)), keyEquivalent: ""))
         if photos.count == 1, photos[0].isVirtualCopy {
-            menu.addItem(NSMenuItem(title: "Set Copy as Master", action: #selector(PixelLoupeActions.setCopyAsMaster(_:)), keyEquivalent: ""))
+            menu.addItem(NSMenuItem(title: String(localized: "Set Copy as Master"), action: #selector(PixelLoupeActions.setCopyAsMaster(_:)), keyEquivalent: ""))
         }
         // Handled by the catalog window, like Photo ▸ Photo Merge.
         menu.addItem(MainMenu.photoMergeItem())
         menu.addItem(MainMenu.editInItem())
         menu.addItem(.separator())
         // Handled by the catalog window: the cursor goes to the right sidebar's Keywords field.
-        menu.addItem(NSMenuItem(title: "Add Keywords…", action: #selector(PixelLoupeActions.addKeywords(_:)), keyEquivalent: ""))
+        menu.addItem(NSMenuItem(title: String(localized: "Add Keywords…"), action: #selector(PixelLoupeActions.addKeywords(_:)), keyEquivalent: ""))
         let tagPaths = Set(photos.flatMap(\.tagPaths)).sorted { $0.localizedStandardCompare($1) == .orderedAscending }
         if !tagPaths.isEmpty {
-            let removeMenu = NSMenu(title: "Remove Keyword")
+            let removeMenu = NSMenu(title: String(localized: "Remove Keyword"))
             for path in tagPaths {
                 let item = NSMenuItem(title: path, action: #selector(removeTag(_:)), keyEquivalent: "")
                 item.representedObject = path
                 item.target = self
                 removeMenu.addItem(item)
             }
-            let removeItem = NSMenuItem(title: "Remove Keyword", action: nil, keyEquivalent: "")
+            let removeItem = NSMenuItem(title: String(localized: "Remove Keyword"), action: nil, keyEquivalent: "")
             removeItem.submenu = removeMenu
             menu.addItem(removeItem)
         }
@@ -682,23 +682,23 @@ final class GridViewController: NSViewController, NSCollectionViewDelegate, NSFe
         menu.addItem(.separator())
         // Collections, handled by the catalog window.
         if let windowController = view.window?.windowController as? CatalogWindowController {
-            let add = NSMenuItem(title: "Add to Collection", action: nil, keyEquivalent: "")
+            let add = NSMenuItem(title: String(localized: "Add to Collection"), action: nil, keyEquivalent: "")
             add.submenu = windowController.addToCollectionMenu()
             menu.addItem(add)
             if windowController.isShowingCollection {
-                menu.addItem(NSMenuItem(title: "Remove from Collection", action: #selector(PixelLoupeActions.removeFromCollection(_:)), keyEquivalent: ""))
+                menu.addItem(NSMenuItem(title: String(localized: "Remove from Collection"), action: #selector(PixelLoupeActions.removeFromCollection(_:)), keyEquivalent: ""))
             }
             let services = windowController.addToPublishServiceMenu()
             if !services.items.isEmpty {
-                let publish = NSMenuItem(title: "Add to Publish Service", action: nil, keyEquivalent: "")
+                let publish = NSMenuItem(title: String(localized: "Add to Publish Service"), action: nil, keyEquivalent: "")
                 publish.submenu = services
                 menu.addItem(publish)
             }
             if state.filter.scope.publishServiceID != nil {
-                menu.addItem(NSMenuItem(title: state.filter.scope.publishAlbumID == nil ? "Remove from Publish Service" : "Remove from Album", action: #selector(PixelLoupeActions.removeFromPublishService(_:)),
+                menu.addItem(NSMenuItem(title: state.filter.scope.publishAlbumID == nil ? String(localized: "Remove from Publish Service") : String(localized: "Remove from Album"), action: #selector(PixelLoupeActions.removeFromPublishService(_:)),
                                         keyEquivalent: ""))
             }
-            let develop = NSMenuItem(title: "Develop Settings", action: nil, keyEquivalent: "")
+            let develop = NSMenuItem(title: String(localized: "Develop Settings"), action: nil, keyEquivalent: "")
             develop.submenu = windowController.developSettingsMenu(clickedPhoto: clickedPhoto)
             develop.setAccessibilityIdentifier("contextDevelopSettings")
             menu.addItem(develop)
@@ -706,17 +706,17 @@ final class GridViewController: NSViewController, NSCollectionViewDelegate, NSFe
 
         menu.addItem(.separator())
         // Handled (and confirmed) by the catalog window, like Photo ▸ Remove Photo.
-        let remove = NSMenuItem(title: "Remove Photo…", action: #selector(PixelLoupeActions.removePhoto(_:)), keyEquivalent: "")
+        let remove = NSMenuItem(title: String(localized: "Remove Photo…"), action: #selector(PixelLoupeActions.removePhoto(_:)), keyEquivalent: "")
         remove.setAccessibilityIdentifier("contextRemovePhoto")
         menu.addItem(remove)
-        let reveal = NSMenuItem(title: "Show in Finder", action: #selector(revealInFinder(_:)), keyEquivalent: "")
+        let reveal = NSMenuItem(title: String(localized: "Show in Finder"), action: #selector(revealInFinder(_:)), keyEquivalent: "")
         reveal.target = self
         menu.addItem(reveal)
         // Only on a photo whose file can't be found; handled by the catalog window, like Photo ▸ Locate
         // Missing Photo…, for the photo clicked rather than the first missing one selected.
         if let clickedPhoto, let photo = try? store.viewContext.existingObject(with: clickedPhoto) as? Photo,
            store.availability.isMissing(photo.id) {
-            let locate = NSMenuItem(title: "Locate Missing Photo…", action: #selector(PixelLoupeActions.locateMissingPhoto(_:)), keyEquivalent: "")
+            let locate = NSMenuItem(title: String(localized: "Locate Missing Photo…"), action: #selector(PixelLoupeActions.locateMissingPhoto(_:)), keyEquivalent: "")
             locate.representedObject = clickedPhoto
             locate.setAccessibilityIdentifier("contextLocateMissingPhoto")
             menu.addItem(locate)
@@ -746,7 +746,7 @@ final class GridViewController: NSViewController, NSCollectionViewDelegate, NSFe
 
     @objc private func removeTag(_ sender: NSMenuItem) {
         guard let path = sender.representedObject as? String else { return }
-        edit(actionName: "Remove Keyword") { photo in
+        edit(actionName: String(localized: "Remove Keyword")) { photo in
             for tag in photo.tags where tag.displayPath == path { photo.tags.remove(tag) }
         }
     }

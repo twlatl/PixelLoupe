@@ -12,7 +12,7 @@ final class RecentCatalogsListView: NSView, NSTableViewDataSource, NSTableViewDe
     private let recents: RecentCatalogs
     private(set) var entries: [RecentCatalogs.Entry] = []
     let tableView = NSTableView()
-    private let clearButton = NSButton(title: "Clear Menu", target: nil, action: #selector(PixelLoupeActions.clearRecentCatalogs(_:)))
+    private let clearButton = NSButton(title: String(localized: "Clear Menu"), target: nil, action: #selector(PixelLoupeActions.clearRecentCatalogs(_:)))
     private var heightConstraint: NSLayoutConstraint!
     /// The catalog last clicked, for `openRecentCatalog(_:)`.
     private(set) var recentCatalogURL: URL?
@@ -33,7 +33,7 @@ final class RecentCatalogsListView: NSView, NSTableViewDataSource, NSTableViewDe
         box.translatesAutoresizingMaskIntoConstraints = false
         addSubview(box)
 
-        let header = NSTextField(labelWithString: "Recent Catalogs")
+        let header = NSTextField(labelWithString: String(localized: "Recent Catalogs"))
         header.font = .systemFont(ofSize: NSFont.smallSystemFontSize, weight: .semibold)
         header.textColor = .secondaryLabelColor
 
@@ -48,7 +48,7 @@ final class RecentCatalogsListView: NSView, NSTableViewDataSource, NSTableViewDe
         tableView.delegate = self
         tableView.target = self
         tableView.action = #selector(rowClicked(_:))
-        tableView.setAccessibilityLabel("Recent Catalogs")
+        tableView.setAccessibilityLabel(String(localized: "Recent Catalogs"))
         tableView.setAccessibilityIdentifier("recentCatalogsList")
 
         let scroll = NSScrollView()
@@ -197,7 +197,7 @@ final class RecentCatalogCell: NSTableCellView {
         thumbnail.image = RecentCatalogPreviews.image(for: entry) { [weak self] preview in
             if self?.path == entry.path { self?.thumbnail.image = preview }
         }
-        setAccessibilityLabel([entry.name, entry.displayFolder, date.stringValue, entry.isAvailable ? nil : "unavailable"]
+        setAccessibilityLabel([entry.name, entry.displayFolder, date.stringValue, entry.isAvailable ? nil : String(localized: "unavailable")]
             .compactMap { $0 }.joined(separator: ", "))
     }
 

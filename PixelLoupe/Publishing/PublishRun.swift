@@ -150,7 +150,7 @@ enum PublishRun {
         for (index, entry) in toPublish.enumerated() {
             guard let photo = entry.photo else { continue }
             if photo.isVideo {
-                entry.lastError = "Videos can’t be published yet."
+                entry.lastError = String(localized: "Videos can’t be published yet.")
                 failures.append("\(photo.fileName): \(entry.lastError!)")
                 continue
             }

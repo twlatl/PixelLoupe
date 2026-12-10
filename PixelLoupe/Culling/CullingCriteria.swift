@@ -71,12 +71,12 @@ nonisolated struct CullingCriteria: Equatable, Codable, Sendable {
 
         var title: String {
             switch self {
-            case .subjectFocus: "Subject Focus"
-            case .eyeFocus: "Eye Focus"
-            case .eyesOpen: "Eyes Open"
-            case .exposureIssues: "Exposure Issues"
-            case .misfires: "Misfires"
-            case .documents: "Documents"
+            case .subjectFocus: String(localized: "Subject Focus")
+            case .eyeFocus: String(localized: "Eye Focus")
+            case .eyesOpen: String(localized: "Eyes Open")
+            case .exposureIssues: String(localized: "Exposure Issues")
+            case .misfires: String(localized: "Misfires")
+            case .documents: String(localized: "Documents")
             }
         }
     }

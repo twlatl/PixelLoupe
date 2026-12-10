@@ -84,10 +84,10 @@ extension CatalogWindowController {
     private func askForMissingApplication(_ target: EditInTarget, settings: ExternalEditorSettings) {
         guard let window else { return }
         let alert = NSAlert()
-        alert.messageText = "“\(settings.applicationName ?? "The external editor")” can’t be found."
-        alert.informativeText = "Choose the application to edit photos in. You can also change it in Settings ▸ External Editing."
-        alert.addButton(withTitle: "Choose Application…")
-        alert.addButton(withTitle: "Cancel")
+        alert.messageText = String(localized: "“\(settings.applicationName ?? "The external editor")” can’t be found.")
+        alert.informativeText = String(localized: "Choose the application to edit photos in. You can also change it in Settings ▸ External Editing.")
+        alert.addButton(withTitle: String(localized: "Choose Application…"))
+        alert.addButton(withTitle: String(localized: "Cancel"))
         alert.beginSheetModal(for: window) { [weak self] response in
             guard response == .alertFirstButtonReturn, let self else { return }
             ExternalApplicationChooser.choose(current: nil, attachedTo: window) { [weak self] path in
@@ -145,7 +145,7 @@ extension CatalogWindowController {
             }
             if !result.failures.isEmpty, let window {
                 let alert = NSAlert()
-                alert.messageText = "\(result.failures.count) photo\(result.failures.count == 1 ? "" : "s") couldn’t be prepared for editing."
+                alert.messageText = String(localized: "\(result.failures.count) photos couldn’t be prepared for editing.")
                 alert.informativeText = result.failures.prefix(10).joined(separator: "\n") + (result.failures.count > 10 ? "\n…" : "")
                 alert.beginSheetModal(for: window, completionHandler: nil)
             }
@@ -159,7 +159,7 @@ extension CatalogWindowController {
             } catch {
                 guard let window = self?.window else { return }
                 let alert = NSAlert()
-                alert.messageText = "“\(FileManager.default.displayName(atPath: applicationURL.path(percentEncoded: false)))” couldn’t open the photos."
+                alert.messageText = String(localized: "“\(FileManager.default.displayName(atPath: applicationURL.path(percentEncoded: false)))” couldn’t open the photos.")
                 alert.informativeText = error.localizedDescription
                 alert.beginSheetModal(for: window, completionHandler: nil)
             }

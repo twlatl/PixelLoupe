@@ -81,7 +81,7 @@ final class MaskOverlayView: NSView {
         super.init(frame: frameRect)
         setAccessibilityElement(true)
         setAccessibilityRole(.group)
-        setAccessibilityLabel("Mask handles")
+        setAccessibilityLabel(String(localized: "Mask handles"))
         setAccessibilityIdentifier("maskOverlay")
         addTrackingArea(NSTrackingArea(
             rect: .zero, options: [.mouseMoved, .mouseEnteredAndExited, .cursorUpdate, .activeInKeyWindow, .inVisibleRect], owner: self
@@ -232,7 +232,7 @@ final class MaskOverlayView: NSView {
             draw("arrowtriangle.right.fill", at: CGPoint(x: rect.maxX - 4.5, y: rect.midY), pointSize: 6, weight: .regular)
             return true
         }
-        image.accessibilityDescription = "Zoom"
+        image.accessibilityDescription = String(localized: "Zoom")
         return NSCursor(image: image, hotSpot: NSPoint(x: size.width / 2, y: size.height / 2))
     }()
 
@@ -376,7 +376,7 @@ final class MaskOverlayView: NSView {
             adjustment.beginRefinement(brush.stroke(at: start, erasing: erasing))
             drag = .refine(last: start, isErasing: erasing)
             self.adjustment = adjustment
-            onChange?(adjustment, false, erasing ? "Erase" : "Brush Stroke")
+            onChange?(adjustment, false, erasing ? String(localized: "Erase") : String(localized: "Brush Stroke"))
             return
         }
         if let index = brushComponent, case .brush(var brush) = adjustment.components[index].shape {
@@ -490,14 +490,14 @@ final class MaskOverlayView: NSView {
                 self.drag = .refine(last: next, isErasing: isErasing)
             }
             self.adjustment = adjustment
-            onChange?(adjustment, isFinal, isErasing ? "Erase" : "Brush Stroke")
+            onChange?(adjustment, isFinal, isErasing ? String(localized: "Erase") : String(localized: "Brush Stroke"))
             return
         }
         self.adjustment = adjustment
-        onChange?(adjustment, isFinal, "Move Mask")
+        onChange?(adjustment, isFinal, String(localized: "Move Mask"))
     }
 
     private func strokeActionName(_ brush: PhotoAdjustments.BrushMask) -> String {
-        brush.strokes.last?.isErasing == true ? "Erase" : "Brush Stroke"
+        brush.strokes.last?.isErasing == true ? String(localized: "Erase") : String(localized: "Brush Stroke")
     }
 }

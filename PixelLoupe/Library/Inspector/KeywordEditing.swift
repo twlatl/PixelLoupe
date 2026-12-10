@@ -13,8 +13,8 @@ struct KeywordEditing {
 
         var errorDescription: String? {
             switch self {
-            case .emptyName: "A keyword needs a name."
-            case .duplicate(let name): "There is already a keyword named “\(name)” in the same place."
+            case .emptyName: String(localized: "A keyword needs a name.")
+            case .duplicate(let name): String(localized: "There is already a keyword named “\(name)” in the same place.")
             }
         }
     }
@@ -26,7 +26,7 @@ struct KeywordEditing {
         guard !name.isEmpty else { throw Failure.emptyName }
         guard Tag.child(named: name, of: parent, in: context) == nil else { throw Failure.duplicate(name) }
         let tag = Tag.makeChild(named: name, of: parent, in: context)
-        commit("Create Keyword")
+        commit(String(localized: "Create Keyword"))
         return tag
     }
 
@@ -36,13 +36,13 @@ struct KeywordEditing {
         if let sibling = Tag.child(named: name, of: tag.parent, in: context), sibling !== tag { throw Failure.duplicate(name) }
         tag.name = name
         tag.refreshPath()
-        commit("Rename Keyword")
+        commit(String(localized: "Rename Keyword"))
     }
 
     /// Deletes the keyword and the keywords inside it. Photos keep everything else.
     func delete(_ tag: Tag) {
         context.delete(tag)
-        commit("Delete Keyword")
+        commit(String(localized: "Delete Keyword"))
     }
 
     func update(_ tag: Tag, synonyms: [String], includeOnExport: Bool, includeParents: Bool, includeSynonyms: Bool, isPerson: Bool) {
@@ -51,7 +51,7 @@ struct KeywordEditing {
         tag.includeParents = includeParents
         tag.includeSynonyms = includeSynonyms
         tag.isPerson = isPerson
-        commit("Edit Keyword")
+        commit(String(localized: "Edit Keyword"))
     }
 
     private func commit(_ actionName: String) {

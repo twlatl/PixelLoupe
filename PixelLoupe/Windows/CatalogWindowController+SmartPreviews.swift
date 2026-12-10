@@ -15,11 +15,11 @@ extension CatalogWindowController {
         guard let first = photos.first, let window else { return }
         let alert = NSAlert()
         alert.messageText = photos.count == 1
-            ? "Discard the Standard preview of “\(first.fileName)”?"
-            : "Discard the Standard previews of \(photos.count.formatted()) photos?"
-        alert.informativeText = "The originals and their edits aren’t affected. You can build them again with Library ▸ Previews ▸ Build Standard Previews."
-        alert.addButton(withTitle: "Discard")
-        alert.addButton(withTitle: "Cancel")
+            ? String(localized: "Discard the Standard preview of “\(first.fileName)”?")
+            : String(localized: "Discard the Standard previews of \(photos.count) photos?")
+        alert.informativeText = String(localized: "The originals and their edits aren’t affected. You can build them again with Library ▸ Previews ▸ Build Standard Previews.")
+        alert.addButton(withTitle: String(localized: "Discard"))
+        alert.addButton(withTitle: String(localized: "Cancel"))
         alert.beginSheetModal(for: window) { [weak self] response in
             guard response == .alertFirstButtonReturn else { return }
             self?.store.standardPreviews.discard(photos.map(\.id))
@@ -37,11 +37,11 @@ extension CatalogWindowController {
         guard let first = photos.first, let window else { return }
         let alert = NSAlert()
         alert.messageText = photos.count == 1
-            ? "Discard the Smart Preview of “\(first.fileName)”?"
-            : "Discard the Smart Previews of \(photos.count.formatted()) photos?"
-        alert.informativeText = "The originals and their edits aren’t affected. While an original is missing, its photo can only be edited with a Smart Preview."
-        alert.addButton(withTitle: "Discard")
-        alert.addButton(withTitle: "Cancel")
+            ? String(localized: "Discard the Smart Preview of “\(first.fileName)”?")
+            : String(localized: "Discard the Smart Previews of \(photos.count) photos?")
+        alert.informativeText = String(localized: "The originals and their edits aren’t affected. While an original is missing, its photo can only be edited with a Smart Preview.")
+        alert.addButton(withTitle: String(localized: "Discard"))
+        alert.addButton(withTitle: String(localized: "Cancel"))
         alert.beginSheetModal(for: window) { [weak self] response in
             guard response == .alertFirstButtonReturn else { return }
             self?.store.smartPreviews.discard(photos)

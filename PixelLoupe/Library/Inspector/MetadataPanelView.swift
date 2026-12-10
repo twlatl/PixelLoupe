@@ -11,7 +11,7 @@ final class MetadataPanelView: NSView, NSTextFieldDelegate {
     private var controls: [MetadataField.ID: [NSControl]] = [:]
     private var actionButtons: [NSButton] = []
     private var content: NSView?
-    private static let mixed = "‹mixed›"
+    private static let mixed = String(localized: "‹mixed›")
 
     override init(frame: NSRect) {
         super.init(frame: frame)
@@ -101,9 +101,9 @@ final class MetadataPanelView: NSView, NSTextFieldDelegate {
         button.action = #selector(actionClicked(_:))
         button.tag = actionTag(action)
         let title = switch action {
-        case .showFolder: "Show Folder in Library"
-        case .revealInFinder: "Show in Finder"
-        case .openMap: "Show on Map"
+        case .showFolder: String(localized: "Show Folder in Library")
+        case .revealInFinder: String(localized: "Show in Finder")
+        case .openMap: String(localized: "Show on Map")
         }
         button.toolTip = title
         button.setAccessibilityLabel(title)

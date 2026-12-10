@@ -7,7 +7,7 @@ import Foundation
 /// The tree is small (hundreds of keywords), so it is made in one go; the assignments (tens of
 /// thousands) are then added in batches, a batch of photos fetched at a time.
 nonisolated final class LightroomKeywordsPhase: LightroomImportPhase {
-    let title = "Importing keywords"
+    let title = String(localized: "Importing keywords")
 
     private static let batchSize = 2_000
 
@@ -58,7 +58,7 @@ nonisolated final class LightroomKeywordsPhase: LightroomImportPhase {
     }
 
     func finish(_ context: LightroomImportContext) async throws {
-        context.report.addImported("Keyword assignments", count: assigned)
+        context.report.addImported(String(localized: "Keyword assignments"), count: assigned)
     }
 
     // MARK: - The tree
@@ -94,6 +94,6 @@ nonisolated final class LightroomKeywordsPhase: LightroomImportPhase {
         }
         tagIDs = ids
         context.keywordObjectIDs = ids
-        context.report.addImported("Keywords", count: ids.count)
+        context.report.addImported(String(localized: "Keywords"), count: ids.count)
     }
 }

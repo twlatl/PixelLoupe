@@ -30,8 +30,8 @@ final class HueRangeSlider: NSControl {
         setAccessibilityElement(false)
         setAccessibilityRole(.group)
         setAccessibilityLabel(title)
-        thumbElements[0].label = "\(title) lower bound"
-        thumbElements[1].label = "\(title) upper bound"
+        thumbElements[0].label = String(localized: "\(title) lower bound")
+        thumbElements[1].label = String(localized: "\(title) upper bound")
         heightAnchor.constraint(equalToConstant: 18).isActive = true
         updateAccessibility()
     }

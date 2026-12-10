@@ -11,9 +11,9 @@ nonisolated struct ContactSheetSettings: Codable, Equatable, Sendable {
 
         var title: String {
             switch self {
-            case .letter: "US Letter"
+            case .letter: String(localized: "US Letter")
             case .a4: "A4"
-            case .tabloid: "Tabloid"
+            case .tabloid: String(localized: "Tabloid")
             case .a3: "A3"
             }
         }
@@ -45,17 +45,17 @@ nonisolated struct ContactSheetSettings: Codable, Equatable, Sendable {
 
         var title: String {
             switch self {
-            case .fileName: "Filename"
-            case .title: "Title"
-            case .caption: "Caption"
-            case .captureDate: "Capture Date"
-            case .captureDateTime: "Capture Date & Time"
-            case .camera: "Camera"
-            case .lens: "Lens"
-            case .exposure: "Exposure"
-            case .rating: "Rating"
-            case .creator: "Creator"
-            case .copyright: "Copyright"
+            case .fileName: String(localized: "Filename")
+            case .title: String(localized: "Title")
+            case .caption: String(localized: "Caption")
+            case .captureDate: String(localized: "Capture Date")
+            case .captureDateTime: String(localized: "Capture Date & Time")
+            case .camera: String(localized: "Camera")
+            case .lens: String(localized: "Lens")
+            case .exposure: String(localized: "Exposure")
+            case .rating: String(localized: "Rating")
+            case .creator: String(localized: "Creator")
+            case .copyright: String(localized: "Copyright")
             }
         }
     }

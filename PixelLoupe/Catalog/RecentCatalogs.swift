@@ -100,10 +100,10 @@ extension RecentCatalogs {
     static func relativeDate(_ date: Date, now: Date = .now, calendar: Calendar = .current) -> String {
         let days = calendar.dateComponents([.day], from: calendar.startOfDay(for: date), to: calendar.startOfDay(for: now)).day ?? 0
         switch days {
-        case ..<1: return "Today"
-        case 1: return "Yesterday"
-        case 2...6: return "\(days) days ago"
-        case 7...13: return "Last week"
+        case ..<1: return String(localized: "Today")
+        case 1: return String(localized: "Yesterday")
+        case 2...6: return String(localized: "\(days) days ago")
+        case 7...13: return String(localized: "Last week")
         default:
             let sameYear = calendar.component(.year, from: date) == calendar.component(.year, from: now)
             var style = Date.FormatStyle(date: .omitted, time: .omitted, locale: .current, calendar: calendar, timeZone: calendar.timeZone)

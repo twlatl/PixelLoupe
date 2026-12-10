@@ -13,9 +13,9 @@ nonisolated enum PanoramaProjection: String, Codable, CaseIterable, Sendable {
 
     var title: String {
         switch self {
-        case .spherical: "Spherical"
-        case .cylindrical: "Cylindrical"
-        case .perspective: "Perspective"
+        case .spherical: String(localized: "Spherical")
+        case .cylindrical: String(localized: "Cylindrical")
+        case .perspective: String(localized: "Perspective")
         }
     }
 

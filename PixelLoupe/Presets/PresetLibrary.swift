@@ -204,10 +204,10 @@ final class PresetLibrary {
 
         var errorDescription: String? {
             switch self {
-            case .nameTaken(let name): "A preset named “\(name)” is already in that group."
-            case .emptyName: "A preset needs a name."
-            case .notInLibrary: "That preset isn’t in PixelLoupe’s presets folder."
-            case .builtIn: "PixelLoupe’s own presets can’t be changed. Create a preset from it to make your own version."
+            case .nameTaken(let name): String(localized: "A preset named “\(name)” is already in that group.")
+            case .emptyName: String(localized: "A preset needs a name.")
+            case .notInLibrary: String(localized: "That preset isn’t in PixelLoupe’s presets folder.")
+            case .builtIn: String(localized: "PixelLoupe’s own presets can’t be changed. Create a preset from it to make your own version.")
             }
         }
     }
@@ -319,7 +319,7 @@ enum SettingsClipboard {
         var title: String {
             switch self {
             case .preset(let preset): preset.name
-            case .settings(_, let name, _): "Settings from \(name)"
+            case .settings(_, let name, _): String(localized: "Settings from \(name)")
             }
         }
     }

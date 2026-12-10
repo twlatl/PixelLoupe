@@ -126,7 +126,7 @@ nonisolated struct WebGalleryPages: Equatable, Sendable {
 
     /// "48 photos per page · 3 pages".
     var summary: String {
-        "\(photosPerPage) photos per page · \(count) page\(count == 1 ? "" : "s")"
+        String(localized: "\(photosPerPage) photos per page") + " · " + String(localized: "\(count) pages")
     }
 
     /// The page numbers the navigation links to, around `current`: the first and last pages, and two

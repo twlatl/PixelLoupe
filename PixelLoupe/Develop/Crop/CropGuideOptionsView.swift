@@ -17,7 +17,7 @@ final class CropGuideOptionsView: NSStackView {
         spacing = 32
 
         let cycle = CropGuideOverlay.cycle
-        let overlays = column("Overlays to Cycle", CropGuideOverlay.allCases.map { overlay in
+        let overlays = column(String(localized: "Overlays to Cycle"), CropGuideOverlay.allCases.map { overlay in
             let box = NSButton(checkboxWithTitle: overlay.title, target: self, action: #selector(overlayToggled(_:)))
             box.state = cycle.contains(overlay) ? .on : .off
             box.setAccessibilityIdentifier("cropGuideCycle.\(overlay.rawValue)")
@@ -25,7 +25,7 @@ final class CropGuideOptionsView: NSStackView {
             return box
         })
         let shown = CropGuideOverlay.shownAspectRatios
-        let aspects = column("Aspect Ratios", CropGuideOverlay.AspectRatio.allCases.map { aspect in
+        let aspects = column(String(localized: "Aspect Ratios"), CropGuideOverlay.AspectRatio.allCases.map { aspect in
             let box = NSButton(checkboxWithTitle: aspect.title, target: self, action: #selector(aspectToggled(_:)))
             box.state = shown.contains(aspect) ? .on : .off
             box.setAccessibilityIdentifier("cropGuideAspect.\(aspect.rawValue)")

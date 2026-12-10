@@ -57,12 +57,12 @@ enum SecondaryView: String, CaseIterable {
 
     var title: String {
         switch self {
-        case .grid: "Grid"
-        case .loupe: "Loupe – Normal"
-        case .liveLoupe: "Loupe – Live"
-        case .lockedLoupe: "Loupe – Locked"
-        case .compare: "Compare"
-        case .survey: "Survey"
+        case .grid: String(localized: "Grid")
+        case .loupe: String(localized: "Loupe – Normal")
+        case .liveLoupe: String(localized: "Loupe – Live")
+        case .lockedLoupe: String(localized: "Loupe – Locked")
+        case .compare: String(localized: "Compare")
+        case .survey: String(localized: "Survey")
         }
     }
 }

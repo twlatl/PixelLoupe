@@ -23,9 +23,9 @@ struct LogoPicker: View {
                     .frame(maxWidth: 80, maxHeight: 24)
                     .accessibilityHidden(true)
                 }
-                Button(name == nil ? "Choose…" : "Change…") { isChoosing = true }
+                Button(name == nil ? String(localized: "Choose…") : String(localized: "Change…")) { isChoosing = true }
                     .help("Shows a PNG or JPG image above the headline")
-                    .accessibilityLabel(name == nil ? "Choose Logo" : "Change Logo")
+                    .accessibilityLabel(name == nil ? String(localized: "Choose Logo") : String(localized: "Change Logo"))
                     .accessibilityIdentifier("\(identifier)LogoChoose")
                 if name != nil {
                     Button("Remove") { name = nil }

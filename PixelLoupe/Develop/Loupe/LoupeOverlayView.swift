@@ -78,7 +78,7 @@ final class LoupeOverlayView: NSView {
         addSubview(zoomButton)
         setAccessibilityElement(true)
         setAccessibilityRole(.group)
-        setAccessibilityLabel("Loupe")
+        setAccessibilityLabel(String(localized: "Loupe"))
         setAccessibilityIdentifier("loupe")
         updateZoomButton()
     }
@@ -261,7 +261,7 @@ final class LoupeOverlayView: NSView {
     private func drawCrosshair(at center: CGPoint) {
         let configuration = NSImage.SymbolConfiguration(pointSize: 22, weight: .regular)
             .applying(.init(paletteColors: [NSColor(white: 0.5, alpha: 1)]))
-        guard let symbol = NSImage(systemSymbolName: "scope", accessibilityDescription: "Sampled pixel")?
+        guard let symbol = NSImage(systemSymbolName: "scope", accessibilityDescription: String(localized: "Sampled pixel"))?
             .withSymbolConfiguration(configuration) else { return }
         let size = symbol.size
         symbol.draw(in: CGRect(x: center.x - size.width / 2, y: center.y - size.height / 2, width: size.width, height: size.height))
@@ -381,7 +381,7 @@ final class LoupeOverlayView: NSView {
             string: "\(LoupeSettings.title(forZoom: settings.zoom)) ▾",
             attributes: [.font: NSFont.systemFont(ofSize: 10, weight: .semibold), .foregroundColor: NSColor.white]
         )
-        zoomButton.setAccessibilityLabel("Loupe zoom \(LoupeSettings.title(forZoom: settings.zoom))%")
+        zoomButton.setAccessibilityLabel(String(localized: "Loupe zoom \(LoupeSettings.title(forZoom: settings.zoom))%"))
     }
 
     @objc private func showMenu(_ sender: NSButton) {
@@ -398,18 +398,18 @@ final class LoupeOverlayView: NSView {
             item.tag = tag
             menu.addItem(item)
         }
-        add("Focus on Loupe", #selector(setFocusMode(_:)), state: !settings.focusOnCursor, tag: 0)
-        add("Focus on Cursor", #selector(setFocusMode(_:)), state: settings.focusOnCursor, tag: 1)
+        add(String(localized: "Focus on Loupe"), #selector(setFocusMode(_:)), state: !settings.focusOnCursor, tag: 0)
+        add(String(localized: "Focus on Cursor"), #selector(setFocusMode(_:)), state: settings.focusOnCursor, tag: 1)
         menu.addItem(.separator())
         for (index, zoom) in LoupeSettings.zoomLevels.enumerated() {
             add("\(LoupeSettings.title(forZoom: zoom))%", #selector(setZoom(_:)), state: settings.zoom == zoom, tag: index)
         }
         menu.addItem(.separator())
-        add("Pixel Grid", #selector(togglePixelGrid(_:)), state: settings.showsPixelGrid)
-        add("Color Value", #selector(toggleColorValue(_:)), state: settings.showsColorValue)
+        add(String(localized: "Pixel Grid"), #selector(togglePixelGrid(_:)), state: settings.showsPixelGrid)
+        add(String(localized: "Color Value"), #selector(toggleColorValue(_:)), state: settings.showsColorValue)
         menu.addItem(.separator())
-        add("Use Centered Loupe", #selector(toggleCentered(_:)), state: settings.centered)
-        add("Hide Loupe", #selector(hideLoupe(_:)), state: false)
+        add(String(localized: "Use Centered Loupe"), #selector(toggleCentered(_:)), state: settings.centered)
+        add(String(localized: "Hide Loupe"), #selector(hideLoupe(_:)), state: false)
         return menu
     }
 

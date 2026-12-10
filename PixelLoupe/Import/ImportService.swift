@@ -105,7 +105,7 @@ final class ImportService {
             var planned: [PlannedImport] = []
             for candidate in batch {
                 guard let metadata = candidate.metadata else {
-                    summary.failures.append("\(candidate.source.url.lastPathComponent): not a readable image")
+                    summary.failures.append(String(localized: "\(candidate.source.url.lastPathComponent): not a readable image"))
                     continue
                 }
                 if extras.skipsRejected, metadata.rating == -1 {

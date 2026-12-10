@@ -46,9 +46,9 @@ final class ExportPresets {
         full.metadata = .all
 
         return [
-            ExportPreset(name: "For Email", settings: email),
-            ExportPreset(name: "For Website", settings: website),
-            ExportPreset(name: "Full Sized JPEGs", settings: full),
+            ExportPreset(name: String(localized: "For Email"), settings: email),
+            ExportPreset(name: String(localized: "For Website"), settings: website),
+            ExportPreset(name: String(localized: "Full Sized JPEGs"), settings: full),
         ]
     }()
 

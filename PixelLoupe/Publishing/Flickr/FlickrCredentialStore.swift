@@ -16,7 +16,8 @@ final class KeychainFlickrCredentialStore: FlickrCredentialStore {
         let status: OSStatus
 
         var errorDescription: String? {
-            "The Flickr sign-in couldn’t be saved in the Keychain (\(SecCopyErrorMessageString(status, nil) as String? ?? "error \(status)"))."
+            let reason = SecCopyErrorMessageString(status, nil) as String? ?? String(localized: "error \(status)")
+            return String(localized: "The Flickr sign-in couldn’t be saved in the Keychain (\(reason)).")
         }
     }
 

@@ -83,7 +83,7 @@ nonisolated struct MetadataValues: Sendable {
         case .sidecarFiles: return info.sidecars.joined(separator: ", ")
         case .fileSize: return info.fileSize > 0 ? ByteCountFormatter.string(fromByteCount: info.fileSize, countStyle: .file) : nil
         case .fileType: return Self.fileTypeName(info.fileType, imageSidecars: info.imageSidecars, isVideo: info.isVideo)
-        case .metadataStatus: return isChanged ? "Has been changed" : "Up to date"
+        case .metadataStatus: return isChanged ? String(localized: "Has been changed") : String(localized: "Up to date")
         case .rating: return info.rating > 0 ? String(repeating: "★", count: info.rating) : ""
         // The label is the photo's color label (edited with 6–9 or here), not free text.
         case .label: return info.colorLabel.title
@@ -98,11 +98,16 @@ nonisolated struct MetadataValues: Sendable {
 
     /// "RAW (CR3)", or "RAW + JPEG" for a RAW file with its JPEG sidecar; "Video (MOV)" for a movie.
     static func fileTypeName(_ type: String, imageSidecars: [String] = [], isVideo: Bool = false) -> String {
-        if isVideo { return "Video (\(type.uppercased()))" }
+        if isVideo { return String(localized: "Video (\(type.uppercased()))") }
         let name = fileTypeName(type)
         guard !imageSidecars.isEmpty else { return name }
         let sidecars = imageSidecars.map { fileTypeName($0) }.joined(separator: " + ")
-        return name.hasPrefix("RAW") ? "RAW + \(sidecars)" : "\(name) + \(sidecars)"
+        return isRawType(type) ? String(localized: "RAW + \(sidecars)") : String(localized: "\(name) + \(sidecars)")
+    }
+
+    /// Whether the extension is a RAW format (anything that isn't one of the named ones below).
+    private static func isRawType(_ type: String) -> Bool {
+        !["JPG", "JPEG", "HEIC", "HEIF", "TIF", "TIFF", "PNG", "WEBP", "DNG", ""].contains(type.uppercased())
     }
 
     static func fileTypeName(_ type: String) -> String {
@@ -112,9 +117,9 @@ nonisolated struct MetadataValues: Sendable {
         case "TIF", "TIFF": "TIFF"
         case "PNG": "PNG"
         case "WEBP": "WebP"
-        case "DNG": "Digital Negative (DNG)"
+        case "DNG": String(localized: "Digital Negative (DNG)")
         case "": ""
-        default: "RAW (\(type.uppercased()))"
+        default: String(localized: "RAW (\(type.uppercased()))")
         }
     }
 

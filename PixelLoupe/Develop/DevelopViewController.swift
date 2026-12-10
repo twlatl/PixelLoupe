@@ -24,7 +24,7 @@ final class DevelopViewController: NSViewController, MTKViewDelegate {
     private let infoLabel = NSTextField(labelWithString: "")
     private let messageLabel = NSTextField(labelWithString: "")
     /// Shown with the message when the photo's file can't be found.
-    private let locateButton = NSButton(title: "Locate…", target: nil, action: #selector(PixelLoupeActions.locateMissingPhoto(_:)))
+    private let locateButton = NSButton(title: String(localized: "Locate…"), target: nil, action: #selector(PixelLoupeActions.locateMissingPhoto(_:)))
     private let spinner = NSProgressIndicator()
 
     private var source: DevelopSource?
@@ -111,7 +111,7 @@ final class DevelopViewController: NSViewController, MTKViewDelegate {
     let whiteBalancePicker = WhiteBalancePickerView()
     /// Covers the preview while a Color Grading well's eyedropper is on.
     private let gradingPicker = FringePickerView(
-        label: "Pick a color on the photo for Color Grading", identifier: "colorGradingPicker", cursor: .eyedropper
+        label: String(localized: "Pick a color on the photo for Color Grading"), identifier: "colorGradingPicker", cursor: .eyedropper
     )
     /// The wheel that eyedropper picks for, and whether it's the selected mask's.
     private var gradingPick: (tab: ColorGradingTab, isMask: Bool)?
@@ -431,13 +431,13 @@ final class DevelopViewController: NSViewController, MTKViewDelegate {
     /// The header at the top of the sidebar: Adjust (the RAW tools) and Crop & Straighten.
     private func makeSidebar() -> NSView {
         for (button, symbol, title, identifier) in [
-            (adjustToolButton, "slider.horizontal.3", "Adjust", "developTool.adjust"),
-            (lightingToolButton, "", "Lighting", "developTool.lighting"),
-            (cropToolButton, "crop.rotate", "Crop & Straighten (R)", "developTool.crop"),
-            (maskToolButton, "circle.dashed.inset.filled", "Masking (⇧W)", "developTool.mask"),
-            (removeToolButton, "eraser.fill", "Remove (Q)", "developTool.remove"),
-            (retouchToolButton, "bandage", "Spot Removal (⇧Q)", "developTool.retouch"),
-            (historyToolButton, "clock.arrow.circlepath", "History and Snapshots", "developTool.history"),
+            (adjustToolButton, "slider.horizontal.3", String(localized: "Adjust"), "developTool.adjust"),
+            (lightingToolButton, "", String(localized: "Lighting"), "developTool.lighting"),
+            (cropToolButton, "crop.rotate", String(localized: "Crop & Straighten (R)"), "developTool.crop"),
+            (maskToolButton, "circle.dashed.inset.filled", String(localized: "Masking (⇧W)"), "developTool.mask"),
+            (removeToolButton, "eraser.fill", String(localized: "Remove (Q)"), "developTool.remove"),
+            (retouchToolButton, "bandage", String(localized: "Spot Removal (⇧Q)"), "developTool.retouch"),
+            (historyToolButton, "clock.arrow.circlepath", String(localized: "History and Snapshots"), "developTool.history"),
         ] {
             button.image = symbol.isEmpty
                 ? Self.lightingIcon(title)
@@ -464,8 +464,8 @@ final class DevelopViewController: NSViewController, MTKViewDelegate {
         let sidebar = NSView()
         addChild(presetsPanel)
         // Presets above the Adjust panel's sections and Lens Corrections below them, as Lightroom's Develop panels are.
-        panel.addEmbeddedSection("Presets", symbol: "photo.on.rectangle.angled", content: presetsPanel.view, atTop: true)
-        panel.addEmbeddedSection("Lens Corrections", symbol: "camera", content: lensPanel.view, atTop: false)
+        panel.addEmbeddedSection(String(localized: "Presets"), symbol: "photo.on.rectangle.angled", content: presetsPanel.view, atTop: true)
+        panel.addEmbeddedSection(String(localized: "Lens Corrections"), symbol: "camera", content: lensPanel.view, atTop: false)
         let content = [panel.view, lightingPanel.view, cropPanel.view, maskPanel.view, removePanel.view, retouchPanel.view, historyPanel.view]
         for view in [histogramView, header, activeToolDot, headerLine] + content {
             view.translatesAutoresizingMaskIntoConstraints = false
@@ -523,7 +523,7 @@ final class DevelopViewController: NSViewController, MTKViewDelegate {
         for (button, tool) in [(adjustToolButton, DevelopTool.adjust), (lightingToolButton, .lighting), (cropToolButton, .crop), (maskToolButton, .mask), (removeToolButton, .remove), (retouchToolButton, .retouch), (historyToolButton, .history)] {
             let active = state.developTool == tool
             button.contentTintColor = active ? Accent.color : .systemGray
-            button.setAccessibilityValue(active ? "active" : "inactive")
+            button.setAccessibilityValue(active ? String(localized: "active") : String(localized: "inactive"))
             if active, activeToolDot.superview != nil, button.superview != nil {
                 activeToolDotCenter?.isActive = false
                 activeToolDotCenter = activeToolDot.centerXAnchor.constraint(equalTo: button.centerXAnchor)
@@ -816,7 +816,7 @@ final class DevelopViewController: NSViewController, MTKViewDelegate {
             var lens = adjustments.lens
             if lens.enableProfileCorrections, lens.setup == .auto, lens.profile == nil, !hasBuiltIn, let match = lookup.match {
                 lens.profile = match
-                applyLens(lens, isFinal: true, actionName: "Lens Corrections")
+                applyLens(lens, isFinal: true, actionName: String(localized: "Lens Corrections"))
             }
             showLens()
         }
@@ -908,7 +908,7 @@ final class DevelopViewController: NSViewController, MTKViewDelegate {
             lens.profile = profile
             lens.setup = .custom
             lens.enableProfileCorrections = true
-            applyLens(lens, isFinal: true, actionName: "Lens Profile")
+            applyLens(lens, isFinal: true, actionName: String(localized: "Lens Profile"))
         }
     }
 
@@ -917,8 +917,8 @@ final class DevelopViewController: NSViewController, MTKViewDelegate {
     private func importLensProfiles() {
         guard let window = view.window else { return }
         let panel = NSOpenPanel()
-        panel.message = "Choose Adobe lens profiles (.lcp files), or folders of them, to use alongside LensFun's."
-        panel.prompt = "Import"
+        panel.message = String(localized: "Choose Adobe lens profiles (.lcp files), or folders of them, to use alongside LensFun's.")
+        panel.prompt = String(localized: "Import")
         panel.allowsMultipleSelection = true
         panel.canChooseDirectories = true
         panel.allowedContentTypes = [UTType(filenameExtension: LensProfileLibrary.fileExtension) ?? .xml, .folder]
@@ -949,9 +949,9 @@ final class DevelopViewController: NSViewController, MTKViewDelegate {
         let message: (text: String, detail: String)?
         switch outcome {
         case .failure(let error):
-            message = ("The lens profiles couldn't be imported.", error.localizedDescription)
+            message = (String(localized: "The lens profiles couldn't be imported."), error.localizedDescription)
         case .success(let result) where result.imported.isEmpty && result.rejected.isEmpty && result.fisheye.isEmpty:
-            message = ("No lens profiles were found.", "Choose Adobe lens profile (.lcp) files, or folders that contain them.")
+            message = (String(localized: "No lens profiles were found."), String(localized: "Choose Adobe lens profile (.lcp) files, or folders that contain them."))
         case .success(let result) where !result.rejected.isEmpty || !result.fisheye.isEmpty:
             message = Self.lensImportMessage(result)
         case .success:
@@ -970,19 +970,19 @@ final class DevelopViewController: NSViewController, MTKViewDelegate {
             // A lens's RAW and JPEG profiles are listed once.
             var seen = Set<String>()
             let lenses = names.compactMap { LightroomLensResolver.lensNames(inProfile: $0).first }.filter { seen.insert($0).inserted }
-            return lenses.prefix(6).map { "• \($0)" }.joined(separator: "\n") + (lenses.count > 6 ? "\n• and \(lenses.count - 6) more" : "")
+            return lenses.prefix(6).map { "• \($0)" }.joined(separator: "\n") + (lenses.count > 6 ? String(localized: "\n• and \(lenses.count - 6) more") : "")
         }
         var parts: [String] = []
         if !result.imported.isEmpty {
-            parts.append(result.imported.count == 1 ? "1 profile was imported." : "\(result.imported.count) profiles were imported.")
+            parts.append(String(localized: "\(result.imported.count) profiles were imported."))
         }
         if !result.fisheye.isEmpty {
-            parts.append("Fisheye profiles aren't supported yet; PixelLoupe corrects rectilinear lenses:\n\(list(result.fisheye))")
+            parts.append(String(localized: "Fisheye profiles aren't supported yet; PixelLoupe corrects rectilinear lenses:\n\(list(result.fisheye))"))
         }
         if !result.rejected.isEmpty {
-            parts.append("These files aren't Adobe lens profiles PixelLoupe can read:\n\(list(result.rejected))")
+            parts.append(String(localized: "These files aren't Adobe lens profiles PixelLoupe can read:\n\(list(result.rejected))"))
         }
-        let text = result.imported.isEmpty ? "No lens profiles were imported." : "Some lens profiles weren't imported."
+        let text = result.imported.isEmpty ? String(localized: "No lens profiles were imported.") : String(localized: "Some lens profiles weren't imported.")
         return (text, parts.joined(separator: "\n\n"))
     }
 
@@ -1154,7 +1154,7 @@ final class DevelopViewController: NSViewController, MTKViewDelegate {
             NSSound.beep()
             return
         }
-        applyLens(lens, isFinal: true, actionName: "Defringe")
+        applyLens(lens, isFinal: true, actionName: String(localized: "Defringe"))
     }
 
     /// Defringe settings targeting a picked color (display RGB), or nil when it isn't a fringe color.
@@ -1272,7 +1272,7 @@ final class DevelopViewController: NSViewController, MTKViewDelegate {
         saved.crop = adjustments.crop
         photo.adjustments = saved
         photo.editDate = Date()
-        store.viewContext.undoManager?.setActionName("Crop & Straighten")
+        store.viewContext.undoManager?.setActionName(String(localized: "Crop & Straighten"))
         store.save()
         cropSessionStart = adjustments.crop
     }
@@ -1318,10 +1318,10 @@ final class DevelopViewController: NSViewController, MTKViewDelegate {
         let options = CropGuideOptionsView()
         options.onChange = { [weak self] in self?.cropOverlay.aspectRatios = CropGuideOverlay.shownAspectRatios }
         let alert = NSAlert()
-        alert.messageText = "Choose Overlays to Cycle"
-        alert.informativeText = "O cycles through the ticked overlays. View ▸ Crop Guide Overlay can still show any of them."
+        alert.messageText = String(localized: "Choose Overlays to Cycle")
+        alert.informativeText = String(localized: "O cycles through the ticked overlays. View ▸ Crop Guide Overlay can still show any of them.")
         alert.accessoryView = options
-        alert.addButton(withTitle: "Done")
+        alert.addButton(withTitle: String(localized: "Done"))
         alert.beginSheetModal(for: window)
     }
 
@@ -1395,7 +1395,7 @@ final class DevelopViewController: NSViewController, MTKViewDelegate {
             guard let self else { return }
             guard let angle else {
                 NSSound.beep()
-                cropPanel.showAutoStatus("No horizon or straight lines found")
+                cropPanel.showAutoStatus(String(localized: "No horizon or straight lines found"))
                 return
             }
             var crop = adjustments.crop
@@ -1616,40 +1616,40 @@ final class DevelopViewController: NSViewController, MTKViewDelegate {
         switch kind {
         case .linear:
             mask.components = [.init(shape: .linear(MaskGeometry.defaultLinear()))]
-            mask.name = "Linear Gradient \(number)"
+            mask.name = String(localized: "Linear Gradient \(number)")
         case .radial:
             mask.components = [.init(shape: .radial(MaskGeometry.defaultRadial()))]
-            mask.name = "Radial Gradient \(number)"
+            mask.name = String(localized: "Radial Gradient \(number)")
         case .brush:
             mask.components = [.init(shape: .brush(.init()))]
-            mask.name = "Brush \(number)"
+            mask.name = String(localized: "Brush \(number)")
         case .subject:
             mask.components = [.init(shape: .subject(.init()))]
-            mask.name = "Subject \(number)"
+            mask.name = String(localized: "Subject \(number)")
         case .background:
             mask.components = [.init(shape: .background(.init()))]
-            mask.name = "Background \(number)"
+            mask.name = String(localized: "Background \(number)")
         case .sky:
             // A hard edge, as Lightroom's Select Sky starts (the sky is found to the pixel).
             mask.components = [.init(shape: .sky(.init(feather: 0)))]
-            mask.name = "Sky \(number)"
+            mask.name = String(localized: "Sky \(number)")
             // The sky model, the first time: until it's here the sky is found without it, then found again with it.
             SkyModel.shared.download()
         case .colorRange:
             mask.components = [.init(shape: .colorRange(.init()))]
-            mask.name = "Color Range \(number)"
+            mask.name = String(localized: "Color Range \(number)")
         case .luminanceRange:
             mask.components = [.init(shape: .luminanceRange(.init()))]
-            mask.name = "Luminance Range \(number)"
+            mask.name = String(localized: "Luminance Range \(number)")
         case .depthRange:
             mask.components = [.init(shape: .depthRange(.init()))]
-            mask.name = "Depth Range \(number)"
+            mask.name = String(localized: "Depth Range \(number)")
         }
         mask.settings.exposure = -0.5
         if state.developTool != .mask { state.developTool = .mask }
         var masks = adjustments.masks
         masks.append(mask)
-        masksChanged(masks, isFinal: true, actionName: "Add Mask")
+        masksChanged(masks, isFinal: true, actionName: String(localized: "Add Mask"))
         maskPanel.display(masks: masks, selecting: mask.id)
         maskOverlay.adjustment = mask
         refreshSubjectStatus()
@@ -1668,14 +1668,14 @@ final class DevelopViewController: NSViewController, MTKViewDelegate {
             else { return NSSound.beep() }
             range.samples = adding && range.samples.count < PhotoAdjustments.ColorRange.maximumSamples ? range.samples + [sample] : [sample]
             shape = .colorRange(range)
-            actionName = "Sample Color"
+            actionName = String(localized: "Sample Color")
         case .luminanceRange(var luminance):
             guard let pixels = maskedPixels(in: area, source: source),
                   let range = RangeMaskRenderer.range(sampling: RangeMaskRenderer.luminanceLevels(fromLinearRGBA: pixels))
             else { return NSSound.beep() }
             luminance.range = range
             shape = .luminanceRange(luminance)
-            actionName = "Sample Luminance"
+            actionName = String(localized: "Sample Luminance")
         case .depthRange(var depth):
             // The depth map the mask uses, once it's been found.
             guard let kind = matteKind(for: shape.needs, source: source),
@@ -1684,7 +1684,7 @@ final class DevelopViewController: NSViewController, MTKViewDelegate {
             else { return NSSound.beep() }
             depth.range = range
             shape = .depthRange(depth)
-            actionName = "Sample Depth"
+            actionName = String(localized: "Sample Depth")
         default:
             return
         }
@@ -1795,7 +1795,7 @@ final class DevelopViewController: NSViewController, MTKViewDelegate {
         refreshRemoveFills()
         refreshBlemishes()
         // Resizing a spot sets the size of the next one, as it looks on screen now.
-        if ["Resize Spot", "Spot Size"].contains(actionName), let spot = spots.first(where: { $0.id == retouchPanel.selectedID }) {
+        if [String(localized: "Resize Spot"), String(localized: "Spot Size")].contains(actionName), let spot = spots.first(where: { $0.id == retouchPanel.selectedID }) {
             spotBrushRadius = spot.radius * retouchOverlay.zoomFactor
         }
     }
@@ -1828,7 +1828,7 @@ final class DevelopViewController: NSViewController, MTKViewDelegate {
             spot.source = LightroomDevelopMapper.automaticSource(for: point, radius: spot.radius, imageSize: size)
             spots.append(spot)
             id = spot.id
-            action = "Add Spot"
+            action = String(localized: "Add Spot")
         case .redEye:
             var eye = PhotoAdjustments.RedEyeSpot()
             eye.center = point
@@ -1841,7 +1841,7 @@ final class DevelopViewController: NSViewController, MTKViewDelegate {
             }
             eyes.append(eye)
             id = eye.id
-            action = "Add Red Eye"
+            action = String(localized: "Add Red Eye")
         }
         retouchChanged(spots, eyes, isFinal: true, actionName: action)
         retouchPanel.display(spots: spots, redEyes: eyes, selecting: id)
@@ -1871,11 +1871,11 @@ final class DevelopViewController: NSViewController, MTKViewDelegate {
         removePanel.onReset = { [weak self] in
             guard let self, !adjustments.spots.isEmpty || adjustments.blemishRemoval != .init() else { return }
             selectRemoveSpot(nil)
-            retouchChanged([], adjustments.redEyes, blemishRemoval: .init(), isFinal: true, actionName: "Clear Spots")
+            retouchChanged([], adjustments.redEyes, blemishRemoval: .init(), isFinal: true, actionName: String(localized: "Clear Spots"))
         }
         removePanel.onClose = { [weak self] in self?.state.developTool = .adjust }
         removePanel.onBlemishApply = { [weak self] on in
-            self?.changeBlemishRemoval("Blemish Removal") { $0.isEnabled = on }
+            self?.changeBlemishRemoval(String(localized: "Blemish Removal")) { $0.isEnabled = on }
         }
         // The sliders: live while dragging (the outlines follow), one undo step when the drag ends.
         removePanel.onBlemishChange = { [weak self] setting, isFinal, action in
@@ -1885,7 +1885,7 @@ final class DevelopViewController: NSViewController, MTKViewDelegate {
         removeOverlay.onToggleBlemish = { [weak self] id in
             guard let self else { return }
             let isExcluded = adjustments.blemishRemoval.excluded.contains(id)
-            changeBlemishRemoval(isExcluded ? "Include Blemish" : "Exclude Blemish") {
+            changeBlemishRemoval(isExcluded ? String(localized: "Include Blemish") : String(localized: "Exclude Blemish")) {
                 if isExcluded { $0.excluded.remove(id) } else { $0.excluded.insert(id) }
             }
         }
@@ -1939,7 +1939,7 @@ final class DevelopViewController: NSViewController, MTKViewDelegate {
         }
         guard let candidates = source.blemishes.knownCandidates(for: source, adjustments: adjustments) else {
             removeOverlay.blemishMarks = []
-            removePanel.showBlemishRemoval(setting, status: "Finding blemishes…")
+            removePanel.showBlemishRemoval(setting, status: String(localized: "Finding blemishes…"))
             return
         }
         let spots = setting.spots(for: candidates)
@@ -1949,13 +1949,13 @@ final class DevelopViewController: NSViewController, MTKViewDelegate {
         }
         let status: String
         if chosen.isEmpty {
-            status = "No blemishes found."
+            status = String(localized: "No blemishes found.")
         } else if spots.isEmpty {
-            status = "No blemishes removed."
+            status = String(localized: "No blemishes removed.")
         } else if !source.removeFills.blemishFillsReady(for: source, adjustments: adjustments, spots: spots) {
-            status = "Removing \(spots.count) blemish\(spots.count == 1 ? "" : "es")…"
+            status = String(localized: "Removing \(spots.count) blemishes…")
         } else {
-            status = "\(spots.count) blemish\(spots.count == 1 ? "" : "es") removed."
+            status = String(localized: "\(spots.count) blemishes removed.")
         }
         removePanel.showBlemishRemoval(setting, status: status)
     }
@@ -2033,7 +2033,7 @@ final class DevelopViewController: NSViewController, MTKViewDelegate {
         let size = source.frameSize(adjustments)
         spot.fitCircleToArea(aspect: Double(size.width / max(size.height, 1)))
         spot.source = spot.center
-        append(spot, actionName: "Remove")
+        append(spot, actionName: String(localized: "Remove"))
     }
 
     private func addCopySpot(kind: PhotoAdjustments.Spot.Kind, area: PhotoAdjustments.RemoveArea?, at point: PhotoAdjustments.UnitPoint?) {
@@ -2050,7 +2050,7 @@ final class DevelopViewController: NSViewController, MTKViewDelegate {
             spot.radius = removePanel.brushSize
         }
         spot.source = LightroomDevelopMapper.automaticSource(for: spot.center, radius: spot.radius, imageSize: size)
-        append(spot, actionName: "Add Spot")
+        append(spot, actionName: String(localized: "Add Spot"))
     }
 
     private func append(_ spot: PhotoAdjustments.Spot, actionName: String) {
@@ -2121,7 +2121,7 @@ final class DevelopViewController: NSViewController, MTKViewDelegate {
     private func deleteSelectedRemoveSpot() -> Bool {
         guard let id = removeSelectedID, adjustments.spots.contains(where: { $0.id == id }) else { return false }
         selectRemoveSpot(nil)
-        retouchChanged(adjustments.spots.filter { $0.id != id }, adjustments.redEyes, isFinal: true, actionName: "Delete Spot")
+        retouchChanged(adjustments.spots.filter { $0.id != id }, adjustments.redEyes, isFinal: true, actionName: String(localized: "Delete Spot"))
         return true
     }
 
@@ -2212,7 +2212,7 @@ final class DevelopViewController: NSViewController, MTKViewDelegate {
         // Any other edit ends the preset's Amount slider (as in Lightroom).
         if !isApplyingPreset { endPresetAmount() }
         endPresetPreview()
-        if actionName != "Revert to Original", !replacesEverything { newValue.crop = adjustments.crop }
+        if actionName != String(localized: "Revert to Original"), !replacesEverything { newValue.crop = adjustments.crop }
         let lensChanged = newValue.lens != adjustments.lens
         adjustments = newValue
         refreshDenoiseStatus()
@@ -2365,7 +2365,7 @@ final class DevelopViewController: NSViewController, MTKViewDelegate {
         isApplyingPreset = true
         defer { isApplyingPreset = false }
         panel.display(settings, asShotWhiteBalance: source.asShotWhiteBalance, isRaw: source.isRaw)
-        adjustmentsChanged(settings, isFinal: isFinal, actionName: "Preset: \(context.preset.name) \(Int((amount * 100).rounded()))%")
+        adjustmentsChanged(settings, isFinal: isFinal, actionName: String(localized: "Preset: \(context.preset.name) \(Int((amount * 100).rounded()))%"))
     }
 
     /// The settings shown (including edits not saved yet, such as a slider being dragged).
@@ -2381,7 +2381,7 @@ final class DevelopViewController: NSViewController, MTKViewDelegate {
         isApplyingPreset = true
         defer { isApplyingPreset = false }
         panel.display(applied, asShotWhiteBalance: source.asShotWhiteBalance, isRaw: source.isRaw)
-        adjustmentsChanged(applied, isFinal: true, actionName: "Preset: \(preset.name)")
+        adjustmentsChanged(applied, isFinal: true, actionName: String(localized: "Preset: \(preset.name)"))
         if preset.supportsAmount, let id = displayedPhotoID {
             presetAmount = (id, preset, before, applied)
             presetsPanel.showAmount(for: preset.name, amount: 1)
@@ -2405,7 +2405,7 @@ final class DevelopViewController: NSViewController, MTKViewDelegate {
     /// Adds the step for an edit: the starting point first if the photo has no history yet, and going
     /// forward from a step the photo was taken back to drops the steps after it.
     private func recordHistory(before: PhotoAdjustments, after: PhotoAdjustments, name: String, photo: Photo) {
-        if photo.historySteps.isEmpty { DevelopHistory.record(before, name: "Original", for: photo) }
+        if photo.historySteps.isEmpty { DevelopHistory.record(before, name: String(localized: "Original"), for: photo) }
         let cursor = historyCursor.flatMap { id in photo.historySteps.first { $0.id == id } }
         DevelopHistory.record(after, name: name, for: photo, after: cursor)
         historyCursor = nil
@@ -2430,7 +2430,7 @@ final class DevelopViewController: NSViewController, MTKViewDelegate {
               let stored = DevelopHistory.adjustments(of: step) else { return }
         historyCursor = id
         if let source { panel.display(stored, asShotWhiteBalance: source.asShotWhiteBalance, isRaw: source.isRaw) }
-        adjustmentsChanged(stored, isFinal: true, actionName: "History: \(step.name)", recordsHistory: false, replacesEverything: true)
+        adjustmentsChanged(stored, isFinal: true, actionName: String(localized: "History: \(step.name)"), recordsHistory: false, replacesEverything: true)
         showHistory()
     }
 
@@ -2438,7 +2438,7 @@ final class DevelopViewController: NSViewController, MTKViewDelegate {
         guard let photo = displayedPhoto, let snapshot = photo.snapshots.first(where: { $0.id == id }),
               let stored = DevelopHistory.adjustments(of: snapshot) else { return }
         if let source { panel.display(stored, asShotWhiteBalance: source.asShotWhiteBalance, isRaw: source.isRaw) }
-        adjustmentsChanged(stored, isFinal: true, actionName: "Snapshot: \(snapshot.name)", replacesEverything: true)
+        adjustmentsChanged(stored, isFinal: true, actionName: String(localized: "Snapshot: \(snapshot.name)"), replacesEverything: true)
         showHistory()
     }
 
@@ -2448,9 +2448,9 @@ final class DevelopViewController: NSViewController, MTKViewDelegate {
         let formatter = DateFormatter()
         formatter.dateStyle = .none
         formatter.timeStyle = .short
-        let name = "Snapshot \(DevelopHistory.snapshots(for: photo).count + 1) – \(formatter.string(from: Date()))"
+        let name = String(localized: "Snapshot \(DevelopHistory.snapshots(for: photo).count + 1) – \(formatter.string(from: Date()))")
         DevelopHistory.createSnapshot(named: name, adjustments: adjustments, for: photo)
-        store.viewContext.undoManager?.setActionName("Create Snapshot")
+        store.viewContext.undoManager?.setActionName(String(localized: "Create Snapshot"))
         store.save()
         if state.developTool != .history { state.developTool = .history } else { showHistory() }
     }
@@ -2460,7 +2460,7 @@ final class DevelopViewController: NSViewController, MTKViewDelegate {
         snapshot.data = DevelopHistory.store(adjustments)
         snapshot.lightroomData = nil
         snapshot.date = Date()
-        store.viewContext.undoManager?.setActionName("Update Snapshot")
+        store.viewContext.undoManager?.setActionName(String(localized: "Update Snapshot"))
         store.save()
         showHistory()
     }
@@ -2468,7 +2468,7 @@ final class DevelopViewController: NSViewController, MTKViewDelegate {
     private func deleteSnapshot(_ id: UUID) {
         guard let photo = displayedPhoto, let snapshot = photo.snapshots.first(where: { $0.id == id }) else { return }
         store.viewContext.delete(snapshot)
-        store.viewContext.undoManager?.setActionName("Delete Snapshot")
+        store.viewContext.undoManager?.setActionName(String(localized: "Delete Snapshot"))
         store.save()
         showHistory()
     }
@@ -2476,7 +2476,7 @@ final class DevelopViewController: NSViewController, MTKViewDelegate {
     private func renameSnapshot(_ id: UUID, to name: String) {
         guard let photo = displayedPhoto, let snapshot = photo.snapshots.first(where: { $0.id == id }) else { return }
         snapshot.name = name
-        store.viewContext.undoManager?.setActionName("Rename Snapshot")
+        store.viewContext.undoManager?.setActionName(String(localized: "Rename Snapshot"))
         store.save()
         showHistory()
     }
@@ -2485,7 +2485,7 @@ final class DevelopViewController: NSViewController, MTKViewDelegate {
         guard let photo = displayedPhoto else { return }
         DevelopHistory.clearHistory(for: photo)
         historyCursor = nil
-        store.viewContext.undoManager?.setActionName("Clear History")
+        store.viewContext.undoManager?.setActionName(String(localized: "Clear History"))
         store.save()
         showHistory()
     }
@@ -2557,7 +2557,7 @@ final class DevelopViewController: NSViewController, MTKViewDelegate {
             histogramView.shootingInfo = ShootingInfo()
             histogramView.sourceStatus = nil
             histogramKey = nil
-            show(message: "Select a photo in the Library to develop it.")
+            show(message: String(localized: "Select a photo in the Library to develop it."))
             infoLabel.stringValue = ""
             return
         }
@@ -2612,7 +2612,7 @@ final class DevelopViewController: NSViewController, MTKViewDelegate {
         // Videos are shown and played in the Library; there is nothing to develop.
         if photo.isVideo {
             spinner.stopAnimation(nil)
-            show(message: "“\(photo.fileName)” is a video. Videos can’t be edited; play it in the Library.")
+            show(message: String(localized: "“\(photo.fileName)” is a video. Videos can’t be edited; play it in the Library."))
             return
         }
         show(message: nil)
@@ -2640,9 +2640,9 @@ final class DevelopViewController: NSViewController, MTKViewDelegate {
             spinner.stopAnimation(nil)
             guard let source = loaded?.source else {
                 if await Self.fileIsMissing(url) {
-                    show(message: "The file “\(url.lastPathComponent)” could not be found.", canLocate: true)
+                    show(message: String(localized: "The file “\(url.lastPathComponent)” could not be found."), canLocate: true)
                 } else {
-                    show(message: "Unable to open \(url.lastPathComponent).")
+                    show(message: String(localized: "Unable to open \(url.lastPathComponent)."))
                 }
                 return
             }

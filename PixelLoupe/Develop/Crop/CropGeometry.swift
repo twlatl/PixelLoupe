@@ -21,9 +21,9 @@ nonisolated enum CropAspect: Codable, Equatable, Hashable, Sendable {
 
     /// The Aspect menu; `nil` aspects are separators or "Enter Custom…".
     static let menu: [MenuItem?] = [
-        MenuItem(aspect: .asShot, title: "As Shot"),
-        MenuItem(aspect: .original, title: "Original"),
-        MenuItem(aspect: .custom, title: "Custom"),
+        MenuItem(aspect: .asShot, title: String(localized: "As Shot")),
+        MenuItem(aspect: .original, title: String(localized: "Original")),
+        MenuItem(aspect: .custom, title: String(localized: "Custom")),
         nil,
         MenuItem(aspect: .ratio(width: 1, height: 1), title: "1 x 1"),
         MenuItem(aspect: .ratio(width: 5, height: 4), title: "4 x 5  /  8 x 10"),
@@ -39,9 +39,9 @@ nonisolated enum CropAspect: Codable, Equatable, Hashable, Sendable {
 
     var title: String {
         switch self {
-        case .asShot: "As Shot"
-        case .original: "Original"
-        case .custom: "Custom"
+        case .asShot: String(localized: "As Shot")
+        case .original: String(localized: "Original")
+        case .custom: String(localized: "Custom")
         case .ratio(let width, let height):
             Self.menu.compactMap { $0 }.first { $0.aspect == self }?.title ?? "\(Self.format(height)) x \(Self.format(width))"
         }

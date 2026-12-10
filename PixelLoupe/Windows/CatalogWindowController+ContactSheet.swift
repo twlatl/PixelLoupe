@@ -25,14 +25,14 @@ extension CatalogWindowController {
     /// The grid's source, as the sidebar names it.
     var contactSheetSourceName: String {
         switch state.filter.scope {
-        case .allPhotos: "All Photographs"
-        case .previousImport: "Previous Import"
-        case .duplicates: "Duplicates"
+        case .allPhotos: String(localized: "All Photographs")
+        case .previousImport: String(localized: "Previous Import")
+        case .duplicates: String(localized: "Duplicates")
         case .folder(let path): (path as NSString).lastPathComponent
-        case .collection(let id, _): PhotoCollection.with(id: id, in: store.viewContext)?.name ?? "Collection"
+        case .collection(let id, _): PhotoCollection.with(id: id, in: store.viewContext)?.name ?? String(localized: "Collection")
         case .importDifference(let reason): LightroomImportReport.title(forReason: reason)
-        case .publishService(let id): PublishService.with(id: id, in: store.viewContext)?.displayName ?? "Publish Service"
-        case .publishAlbum(let id, _, _): PublishAlbum.with(id: id, in: store.viewContext)?.name ?? "Album"
+        case .publishService(let id): PublishService.with(id: id, in: store.viewContext)?.displayName ?? String(localized: "Publish Service")
+        case .publishAlbum(let id, _, _): PublishAlbum.with(id: id, in: store.viewContext)?.name ?? String(localized: "Album")
         }
     }
 

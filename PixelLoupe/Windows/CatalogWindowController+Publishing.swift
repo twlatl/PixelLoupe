@@ -48,7 +48,7 @@ extension CatalogWindowController {
 
     /// The Add to Publish Service submenu: every service.
     func addToPublishServiceMenu() -> NSMenu {
-        let menu = NSMenu(title: "Add to Publish Service")
+        let menu = NSMenu(title: String(localized: "Add to Publish Service"))
         for service in PublishService.all(in: store.viewContext) {
             let item = NSMenuItem(title: service.displayName, action: #selector(addToPublishService(_:)), keyEquivalent: "")
             item.representedObject = service.id
@@ -64,16 +64,16 @@ extension CatalogWindowController {
         guard let id = publishServiceID(from: sender), let service = PublishService.with(id: id, in: store.viewContext),
               let window else { return }
         let alert = NSAlert()
-        alert.messageText = "Reset the export status of “\(service.displayName)”?"
-        alert.informativeText = "Every photo in it will be New, as if it had never been published. Nothing is removed from "
-            + (service.kind == .hardDrive ? "its folder" : service.kind.title)
-            + ", so the next Publish adds another copy of each photo that’s still there."
-        alert.addButton(withTitle: "Reset")
-        alert.addButton(withTitle: "Cancel")
+        alert.messageText = String(localized: "Reset the export status of “\(service.displayName)”?")
+        alert.informativeText = service.kind == .hardDrive
+            ? String(localized: "Every photo in it will be New, as if it had never been published. Nothing is removed from its folder, so the next Publish adds another copy of each photo that’s still there.")
+            : String(localized: "Every photo in it will be New, as if it had never been published. Nothing is removed from \(service.kind.title), so the next Publish adds another copy of each photo that’s still there.")
+        alert.addButton(withTitle: String(localized: "Reset"))
+        alert.addButton(withTitle: String(localized: "Cancel"))
         alert.beginSheetModal(for: window) { [weak self] response in
             guard response == .alertFirstButtonReturn, let self else { return }
             service.resetPublishStatus()
-            store.viewContext.undoManager?.setActionName("Reset Export Status")
+            store.viewContext.undoManager?.setActionName(String(localized: "Reset Export Status"))
             store.save()
         }
     }
@@ -82,7 +82,7 @@ extension CatalogWindowController {
     @objc func markToRepublish(_ sender: Any?) {
         guard let id = publishServiceID(from: sender), let service = PublishService.with(id: id, in: store.viewContext) else { return }
         service.markAllForRepublish()
-        store.viewContext.undoManager?.setActionName("Mark to Republish")
+        store.viewContext.undoManager?.setActionName(String(localized: "Mark to Republish"))
         store.save()
     }
 
@@ -100,7 +100,7 @@ extension CatalogWindowController {
         guard let id = publishServiceID(from: sender), let service = PublishService.with(id: id, in: store.viewContext),
               let label = ColorLabel(rawValue: Int16(sender.tag)), service.label != label else { return }
         service.label = label
-        store.viewContext.undoManager?.setActionName("Service Color Label")
+        store.viewContext.undoManager?.setActionName(String(localized: "Service Color Label"))
         store.save()
     }
 
@@ -120,14 +120,12 @@ extension CatalogWindowController {
         let removals = service.entries(in: .deleted).count { $0.remoteID != nil }
         guard removals > 0, let window else { return startPublish(service) }
         let alert = NSAlert()
-        alert.messageText = removals == 1
-            ? "Remove 1 photo from \(service.displayName)?"
-            : "Remove \(removals.formatted()) photos from \(service.displayName)?"
+        alert.messageText = String(localized: "Remove \(removals) photos from \(service.displayName)?")
         alert.informativeText = service.kind == .hardDrive
-            ? "Their published files are moved to the Trash. The photos stay in your catalog."
-            : "They’re deleted from \(service.kind.title), with their comments and favorites. The photos stay in your catalog."
-        alert.addButton(withTitle: "Publish")
-        alert.addButton(withTitle: "Cancel")
+            ? String(localized: "Their published files are moved to the Trash. The photos stay in your catalog.")
+            : String(localized: "They’re deleted from \(service.kind.title), with their comments and favorites. The photos stay in your catalog.")
+        alert.addButton(withTitle: String(localized: "Publish"))
+        alert.addButton(withTitle: String(localized: "Cancel"))
         alert.beginSheetModal(for: window) { [weak self] response in
             if response == .alertFirstButtonReturn { self?.startPublish(service) }
         }
@@ -158,15 +156,15 @@ extension CatalogWindowController {
         let alert = NSAlert()
         alert.alertStyle = .warning
         if let reason = result.stopReason {
-            alert.messageText = "Publishing to \(service) stopped."
-            alert.informativeText = reason + (result.published > 0 ? "\n\n\(result.published.formatted()) published before it stopped." : "")
+            alert.messageText = String(localized: "Publishing to \(service) stopped.")
+            alert.informativeText = reason + (result.published > 0 ? "\n\n" + String(localized: "\(result.published) published before it stopped.") : "")
             return alert
         }
         let failed = result.failures.count
-        alert.messageText = failed == 1 ? "1 photo couldn’t be published to \(service)." : "\(failed.formatted()) photos couldn’t be published to \(service)."
+        alert.messageText = String(localized: "\(failed) photos couldn’t be published to \(service).")
         let listed = result.failures.prefix(10).joined(separator: "\n")
-        alert.informativeText = listed + (failed > 10 ? "\n…and \((failed - 10).formatted()) more." : "")
-            + "\n\nThey’re marked in the grid, and the next Publish tries them again."
+        alert.informativeText = listed + (failed > 10 ? "\n" + String(localized: "…and \(failed - 10) more.") : "")
+            + "\n\n" + String(localized: "They’re marked in the grid, and the next Publish tries them again.")
         return alert
     }
 

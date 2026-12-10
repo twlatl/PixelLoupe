@@ -144,8 +144,7 @@ nonisolated enum WebGalleryHTML {
         let closing: String
 
         var warning: String {
-            "The \(opening) isn't closed with \(closing), so a browser would treat the rest of every page as part of it "
-                + "and show none of it."
+            String(localized: "The \(opening) isn't closed with \(closing), so a browser would treat the rest of every page as part of it and show none of it.")
         }
     }
 

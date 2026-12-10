@@ -93,11 +93,11 @@ final class CurveEditorView: NSView {
     required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
 
     private func updateAccessibility() {
-        setAccessibilityLabel(isParametric ? "Parametric curve" : "Tone curve")
-        setAccessibilityValue(isParametric ? nil : "\(curve.points.count) points")
+        setAccessibilityLabel(isParametric ? String(localized: "Parametric curve") : String(localized: "Tone curve"))
+        setAccessibilityValue(isParametric ? nil : String(localized: "\(curve.points.count) points"))
         setAccessibilityHelp(isParametric
-            ? "Drag up or down in a region to change its amount; double-click to reset the four regions."
-            : "Click to add a point, drag to move it, drag it off the graph or double-click it to delete it, double-click empty space to reset.")
+            ? String(localized: "Drag up or down in a region to change its amount; double-click to reset the four regions.")
+            : String(localized: "Click to add a point, drag to move it, drag it off the graph or double-click it to delete it, double-click empty space to reset."))
     }
 
     private var plotRect: CGRect { bounds.insetBy(dx: inset, dy: inset) }

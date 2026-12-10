@@ -28,8 +28,8 @@ nonisolated struct CatalogInfo: Codable, Equatable, Sendable {
 
     var storageDescription: String {
         switch storageMode {
-        case .managed: "Photos copied to \(storageURL?.path(percentEncoded: false) ?? "?")"
-        case .referenced: "Photos referenced in place"
+        case .managed: String(localized: "Photos copied to \(storageURL?.path(percentEncoded: false) ?? "?")")
+        case .referenced: String(localized: "Photos referenced in place")
         }
     }
 }

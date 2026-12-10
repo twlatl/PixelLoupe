@@ -47,10 +47,10 @@ extension CatalogWindowController {
         let menuItem = item as? NSMenuItem
         switch item.action {
         case #selector(impromptuSlideshow(_:)):
-            menuItem?.title = slideshowController != nil ? "Stop Slideshow" : "Impromptu Slideshow"
+            menuItem?.title = slideshowController != nil ? String(localized: "Stop Slideshow") : String(localized: "Impromptu Slideshow")
             return slideshowController != nil || slideshowPlaylist != nil
         case #selector(toggleSecondarySlideshow(_:)):
-            menuItem?.title = secondarySlideshowController != nil ? "Stop Slideshow" : "Slideshow"
+            menuItem?.title = secondarySlideshowController != nil ? String(localized: "Stop Slideshow") : String(localized: "Slideshow")
             return secondarySlideshowController != nil || (hasSecondaryDisplay && slideshowPlaylist != nil)
         default:
             return nil

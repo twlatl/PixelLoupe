@@ -32,99 +32,99 @@ struct ShortcutSection: Identifiable, Hashable {
 /// Shortcuts. The README's shortcut table documents the same keys (a test keeps the two in step).
 enum ShortcutGuide {
     static let sections: [ShortcutSection] = [
-        ShortcutSection(title: "Modules and Windows", entries: [
-            ShortcutEntry("G / D", "Library / Develop (also ⌘1 / ⌘2, ⌥⌘1 / ⌥⌘2)"),
-            ShortcutEntry("⌘3", "Map (also ⌥⌘3)"),
-            ShortcutEntry("Tab", "Show or hide both sidebars"),
-            ShortcutEntry("F6", "Show or hide the filmstrip"),
-            ShortcutEntry("⌃⌘F", "Enter or exit full screen"),
-            ShortcutEntry("⌘,", "Settings"),
-            ShortcutEntry("⌥⌘,", "Catalog Settings"),
-            ShortcutEntry("⌘/", "Keyboard Shortcuts (this window)"),
-            ShortcutEntry("⌘Q", "Quit"),
+        ShortcutSection(title: String(localized: "Modules and Windows"), entries: [
+            ShortcutEntry("G / D", String(localized: "Library / Develop (also ⌘1 / ⌘2, ⌥⌘1 / ⌥⌘2)")),
+            ShortcutEntry("⌘3", String(localized: "Map (also ⌥⌘3)")),
+            ShortcutEntry(String(localized: "Tab"), String(localized: "Show or hide both sidebars")),
+            ShortcutEntry("F6", String(localized: "Show or hide the filmstrip")),
+            ShortcutEntry("⌃⌘F", String(localized: "Enter or exit full screen")),
+            ShortcutEntry("⌘,", String(localized: "Settings")),
+            ShortcutEntry("⌥⌘,", String(localized: "Catalog Settings")),
+            ShortcutEntry("⌘/", String(localized: "Keyboard Shortcuts (this window)")),
+            ShortcutEntry("⌘Q", String(localized: "Quit")),
         ]),
-        ShortcutSection(title: "Viewing Photos", entries: [
-            ShortcutEntry("E, Return or double-click", "Enlarge the photo to fill the grid area (Return or Esc to go back)"),
-            ShortcutEntry("Z or Space", "Toggle zoom between fit and the Navigator's zoom"),
-            ShortcutEntry("F", "View the photo full screen (Esc returns to the grid)"),
-            ShortcutEntry("← / →", "Previous / next photo"),
-            ShortcutEntry("= / -", "Larger / smaller thumbnails"),
-            ShortcutEntry("Shift-click", "Select every photo between the last one clicked and this one (⌘⇧-click adds the range)"),
-            ShortcutEntry("C", "Compare the two selected photos (C or Esc to leave)"),
-            ShortcutEntry("N", "Survey: every selected photo side by side (N or Esc to leave)"),
-            ShortcutEntry("\\", "Show or hide the Library Filter bar"),
-            ShortcutEntry("⌘F", "Search the Library Filter bar's text"),
-            ShortcutEntry("⌘K", "Add keywords to the selected photos"),
+        ShortcutSection(title: String(localized: "Viewing Photos"), entries: [
+            ShortcutEntry(String(localized: "E, Return or double-click"), String(localized: "Enlarge the photo to fill the grid area (Return or Esc to go back)")),
+            ShortcutEntry(String(localized: "Z or Space"), String(localized: "Toggle zoom between fit and the Navigator's zoom")),
+            ShortcutEntry("F", String(localized: "View the photo full screen (Esc returns to the grid)")),
+            ShortcutEntry("← / →", String(localized: "Previous / next photo")),
+            ShortcutEntry("= / -", String(localized: "Larger / smaller thumbnails")),
+            ShortcutEntry(String(localized: "Shift-click"), String(localized: "Select every photo between the last one clicked and this one (⌘⇧-click adds the range)")),
+            ShortcutEntry("C", String(localized: "Compare the two selected photos (C or Esc to leave)")),
+            ShortcutEntry("N", String(localized: "Survey: every selected photo side by side (N or Esc to leave)")),
+            ShortcutEntry("\\", String(localized: "Show or hide the Library Filter bar")),
+            ShortcutEntry("⌘F", String(localized: "Search the Library Filter bar's text")),
+            ShortcutEntry("⌘K", String(localized: "Add keywords to the selected photos")),
         ]),
-        ShortcutSection(title: "Rating, Flags and Labels", entries: [
-            ShortcutEntry("0–5", "Set rating"),
-            ShortcutEntry("[ / ]", "Decrease / increase rating"),
-            ShortcutEntry("P / U / X", "Flagged / Unflagged / Rejected"),
-            ShortcutEntry("6 / 7 / 8 / 9", "Color label red / yellow / green / blue (again to clear)"),
-            ShortcutEntry("B", "Add to or remove from the target collection"),
+        ShortcutSection(title: String(localized: "Rating, Flags and Labels"), entries: [
+            ShortcutEntry("0–5", String(localized: "Set rating")),
+            ShortcutEntry("[ / ]", String(localized: "Decrease / increase rating")),
+            ShortcutEntry("P / U / X", String(localized: "Flagged / Unflagged / Rejected")),
+            ShortcutEntry("6 / 7 / 8 / 9", String(localized: "Color label red / yellow / green / blue (again to clear)")),
+            ShortcutEntry("B", String(localized: "Add to or remove from the target collection")),
         ]),
-        ShortcutSection(title: "Photos", entries: [
-            ShortcutEntry("⇧⌘I", "Import Photos (in the import window, Space checks or unchecks the selected photos)"),
-            ShortcutEntry("⇧⌘E", "Export…"),
-            ShortcutEntry("⌥⇧⌘E", "Export with Previous"),
-            ShortcutEntry("⌘E / ⌥⌘E", "Edit in the primary / additional external editor"),
-            ShortcutEntry("⌘[ / ⌘]", "Rotate left / right"),
-            ShortcutEntry("⌘G / ⇧⌘G", "Group into a stack / unstack"),
-            ShortcutEntry("S / ⇧S", "Collapse or expand the stack / move the photo to the top of its stack"),
-            ShortcutEntry("⌘'", "Create Virtual Copy"),
-            ShortcutEntry("⇧⌘C / ⇧⌘V", "Copy Settings / Paste Settings"),
-            ShortcutEntry("⇧⌘R", "Revert to Original"),
-            ShortcutEntry("⌘N", "New Collection"),
-            ShortcutEntry("⌫", "Remove Photo"),
-            ShortcutEntry("⇧⌫", "Remove Selected Photos"),
-            ShortcutEntry("⌥⇧⌘⌫", "Remove and Trash Photos"),
-            ShortcutEntry("⌘⌫", "Delete Rejected Photos"),
+        ShortcutSection(title: String(localized: "Photos"), entries: [
+            ShortcutEntry("⇧⌘I", String(localized: "Import Photos (in the import window, Space checks or unchecks the selected photos)")),
+            ShortcutEntry("⇧⌘E", String(localized: "Export…")),
+            ShortcutEntry("⌥⇧⌘E", String(localized: "Export with Previous")),
+            ShortcutEntry("⌘E / ⌥⌘E", String(localized: "Edit in the primary / additional external editor")),
+            ShortcutEntry("⌘[ / ⌘]", String(localized: "Rotate left / right")),
+            ShortcutEntry("⌘G / ⇧⌘G", String(localized: "Group into a stack / unstack")),
+            ShortcutEntry("S / ⇧S", String(localized: "Collapse or expand the stack / move the photo to the top of its stack")),
+            ShortcutEntry("⌘'", String(localized: "Create Virtual Copy")),
+            ShortcutEntry("⇧⌘C / ⇧⌘V", String(localized: "Copy Settings / Paste Settings")),
+            ShortcutEntry("⇧⌘R", String(localized: "Revert to Original")),
+            ShortcutEntry("⌘N", String(localized: "New Collection")),
+            ShortcutEntry("⌫", String(localized: "Remove Photo")),
+            ShortcutEntry("⇧⌫", String(localized: "Remove Selected Photos")),
+            ShortcutEntry("⌥⇧⌘⌫", String(localized: "Remove and Trash Photos")),
+            ShortcutEntry("⌘⌫", String(localized: "Delete Rejected Photos")),
         ]),
-        ShortcutSection(title: "Photo Merge", entries: [
-            ShortcutEntry("⌃H", "HDR…"),
-            ShortcutEntry("⌃⇧H", "HDR with Previous Settings"),
-            ShortcutEntry("⌃M", "Panorama…"),
-            ShortcutEntry("⌃⇧M", "Panorama with Previous Settings"),
-            ShortcutEntry("⌃F", "Focus Stack…"),
-            ShortcutEntry("⌃⇧F", "Focus Stack with Previous Settings"),
+        ShortcutSection(title: String(localized: "Photo Merge"), entries: [
+            ShortcutEntry("⌃H", String(localized: "HDR…")),
+            ShortcutEntry("⌃⇧H", String(localized: "HDR with Previous Settings")),
+            ShortcutEntry("⌃M", String(localized: "Panorama…")),
+            ShortcutEntry("⌃⇧M", String(localized: "Panorama with Previous Settings")),
+            ShortcutEntry("⌃F", String(localized: "Focus Stack…")),
+            ShortcutEntry("⌃⇧F", String(localized: "Focus Stack with Previous Settings")),
         ]),
-        ShortcutSection(title: "Develop", entries: [
-            ShortcutEntry("⌘U", "Auto Light"),
-            ShortcutEntry("R", "Crop & Straighten (Return applies, Esc cancels)"),
-            ShortcutEntry("X", "In the crop tool: flip the crop's orientation"),
-            ShortcutEntry("O / ⇧O", "In the crop tool: cycle / turn the guide overlay"),
-            ShortcutEntry("⌥-scroll", "In the crop tool: size the Grid guide"),
-            ShortcutEntry("W", "White Balance Selector"),
-            ShortcutEntry("J", "Show or hide clipping"),
-            ShortcutEntry("Y / ⌥Y / ⇧Y", "Before/After left-right / top-bottom / Split Screen"),
-            ShortcutEntry("\\", "Before Only (again to show the edited photo)"),
-            ShortcutEntry("`", "Show or hide the loupe"),
-            ShortcutEntry("Double-click a slider's label", "Reset the slider, color wheel or curve"),
+        ShortcutSection(title: String(localized: "Develop"), entries: [
+            ShortcutEntry("⌘U", String(localized: "Auto Light")),
+            ShortcutEntry("R", String(localized: "Crop & Straighten (Return applies, Esc cancels)")),
+            ShortcutEntry("X", String(localized: "In the crop tool: flip the crop's orientation")),
+            ShortcutEntry("O / ⇧O", String(localized: "In the crop tool: cycle / turn the guide overlay")),
+            ShortcutEntry(String(localized: "⌥-scroll"), String(localized: "In the crop tool: size the Grid guide")),
+            ShortcutEntry("W", String(localized: "White Balance Selector")),
+            ShortcutEntry("J", String(localized: "Show or hide clipping")),
+            ShortcutEntry("Y / ⌥Y / ⇧Y", String(localized: "Before/After left-right / top-bottom / Split Screen")),
+            ShortcutEntry("\\", String(localized: "Before Only (again to show the edited photo)")),
+            ShortcutEntry("`", String(localized: "Show or hide the loupe")),
+            ShortcutEntry(String(localized: "Double-click a slider's label"), String(localized: "Reset the slider, color wheel or curve")),
         ]),
-        ShortcutSection(title: "Masking and Remove", entries: [
-            ShortcutEntry("⇧W", "Masking"),
-            ShortcutEntry("M / ⇧M / K", "Add a linear gradient / radial gradient / brush mask"),
-            ShortcutEntry("O", "Show the selected mask in red"),
-            ShortcutEntry("[ / ]", "With a brush mask: smaller / larger brush"),
-            ShortcutEntry("⇧[ / ⇧]", "With a brush mask: harder / softer brush"),
-            ShortcutEntry("Two-finger swipe up / down (or scroll wheel)", "While brushing: larger / smaller brush (with ⇧, softer / harder)"),
-            ShortcutEntry("Space (held)", "In Masking, or zoomed in Remove: drag to move the zoomed photo"),
-            ShortcutEntry("⇧-click (or ⇧-drag)", "On a Color Range mask: add the sampled color (up to five)"),
-            ShortcutEntry("⌘⇧-drag", "In Masking: drag right / left to zoom in / out around where the drag began"),
-            ShortcutEntry("Q", "Remove (with Detect Objects, Return removes and Esc cancels)"),
-            ShortcutEntry("⇧Q", "Spot Removal: heal and clone spots, and red eyes"),
-            ShortcutEntry("⌥-drag", "In Remove: paint with the opposite of Add / Subtract"),
+        ShortcutSection(title: String(localized: "Masking and Remove"), entries: [
+            ShortcutEntry("⇧W", String(localized: "Masking")),
+            ShortcutEntry("M / ⇧M / K", String(localized: "Add a linear gradient / radial gradient / brush mask")),
+            ShortcutEntry("O", String(localized: "Show the selected mask in red")),
+            ShortcutEntry("[ / ]", String(localized: "With a brush mask: smaller / larger brush")),
+            ShortcutEntry("⇧[ / ⇧]", String(localized: "With a brush mask: harder / softer brush")),
+            ShortcutEntry(String(localized: "Two-finger swipe up / down (or scroll wheel)"), String(localized: "While brushing: larger / smaller brush (with ⇧, softer / harder)")),
+            ShortcutEntry(String(localized: "Space (held)"), String(localized: "In Masking, or zoomed in Remove: drag to move the zoomed photo")),
+            ShortcutEntry(String(localized: "⇧-click (or ⇧-drag)"), String(localized: "On a Color Range mask: add the sampled color (up to five)")),
+            ShortcutEntry(String(localized: "⌘⇧-drag"), String(localized: "In Masking: drag right / left to zoom in / out around where the drag began")),
+            ShortcutEntry("Q", String(localized: "Remove (with Detect Objects, Return removes and Esc cancels)")),
+            ShortcutEntry("⇧Q", String(localized: "Spot Removal: heal and clone spots, and red eyes")),
+            ShortcutEntry(String(localized: "⌥-drag"), String(localized: "In Remove: paint with the opposite of Add / Subtract")),
         ]),
-        ShortcutSection(title: "Secondary Display", entries: [
-            ShortcutEntry("⌘F11 / ⇧⌘F11", "Show or hide the secondary window / make it full screen"),
-            ShortcutEntry("⇧G / ⇧E / ⇧C / ⇧N", "Secondary window: Grid / Loupe / Compare / Survey"),
-            ShortcutEntry("⇧⌘Return", "Secondary window: Loupe – Locked"),
+        ShortcutSection(title: String(localized: "Secondary Display"), entries: [
+            ShortcutEntry("⌘F11 / ⇧⌘F11", String(localized: "Show or hide the secondary window / make it full screen")),
+            ShortcutEntry("⇧G / ⇧E / ⇧C / ⇧N", String(localized: "Secondary window: Grid / Loupe / Compare / Survey")),
+            ShortcutEntry(String(localized: "⇧⌘Return"), String(localized: "Secondary window: Loupe – Locked")),
         ]),
-        ShortcutSection(title: "Slideshow and Output", entries: [
-            ShortcutEntry("⌘Return", "Impromptu Slideshow (Space pauses, ← / → step, Esc stops)"),
-            ShortcutEntry("⌥⇧⌘Return", "Slideshow on the secondary display"),
-            ShortcutEntry("⌃⌥⌘C", "Contact Sheet"),
-            ShortcutEntry("⌃⌥⌘W", "Web Gallery"),
+        ShortcutSection(title: String(localized: "Slideshow and Output"), entries: [
+            ShortcutEntry(String(localized: "⌘Return"), String(localized: "Impromptu Slideshow (Space pauses, ← / → step, Esc stops)")),
+            ShortcutEntry(String(localized: "⌥⇧⌘Return"), String(localized: "Slideshow on the secondary display")),
+            ShortcutEntry("⌃⌥⌘C", String(localized: "Contact Sheet")),
+            ShortcutEntry("⌃⌥⌘W", String(localized: "Web Gallery")),
         ]),
     ]
 
@@ -148,7 +148,7 @@ final class KeyboardShortcutsWindowController: NSWindowController {
     init(savesFrame: Bool = true) {
         let hosting = NSHostingController(rootView: KeyboardShortcutsView())
         let window = ShortcutsWindow(contentViewController: hosting)
-        window.title = "Keyboard Shortcuts"
+        window.title = String(localized: "Keyboard Shortcuts")
         window.styleMask = [.titled, .closable, .miniaturizable, .resizable]
         window.identifier = NSUserInterfaceItemIdentifier("keyboardShortcutsWindow")
         window.isReleasedWhenClosed = false
@@ -232,8 +232,8 @@ private struct ShortcutSearchField: NSViewRepresentable {
 
     func makeNSView(context: Context) -> NSSearchField {
         let field = NSSearchField()
-        field.placeholderString = "Search Shortcuts"
-        field.setAccessibilityLabel("Search Shortcuts")
+        field.placeholderString = String(localized: "Search Shortcuts")
+        field.setAccessibilityLabel(String(localized: "Search Shortcuts"))
         field.setAccessibilityIdentifier("keyboardShortcutsSearch")
         field.sendsSearchStringImmediately = true
         field.delegate = context.coordinator

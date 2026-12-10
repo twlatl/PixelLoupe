@@ -10,7 +10,7 @@ import ImageIO
 /// made in PixelLoupe. Photos whose file can't be read keep every value, since there is nothing to
 /// compare with. The `.xmp` sidecar files are never read: the catalog is authoritative.
 nonisolated final class LightroomMetadataPhase: LightroomImportPhase {
-    let title = "Importing metadata"
+    let title = String(localized: "Importing metadata")
 
     private static let batchSize = 200
     private static let maximumConcurrentReads = 12
@@ -76,7 +76,7 @@ nonisolated final class LightroomMetadataPhase: LightroomImportPhase {
             return changed
         }
         changed += count
-        context.report.addImported("Photos with metadata edited in Lightroom", count: count)
+        context.report.addImported(String(localized: "Photos with metadata edited in Lightroom"), count: count)
         return records.count
     }
 

@@ -23,9 +23,9 @@ nonisolated enum FlickrError: LocalizedError, Equatable {
 
     var errorDescription: String? {
         switch self {
-        case .notConfigured: "This copy of PixelLoupe can’t sign in to Flickr."
-        case .refused(let problem): "Flickr refused the request (\(problem.replacingOccurrences(of: "_", with: " ")))."
-        case .unexpectedResponse: "Flickr sent an unexpected response."
+        case .notConfigured: String(localized: "This copy of PixelLoupe can’t sign in to Flickr.")
+        case .refused(let problem): String(localized: "Flickr refused the request (\(problem.replacingOccurrences(of: "_", with: " "))).")
+        case .unexpectedResponse: String(localized: "Flickr sent an unexpected response.")
         }
     }
 }

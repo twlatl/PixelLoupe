@@ -80,33 +80,33 @@ final class LensPanelViewController: NSViewController {
     required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
 
     private static let tabKey = "LensCorrectionsTab"
-    private let tabs = NSSegmentedControl(labels: ["Profile", "Manual"], trackingMode: .selectOne, target: nil, action: nil)
+    private let tabs = NSSegmentedControl(labels: [String(localized: "Profile"), String(localized: "Manual")], trackingMode: .selectOne, target: nil, action: nil)
     private let profileView = NSStackView()
     private let manualView = NSStackView()
 
-    private let removeCACheckbox = NSButton(checkboxWithTitle: "Remove Chromatic Aberration", target: nil, action: nil)
-    private let enableProfileCheckbox = NSButton(checkboxWithTitle: "Enable Profile Corrections", target: nil, action: nil)
+    private let removeCACheckbox = NSButton(checkboxWithTitle: String(localized: "Remove Chromatic Aberration"), target: nil, action: nil)
+    private let enableProfileCheckbox = NSButton(checkboxWithTitle: String(localized: "Enable Profile Corrections"), target: nil, action: nil)
     private let setupPopUp = NSPopUpButton()
     private let makePopUp = NSPopUpButton()
     private let modelPopUp = NSPopUpButton()
     private let variantPopUp = NSPopUpButton()
-    private let importButton = NSButton(title: "Import…", target: nil, action: nil)
-    private let distortionAmount = SliderRow(title: "Distortion", range: 0...200, defaultValue: 100, format: LensPanelViewController.integer)
-    private let vignettingAmount = SliderRow(title: "Vignetting", range: 0...200, defaultValue: 100, format: LensPanelViewController.integer)
+    private let importButton = NSButton(title: String(localized: "Import…"), target: nil, action: nil)
+    private let distortionAmount = SliderRow(title: String(localized: "Distortion"), range: 0...200, defaultValue: 100, format: LensPanelViewController.integer)
+    private let vignettingAmount = SliderRow(title: String(localized: "Vignetting"), range: 0...200, defaultValue: 100, format: LensPanelViewController.integer)
     private let statusIcon = NSImageView()
     private let statusLabel = NSTextField(wrappingLabelWithString: "")
 
-    private let manualDistortion = SliderRow(title: "Amount", range: -100...100, format: LensPanelViewController.integer)
-    private let constrainCheckbox = NSButton(checkboxWithTitle: "Constrain Crop", target: nil, action: nil)
+    private let manualDistortion = SliderRow(title: String(localized: "Amount"), range: -100...100, format: LensPanelViewController.integer)
+    private let constrainCheckbox = NSButton(checkboxWithTitle: String(localized: "Constrain Crop"), target: nil, action: nil)
     private let eyedropper = NSButton()
-    private let purpleAmount = SliderRow(title: "Purple Amount", range: 0...20, format: LensPanelViewController.integer)
-    private let purpleHue = HueRangeSlider(colors: [.systemBlue, .systemPurple, .systemPink, .systemOrange], title: "Purple Hue")
+    private let purpleAmount = SliderRow(title: String(localized: "Purple Amount"), range: 0...20, format: LensPanelViewController.integer)
+    private let purpleHue = HueRangeSlider(colors: [.systemBlue, .systemPurple, .systemPink, .systemOrange], title: String(localized: "Purple Hue"))
     private let purpleHueValue = NSTextField(labelWithString: "")
-    private let greenAmount = SliderRow(title: "Green Amount", range: 0...20, format: LensPanelViewController.integer)
-    private let greenHue = HueRangeSlider(colors: [.systemOrange, .systemYellow, .systemGreen, .systemTeal, .systemBlue], title: "Green Hue")
+    private let greenAmount = SliderRow(title: String(localized: "Green Amount"), range: 0...20, format: LensPanelViewController.integer)
+    private let greenHue = HueRangeSlider(colors: [.systemOrange, .systemYellow, .systemGreen, .systemTeal, .systemBlue], title: String(localized: "Green Hue"))
     private let greenHueValue = NSTextField(labelWithString: "")
-    private let manualVignetting = SliderRow(title: "Amount", range: -100...100, format: LensPanelViewController.integer)
-    private let midpoint = SliderRow(title: "Midpoint", range: 0...100, defaultValue: 50, format: LensPanelViewController.integer)
+    private let manualVignetting = SliderRow(title: String(localized: "Amount"), range: -100...100, format: LensPanelViewController.integer)
+    private let midpoint = SliderRow(title: String(localized: "Midpoint"), range: 0...100, defaultValue: 50, format: LensPanelViewController.integer)
 
     nonisolated static func integer(_ value: Double) -> String { String(Int(value.rounded())) }
 
@@ -118,7 +118,7 @@ final class LensPanelViewController: NSViewController {
         tabs.selectedSegment = Defaults.store.integer(forKey: Self.tabKey) == 1 ? 1 : 0
         tabs.setAccessibilityIdentifier("lensTabs")
 
-        let title = NSTextField(labelWithString: "Lens Corrections")
+        let title = NSTextField(labelWithString: String(localized: "Lens Corrections"))
         title.font = .systemFont(ofSize: NSFont.systemFontSize, weight: .semibold)
 
         buildProfileView()
@@ -201,11 +201,11 @@ final class LensPanelViewController: NSViewController {
     private func buildProfileView() {
         configure(removeCACheckbox, identifier: "lensRemoveCA")
         configure(enableProfileCheckbox, identifier: "lensEnableProfile")
-        for setup in Lens.ProfileSetup.allCases { setupPopUp.addItem(withTitle: setup == .auto ? "Auto" : "Custom") }
-        let setupRow = popUpRow("Setup", setupPopUp, identifier: "lensSetup")
-        let makeRow = popUpRow("Make", makePopUp, identifier: "lensMake")
-        let modelRow = popUpRow("Model", modelPopUp, identifier: "lensModel")
-        let variantRow = popUpRow("Profile", variantPopUp, identifier: "lensProfile")
+        for setup in Lens.ProfileSetup.allCases { setupPopUp.addItem(withTitle: setup == .auto ? String(localized: "Auto") : String(localized: "Custom")) }
+        let setupRow = popUpRow(String(localized: "Setup"), setupPopUp, identifier: "lensSetup")
+        let makeRow = popUpRow(String(localized: "Make"), makePopUp, identifier: "lensMake")
+        let modelRow = popUpRow(String(localized: "Model"), modelPopUp, identifier: "lensModel")
+        let variantRow = popUpRow(String(localized: "Profile"), variantPopUp, identifier: "lensProfile")
 
         distortionAmount.setAccessibilityIdentifier("lensDistortionAmount")
         distortionAmount.slider.setAccessibilityIdentifier("lensDistortionAmount")
@@ -232,15 +232,15 @@ final class LensPanelViewController: NSViewController {
         importButton.bezelStyle = .push
         importButton.target = self
         importButton.action = #selector(importProfiles(_:))
-        importButton.toolTip = "Import Adobe lens profiles (.lcp files, or folders of them) to use alongside LensFun's"
-        importButton.setAccessibilityLabel("Import Lens Profiles")
+        importButton.toolTip = String(localized: "Import Adobe lens profiles (.lcp files, or folders of them) to use alongside LensFun's")
+        importButton.setAccessibilityLabel(String(localized: "Import Lens Profiles"))
         importButton.setAccessibilityIdentifier("lensImportProfiles")
-        let profileHeader = NSStackView(views: [label("Lens Profile", header: true), NSView(), importButton])
+        let profileHeader = NSStackView(views: [label(String(localized: "Lens Profile"), header: true), NSView(), importButton])
 
         let rows: [NSView] = [
             removeCACheckbox, enableProfileCheckbox, setupRow,
             profileHeader, makeRow, modelRow, variantRow,
-            label("Amount", header: true), distortionAmount, vignettingAmount, statusRow,
+            label(String(localized: "Amount"), header: true), distortionAmount, vignettingAmount, statusRow,
         ]
         profileView.orientation = .vertical
         profileView.alignment = .leading
@@ -278,16 +278,16 @@ final class LensPanelViewController: NSViewController {
         }
         configure(constrainCheckbox, identifier: "lensConstrainCrop")
 
-        eyedropper.image = NSImage(systemSymbolName: "eyedropper", accessibilityDescription: "Fringe color selector")
+        eyedropper.image = NSImage(systemSymbolName: "eyedropper", accessibilityDescription: String(localized: "Fringe color selector"))
         eyedropper.setButtonType(.pushOnPushOff)
         eyedropper.isBordered = false
         eyedropper.bezelStyle = .toolbar
         eyedropper.imagePosition = .imageOnly
-        eyedropper.toolTip = "Fringe color selector: click a purple or green fringe on the photo"
+        eyedropper.toolTip = String(localized: "Fringe color selector: click a purple or green fringe on the photo")
         eyedropper.target = self
         eyedropper.action = #selector(toggleEyedropper(_:))
         eyedropper.setAccessibilityIdentifier("lensFringePicker")
-        let defringeHeader = NSStackView(views: [label("Defringe", header: true), NSView(), eyedropper])
+        let defringeHeader = NSStackView(views: [label(String(localized: "Defringe"), header: true), NSView(), eyedropper])
 
         purpleAmount.setAccessibilityIdentifier("lensPurpleAmount")
         purpleAmount.slider.setAccessibilityIdentifier("lensPurpleAmount")
@@ -317,12 +317,12 @@ final class LensPanelViewController: NSViewController {
             self?.change(isFinal: isFinal) { $0.vignettingMidpoint = value / 100 }
         }
 
-        let distortionHeader = label("Distortion", header: true)
-        let vignettingHeader = label("Vignetting", header: true)
+        let distortionHeader = label(String(localized: "Distortion"), header: true)
+        let vignettingHeader = label(String(localized: "Vignetting"), header: true)
         let rows: [NSView] = [
             distortionHeader, manualDistortion, constrainCheckbox,
-            defringeHeader, purpleAmount, hueRow(purpleHue, value: purpleHueValue, title: "Purple Hue", identifier: "lensPurpleHue"),
-            greenAmount, hueRow(greenHue, value: greenHueValue, title: "Green Hue", identifier: "lensGreenHue"),
+            defringeHeader, purpleAmount, hueRow(purpleHue, value: purpleHueValue, title: String(localized: "Purple Hue"), identifier: "lensPurpleHue"),
+            greenAmount, hueRow(greenHue, value: greenHueValue, title: String(localized: "Green Hue"), identifier: "lensGreenHue"),
             vignettingHeader, manualVignetting, midpoint,
         ]
         manualView.orientation = .vertical
@@ -374,7 +374,7 @@ final class LensPanelViewController: NSViewController {
         if builtIn {
             for popUp in [makePopUp, modelPopUp, variantPopUp] {
                 popUp.removeAllItems()
-                popUp.addItem(withTitle: "Built-in")
+                popUp.addItem(withTitle: String(localized: "Built-in"))
                 popUp.isEnabled = false
             }
         } else {
@@ -394,13 +394,13 @@ final class LensPanelViewController: NSViewController {
 
         let message: String? = switch status {
         case .unavailable: nil
-        case .searching: "Looking for a lens profile…"
+        case .searching: String(localized: "Looking for a lens profile…")
         case .builtIn where onSmartPreview && !builtInAlwaysOn:
-            lens.enableProfileCorrections ? "The Built-in Lens Profile is applied to the original only." : nil
-        case .builtIn: builtInApplied ? "Built-in Lens Profile applied." : nil
+            lens.enableProfileCorrections ? String(localized: "The Built-in Lens Profile is applied to the original only.") : nil
+        case .builtIn: builtInApplied ? String(localized: "Built-in Lens Profile applied.") : nil
         case .matched where !lens.enableProfileCorrections: nil
-        case .matched: lens.profile.map { "\(catalog.isImported($0) ? "Adobe" : "LensFun") profile applied: \($0.title)." }
-        case .noMatch where lens.enableProfileCorrections: "Unable to locate a matching lens profile automatically."
+        case .matched: lens.profile.map { catalog.isImported($0) ? String(localized: "Adobe profile applied: \($0.title).") : String(localized: "LensFun profile applied: \($0.title).") }
+        case .noMatch where lens.enableProfileCorrections: String(localized: "Unable to locate a matching lens profile automatically.")
         case .noMatch: nil
         }
         statusLabel.stringValue = message ?? ""
@@ -414,8 +414,8 @@ final class LensPanelViewController: NSViewController {
         purpleHue.upper = lens.purpleHue.upper
         greenHue.lower = lens.greenHue.lower
         greenHue.upper = lens.greenHue.upper
-        purpleHueValue.stringValue = "\(Int((lens.purpleHue.lower * 100).rounded())) / \(Int((lens.purpleHue.upper * 100).rounded()))"
-        greenHueValue.stringValue = "\(Int((lens.greenHue.lower * 100).rounded())) / \(Int((lens.greenHue.upper * 100).rounded()))"
+        purpleHueValue.stringValue = String(localized: "\(Int((lens.purpleHue.lower * 100).rounded())) / \(Int((lens.purpleHue.upper * 100).rounded()))")
+        greenHueValue.stringValue = String(localized: "\(Int((lens.greenHue.lower * 100).rounded())) / \(Int((lens.greenHue.upper * 100).rounded()))")
         manualVignetting.value = lens.manualVignetting * 100
         midpoint.value = lens.vignettingMidpoint * 100
 
@@ -437,13 +437,13 @@ final class LensPanelViewController: NSViewController {
             popUp.selectItem(withTitle: selected)
         } else {
             popUp.select(nil)
-            popUp.setTitle(titles.isEmpty ? "None" : "Choose…")
+            popUp.setTitle(titles.isEmpty ? String(localized: "None") : String(localized: "Choose…"))
         }
     }
 
     // MARK: - Actions
 
-    private func change(isFinal: Bool, actionName: String = "Lens Corrections", _ mutate: (inout Lens) -> Void) {
+    private func change(isFinal: Bool, actionName: String = String(localized: "Lens Corrections"), _ mutate: (inout Lens) -> Void) {
         mutate(&lens)
         update()
         onChange(lens, isFinal, actionName)

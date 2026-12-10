@@ -31,7 +31,7 @@ nonisolated struct MetadataPreset: Codable, Equatable, Sendable, Identifiable {
             guard let id = MetadataField.ID(rawValue: key) else { continue }
             let value = value.trimmingCharacters(in: .whitespacesAndNewlines)
             if id == .label {
-                photo.colorLabel = (ColorLabel.allCases.first { $0.title == value } ?? .none).rawValue
+                photo.colorLabel = (ColorLabel.allCases.first { $0.title == value || $0.storedName == value } ?? .none).rawValue
             } else {
                 metadata[id] = value
             }
@@ -50,38 +50,38 @@ nonisolated struct MetadataPreset: Codable, Equatable, Sendable, Identifiable {
     }
 
     static let sections: [Section] = [
-        section("Basic Info", .copyName, .label, .caption),
-        section("Camera Info", .userComment, .gps, .altitude, .direction),
-        section("IPTC Content", .headline, .iptcSubjectCode, .descriptionWriter, .category, .otherCategories),
-        section("IPTC Copyright", .copyright, .copyrightStatus, .rightsUsageTerms, .copyrightInfoURL),
-        Section(title: "IPTC Creator", fields: [
-            (.creator, "Creator"), (.creatorAddress, "Creator Address"), (.creatorCity, "Creator City"),
-            (.creatorState, "Creator State / Province"), (.creatorPostalCode, "Creator Postal Code"),
-            (.creatorCountry, "Creator Country"), (.creatorPhone, "Creator Phone"), (.creatorEmail, "Creator E-Mail"),
-            (.creatorWebsite, "Creator Website"), (.creatorJobTitle, "Creator Job Title"),
+        section(String(localized: "Basic Info"), .copyName, .label, .caption),
+        section(String(localized: "Camera Info"), .userComment, .gps, .altitude, .direction),
+        section(String(localized: "IPTC Content"), .headline, .iptcSubjectCode, .descriptionWriter, .category, .otherCategories),
+        section(String(localized: "IPTC Copyright"), .copyright, .copyrightStatus, .rightsUsageTerms, .copyrightInfoURL),
+        Section(title: String(localized: "IPTC Creator"), fields: [
+            (.creator, String(localized: "Creator")), (.creatorAddress, String(localized: "Creator Address")), (.creatorCity, String(localized: "Creator City")),
+            (.creatorState, String(localized: "Creator State / Province")), (.creatorPostalCode, String(localized: "Creator Postal Code")),
+            (.creatorCountry, String(localized: "Creator Country")), (.creatorPhone, String(localized: "Creator Phone")), (.creatorEmail, String(localized: "Creator E-Mail")),
+            (.creatorWebsite, String(localized: "Creator Website")), (.creatorJobTitle, String(localized: "Creator Job Title")),
         ]),
-        Section(title: "IPTC Image", fields: [
-            (.dateCreated, "Date Created"), (.intellectualGenre, "Intellectual Genre"), (.scene, "IPTC Scene Code"),
-            (.sublocation, "Sublocation"), (.city, "City"), (.state, "State / Province"), (.country, "Country / Region"),
-            (.isoCountryCode, "ISO Country Code"),
+        Section(title: String(localized: "IPTC Image"), fields: [
+            (.dateCreated, String(localized: "Date Created")), (.intellectualGenre, String(localized: "Intellectual Genre")), (.scene, String(localized: "IPTC Scene Code")),
+            (.sublocation, String(localized: "Sublocation")), (.city, String(localized: "City")), (.state, String(localized: "State / Province")), (.country, String(localized: "Country / Region")),
+            (.isoCountryCode, String(localized: "ISO Country Code")),
         ]),
-        section("IPTC Status", .title, .jobIdentifier, .instructions, .creditLine, .source),
-        Section(title: "IPTC Extension Administrative", fields: [
-            (.supplierImageID, "Supplier Image ID"), (.maxAvailHeight, "Max Avail Height"),
-            (.maxAvailWidth, "Max Avail Width"), (.sourceType, "Digital Source Type"),
+        section(String(localized: "IPTC Status"), .title, .jobIdentifier, .instructions, .creditLine, .source),
+        Section(title: String(localized: "IPTC Extension Administrative"), fields: [
+            (.supplierImageID, String(localized: "Supplier Image ID")), (.maxAvailHeight, String(localized: "Max Avail Height")),
+            (.maxAvailWidth, String(localized: "Max Avail Width")), (.sourceType, String(localized: "Digital Source Type")),
         ]),
-        Section(title: "IPTC Extension Description", fields: [
-            (.personShown, "Person Shown in the Image"), (.nameOfOrgShown, "Name of Organization Shown"),
-            (.codeOfOrgShown, "Code of Organization Shown"), (.event, "Event"),
+        Section(title: String(localized: "IPTC Extension Description"), fields: [
+            (.personShown, String(localized: "Person Shown in the Image")), (.nameOfOrgShown, String(localized: "Name of Organization Shown")),
+            (.codeOfOrgShown, String(localized: "Code of Organization Shown")), (.event, String(localized: "Event")),
         ]),
-        Section(title: "IPTC Extension Models", fields: [
-            (.additionalModelInfo, "Additional Information"), (.modelAge, "Age"),
-            (.minorAgeDisclosure, "Minor Model Age Disclosure"), (.modelReleaseStatus, "Release Status"),
-            (.modelReleaseID, "Release Id"),
+        Section(title: String(localized: "IPTC Extension Models"), fields: [
+            (.additionalModelInfo, String(localized: "Additional Information")), (.modelAge, String(localized: "Age")),
+            (.minorAgeDisclosure, String(localized: "Minor Model Age Disclosure")), (.modelReleaseStatus, String(localized: "Release Status")),
+            (.modelReleaseID, String(localized: "Release Id")),
         ]),
-        Section(title: "IPTC Extension Rights", fields: [(.propertyReleaseID, "Property Release Id")]),
-        section("Three Dimensional Projection", .projection),
-        section("Video", .audioChannelType, .audioSampleType, .videoAlphaMode, .album, .alternateTapeName,
+        Section(title: String(localized: "IPTC Extension Rights"), fields: [(.propertyReleaseID, String(localized: "Property Release Id"))]),
+        section(String(localized: "Three Dimensional Projection"), .projection),
+        section(String(localized: "Video"), .audioChannelType, .audioSampleType, .videoAlphaMode, .album, .alternateTapeName,
                 .cameraModel, .cameraAngle, .cameraMove, .client, .comment, .composer, .director,
                 .directorOfPhotography, .videoArtist, .videoScene, .engineer, .genre, .good, .instrument,
                 .logComment, .projectName, .releaseDate, .shotDate, .dayOfShoot, .shotLocation, .shotName,

@@ -71,12 +71,12 @@ extension CatalogWindowController {
         guard let window, window.attachedSheet == nil, let id = (sender as? NSMenuItem)?.representedObject as? UUID,
               let collection = collectionEditing.collection(id) else { return }
         let alert = NSAlert()
-        alert.messageText = "Rename “\(collection.name)”"
+        alert.messageText = String(localized: "Rename “\(collection.name)”")
         let field = NSTextField(string: collection.name)
         field.frame = NSRect(x: 0, y: 0, width: 260, height: 24)
         alert.accessoryView = field
-        alert.addButton(withTitle: "Rename")
-        alert.addButton(withTitle: "Cancel")
+        alert.addButton(withTitle: String(localized: "Rename"))
+        alert.addButton(withTitle: String(localized: "Cancel"))
         alert.window.initialFirstResponder = field
         alert.beginSheetModal(for: window) { [weak self] response in
             guard response == .alertFirstButtonReturn else { return }
@@ -90,16 +90,16 @@ extension CatalogWindowController {
         let alert = NSAlert()
         switch collection.kind {
         case .set:
-            alert.messageText = "Delete the collection set “\(collection.name)”?"
+            alert.messageText = String(localized: "Delete the collection set “\(collection.name)”?")
             alert.informativeText = collection.children.isEmpty
-                ? "The photos in its collections stay in your catalog."
-                : "Its \(collection.children.count) collection\(collection.children.count == 1 ? "" : "s") will be deleted too. The photos stay in your catalog."
+                ? String(localized: "The photos in its collections stay in your catalog.")
+                : String(localized: "Its \(collection.children.count) collections will be deleted too. The photos stay in your catalog.")
         case .collection, .smart:
-            alert.messageText = "Delete the collection “\(collection.name)”?"
-            alert.informativeText = "The photos stay in your catalog."
+            alert.messageText = String(localized: "Delete the collection “\(collection.name)”?")
+            alert.informativeText = String(localized: "The photos stay in your catalog.")
         }
-        alert.addButton(withTitle: "Delete").hasDestructiveAction = true
-        alert.addButton(withTitle: "Cancel")
+        alert.addButton(withTitle: String(localized: "Delete")).hasDestructiveAction = true
+        alert.addButton(withTitle: String(localized: "Cancel"))
         alert.beginSheetModal(for: window) { [weak self] response in
             guard response == .alertFirstButtonReturn else { return }
             self?.collectionEditing.delete(id)
@@ -157,10 +157,10 @@ extension CatalogWindowController {
 
     /// The Add to Collection submenu: every collection, by path.
     func addToCollectionMenu() -> NSMenu {
-        let menu = NSMenu(title: "Add to Collection")
+        let menu = NSMenu(title: String(localized: "Add to Collection"))
         let collections = collectionEditing.collections()
         if collections.isEmpty {
-            let none = NSMenuItem(title: "No Collections", action: nil, keyEquivalent: "")
+            let none = NSMenuItem(title: String(localized: "No Collections"), action: nil, keyEquivalent: "")
             none.isEnabled = false
             menu.addItem(none)
         }

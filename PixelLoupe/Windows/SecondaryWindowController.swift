@@ -111,7 +111,7 @@ final class SecondaryWindowController: NSWindowController, NSWindowDelegate {
             backing: .buffered,
             defer: false
         )
-        window.title = "Secondary Window"
+        window.title = String(localized: "Secondary Window")
         window.subtitle = store.name
         window.identifier = NSUserInterfaceItemIdentifier("secondaryWindow")
         window.isReleasedWhenClosed = false
@@ -324,7 +324,7 @@ final class SecondaryPreviewController: NSWindowController, NSWindowDelegate {
             backing: .buffered,
             defer: false
         )
-        panel.title = "Second Monitor Preview"
+        panel.title = String(localized: "Second Monitor Preview")
         panel.identifier = NSUserInterfaceItemIdentifier("secondaryPreviewPanel")
         panel.isFloatingPanel = true
         panel.becomesKeyOnlyIfNeeded = true

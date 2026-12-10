@@ -7,16 +7,16 @@ nonisolated enum ImportTransfer: String, Codable, Sendable, CaseIterable {
 
     var title: String {
         switch self {
-        case .copy: "Copy"
-        case .add: "Add"
+        case .copy: String(localized: "Copy")
+        case .add: String(localized: "Add")
         }
     }
 
     /// The import window's line under the Copy / Add control.
     var explanation: String {
         switch self {
-        case .copy: "Copy photos to a new location and add to library"
-        case .add: "Add photos to library without moving them"
+        case .copy: String(localized: "Copy photos to a new location and add to library")
+        case .add: String(localized: "Add photos to library without moving them")
         }
     }
 
@@ -41,9 +41,9 @@ nonisolated enum ImportOrganization: String, Codable, Sendable, CaseIterable {
 
     var title: String {
         switch self {
-        case .byOriginalFolders: "By Original Folders"
-        case .byDate: "By Date"
-        case .intoOneFolder: "Into One Folder"
+        case .byOriginalFolders: String(localized: "By Original Folders")
+        case .byDate: String(localized: "By Date")
+        case .intoOneFolder: String(localized: "Into One Folder")
         }
     }
 }
@@ -67,7 +67,7 @@ nonisolated enum ImportFolderLayout: String, Codable, Sendable, CaseIterable {
         case .yearAndMonthDay: "2026/10-15"
         case .yearMonthDay: "2026/10/15"
         case .date: "2026-10-15"
-        case .yearMonthNameDay: "2026/October/15"
+        case .yearMonthNameDay: String(localized: "2026/October/15")
         }
     }
 
@@ -203,8 +203,8 @@ nonisolated enum ImportPreviewLevel: String, Codable, CaseIterable, Sendable {
 
     var title: String {
         switch self {
-        case .minimal: "Minimal"
-        case .standard: "Standard"
+        case .minimal: String(localized: "Minimal")
+        case .standard: String(localized: "Standard")
         }
     }
 }

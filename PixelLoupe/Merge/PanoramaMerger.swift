@@ -73,7 +73,7 @@ nonisolated enum PanoramaMergeError: LocalizedError, Equatable {
     var errorDescription: String? {
         switch self {
         case .projectionNotPossible(let projection):
-            "\(projection.title) can’t show photos spanning more than \(Int(PanoramaProjection.perspectiveLimit))°. Choose Spherical or Cylindrical."
+            String(localized: "\(projection.title) can’t show photos spanning more than \(Int(PanoramaProjection.perspectiveLimit))°. Choose Spherical or Cylindrical.")
         }
     }
 }
@@ -156,7 +156,7 @@ nonisolated final class PanoramaMerger {
 
     var mergedCount: Int { alignment.mergedCount }
 
-    static let lensNotice = "Unable to match a lens profile automatically. For best results, apply the appropriate lens profile to the photos before merging."
+    static let lensNotice = String(localized: "Unable to match a lens profile automatically. For best results, apply the appropriate lens profile to the photos before merging.")
     static let colorSpace = HDRMerger.colorSpace
     /// The long side of the copies the photos are aligned on, and of the panorama the seams are worked out on.
     static let alignmentPixels: CGFloat = 1536

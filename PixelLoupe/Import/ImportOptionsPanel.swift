@@ -137,7 +137,7 @@ final class ImportOptionsModel {
             } else {
                 // Left empty, it's named for the day: "Import 2026-10-15".
                 let name = newCollectionName.trimmingCharacters(in: .whitespacesAndNewlines)
-                extras.collection = .new(name: name.isEmpty ? "Import \(Date().formatted(.iso8601.year().month().day()))" : name)
+                extras.collection = .new(name: name.isEmpty ? String(localized: "Import \(Date().formatted(.iso8601.year().month().day()))") : name)
             }
         }
         return extras
@@ -274,7 +274,7 @@ struct ImportOptionsPanel: View {
             Toggle(isOn: $model.skipsDuplicates) {
                 Text("Don't Import Suspected Duplicates")
                 if model.duplicateCount > 0 {
-                    Text(model.duplicateCount == 1 ? "1 photo already in library" : "\(model.duplicateCount) photos already in library")
+                    Text("\(model.duplicateCount) photos already in library")
                 }
             }
             .tint(switchTint)
@@ -282,7 +282,7 @@ struct ImportOptionsPanel: View {
             Toggle(isOn: $model.skipsRejected) {
                 Text("Don't Import Rejected Images")
                 if model.rejectedCount > 0 {
-                    Text(model.rejectedCount == 1 ? "1 photo rated as rejected" : "\(model.rejectedCount) photos rated as rejected")
+                    Text("\(model.rejectedCount) photos rated as rejected")
                 }
             }
             .tint(switchTint)
@@ -290,10 +290,10 @@ struct ImportOptionsPanel: View {
             Toggle("Make a Second Copy", isOn: $model.makesSecondCopy)
                 .tint(switchTint)
                 .disabled(model.effectiveTransfer == .add)
-                .help(model.effectiveTransfer == .add ? "Only when copying" : "Also copies each photo to a backup folder")
+                .help(model.effectiveTransfer == .add ? String(localized: "Only when copying") : String(localized: "Also copies each photo to a backup folder"))
                 .accessibilityIdentifier("importSecondCopy")
             if model.makesSecondCopy, model.effectiveTransfer == .copy {
-                folderRow("Copy To", url: model.secondCopy, placeholder: "Choose a folder") { model.onChooseSecondCopy?() }
+                folderRow(String(localized: "Copy To"), url: model.secondCopy, placeholder: String(localized: "Choose a folder")) { model.onChooseSecondCopy?() }
                     .accessibilityIdentifier("importSecondCopyFolder")
             }
             Toggle("Add to Collection", isOn: $model.addsToCollection)
@@ -412,7 +412,7 @@ struct ImportOptionsPanel: View {
 
     private var destination: some View {
         Section(isExpanded: $model.destinationExpanded) {
-            folderRow("Folder", url: model.root, placeholder: "") { model.onChooseRoot?() }
+            folderRow(String(localized: "Folder"), url: model.root, placeholder: "") { model.onChooseRoot?() }
                 .accessibilityIdentifier("importChooseDestination")
             Toggle("Into Subfolder", isOn: $model.usesSubfolder)
                 .tint(switchTint)
@@ -462,10 +462,10 @@ struct KeywordTokenField: NSViewRepresentable {
     func makeNSView(context: Context) -> NSTokenField {
         let field = NSTokenField()
         field.delegate = context.coordinator
-        field.placeholderString = "Add keywords"
+        field.placeholderString = String(localized: "Add keywords")
         field.tokenizingCharacterSet = CharacterSet(charactersIn: ",\n")
         field.completionDelay = 0.1
-        field.setAccessibilityLabel("Keywords")
+        field.setAccessibilityLabel(String(localized: "Keywords"))
         return field
     }
 

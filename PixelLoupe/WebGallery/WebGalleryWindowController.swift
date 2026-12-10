@@ -48,8 +48,8 @@ final class WebGalleryWindowController: NSWindowController, NSWindowDelegate, WK
             contentRect: NSRect(x: 0, y: 0, width: 1100, height: 820),
             styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: true
         )
-        window.title = "Web Gallery"
-        window.subtitle = "\(photos.count.formatted()) photo\(photos.count == 1 ? "" : "s") · \(sourceName)"
+        window.title = String(localized: "Web Gallery")
+        window.subtitle = String(localized: "\(photos.count) photos") + " · " + sourceName
         window.contentMinSize = NSSize(width: 760, height: 560)
         window.isReleasedWhenClosed = false
         window.identifier = NSUserInterfaceItemIdentifier("webGallery")
@@ -214,8 +214,8 @@ final class WebGalleryWindowController: NSWindowController, NSWindowDelegate, WK
         panel.canChooseDirectories = true
         panel.canCreateDirectories = true
         panel.allowsMultipleSelection = false
-        panel.prompt = "Generate"
-        panel.message = "Choose a folder for the web gallery. Its pages and images go inside it."
+        panel.prompt = String(localized: "Generate")
+        panel.message = String(localized: "Choose a folder for the web gallery. Its pages and images go inside it.")
         panel.beginSheetModal(for: window) { [weak self] response in
             guard response == .OK, let folder = panel.url else { return }
             self?.confirmReplacing(folder)
@@ -226,10 +226,10 @@ final class WebGalleryWindowController: NSWindowController, NSWindowDelegate, WK
         guard FileManager.default.fileExists(atPath: folder.appending(path: "index.html").path(percentEncoded: false)),
               let window else { return write(to: folder) }
         let alert = NSAlert()
-        alert.messageText = "“\(folder.lastPathComponent)” already has a web page. Replace it with this gallery?"
-        alert.informativeText = "Its index.html and the gallery’s pages and images are replaced. Other files in the folder are left alone."
-        alert.addButton(withTitle: "Replace")
-        alert.addButton(withTitle: "Cancel")
+        alert.messageText = String(localized: "“\(folder.lastPathComponent)” already has a web page. Replace it with this gallery?")
+        alert.informativeText = String(localized: "Its index.html and the gallery’s pages and images are replaced. Other files in the folder are left alone.")
+        alert.addButton(withTitle: String(localized: "Replace"))
+        alert.addButton(withTitle: String(localized: "Cancel"))
         alert.beginSheetModal(for: window) { [weak self] response in
             if response == .alertFirstButtonReturn { self?.write(to: folder) }
         }
@@ -279,15 +279,15 @@ final class WebGalleryWindowController: NSWindowController, NSWindowDelegate, WK
     private func showUnreadable(_ names: [String]) {
         let alert = NSAlert()
         alert.messageText = names.count == 1
-            ? "“\(names[0])” couldn’t be read, so the gallery has no image for it."
-            : "\(names.count) photos couldn’t be read, so the gallery has no images for them."
+            ? String(localized: "“\(names[0])” couldn’t be read, so the gallery has no image for it.")
+            : String(localized: "\(names.count) photos couldn’t be read, so the gallery has no images for them.")
         if names.count > 1 { alert.informativeText = names.prefix(10).joined(separator: "\n") + (names.count > 10 ? "\n…" : "") }
         if let window { alert.beginSheetModal(for: window) } else { alert.runModal() }
     }
 
     private func showError(_ error: Error) {
         let alert = NSAlert()
-        alert.messageText = "The web gallery couldn't be saved."
+        alert.messageText = String(localized: "The web gallery couldn't be saved.")
         alert.informativeText = error.localizedDescription
         if let window { alert.beginSheetModal(for: window) } else { alert.runModal() }
     }

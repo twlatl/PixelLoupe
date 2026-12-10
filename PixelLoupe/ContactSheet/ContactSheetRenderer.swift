@@ -56,7 +56,7 @@ nonisolated enum ContactSheetRenderer {
         }
 
         if settings.showsPageNumbers {
-            drawLine("\(page + 1) of \(layout.pageCount)",
+            drawLine(String(localized: "\(page + 1) of \(layout.pageCount)"),
                      font: ContactSheetLayout.font(size: ContactSheetLayout.pageNumberSize, bold: false),
                      color: text, in: layout.pageNumberRect, centered: true, truncation: .end, context: context)
         }
@@ -136,7 +136,7 @@ nonisolated enum ContactSheetPDF {
     enum WriteError: LocalizedError {
         case unwritable
 
-        var errorDescription: String? { "The PDF couldn't be written." }
+        var errorDescription: String? { String(localized: "The PDF couldn't be written.") }
     }
 
     /// Writes the sheet to `url`, page by page. `progress` gets the fraction done on the main actor.

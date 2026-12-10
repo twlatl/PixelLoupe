@@ -9,7 +9,7 @@ nonisolated extension PhotoAdjustments {
     /// origin at the bottom-left (like the crop), so a mask stays on its subject when the crop changes.
     struct LocalAdjustment: Codable, Equatable, Identifiable, Sendable {
         var id = UUID()
-        var name = "Mask"
+        var name = String(localized: "Mask")
         var isEnabled = true
         /// How strongly the adjustment shows, 0…1.
         var amount = 1.0
@@ -73,15 +73,15 @@ nonisolated extension PhotoAdjustments {
 
         var title: String {
             switch self {
-            case .linear: "Linear Gradient"
-            case .radial: "Radial Gradient"
-            case .brush: "Brush"
-            case .subject: "Subject"
-            case .background: "Background"
-            case .sky: "Sky"
-            case .colorRange: "Color Range"
-            case .luminanceRange: "Luminance Range"
-            case .depthRange: "Depth Range"
+            case .linear: String(localized: "Linear Gradient")
+            case .radial: String(localized: "Radial Gradient")
+            case .brush: String(localized: "Brush")
+            case .subject: String(localized: "Subject")
+            case .background: String(localized: "Background")
+            case .sky: String(localized: "Sky")
+            case .colorRange: String(localized: "Color Range")
+            case .luminanceRange: String(localized: "Luminance Range")
+            case .depthRange: String(localized: "Depth Range")
             }
         }
 

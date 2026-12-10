@@ -21,19 +21,19 @@ nonisolated enum HistogramZone: Int, CaseIterable, Sendable {
 
     var title: String {
         switch self {
-        case .blacks: "Black Point"
-        case .shadows: "Shadows"
-        case .exposure: "Exposure"
-        case .highlights: "Highlights"
-        case .whites: "White Point"
+        case .blacks: String(localized: "Black Point")
+        case .shadows: String(localized: "Shadows")
+        case .exposure: String(localized: "Exposure")
+        case .highlights: String(localized: "Highlights")
+        case .whites: String(localized: "White Point")
         }
     }
 
     /// The undo action name, matching the panel's.
     var actionName: String {
         switch self {
-        case .whites: "Adjust Levels"
-        default: "Adjust Light"
+        case .whites: String(localized: "Adjust Levels")
+        default: String(localized: "Adjust Light")
         }
     }
 

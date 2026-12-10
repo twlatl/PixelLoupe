@@ -21,25 +21,25 @@ final class CullingPanelView: NSView {
 
     let statusLabel = NSTextField(wrappingLabelWithString: "")
     let progressIndicator = NSProgressIndicator()
-    let analyzeButton = NSButton(title: "Analyze", target: nil, action: nil)
+    let analyzeButton = NSButton(title: String(localized: "Analyze"), target: nil, action: nil)
     /// The section header's menu: Re-analyze.
     let actionButton = NSPopUpButton(frame: .zero, pullsDown: true)
 
-    let subjectFocusBox = NSButton(checkboxWithTitle: "Subject Focus", target: nil, action: nil)
+    let subjectFocusBox = NSButton(checkboxWithTitle: String(localized: "Subject Focus"), target: nil, action: nil)
     let subjectFocusSlider = MonochromeSlider(value: 0.5, minValue: 0, maxValue: 1, target: nil, action: nil)
-    let eyeFocusBox = NSButton(checkboxWithTitle: "Eye Focus", target: nil, action: nil)
+    let eyeFocusBox = NSButton(checkboxWithTitle: String(localized: "Eye Focus"), target: nil, action: nil)
     let eyeFocusSlider = MonochromeSlider(value: 0.5, minValue: 0, maxValue: 1, target: nil, action: nil)
-    let eyeFocusNeedsEyesBox = NSButton(checkboxWithTitle: "Only photos with eyes detected", target: nil, action: nil)
-    let eyesOpenBox = NSButton(checkboxWithTitle: "Eyes Open", target: nil, action: nil)
-    let eyesOpenNeedsEyesBox = NSButton(checkboxWithTitle: "Only photos with eyes detected", target: nil, action: nil)
-    let ambiguousEyesBox = NSButton(checkboxWithTitle: "Select ambiguous photos", target: nil, action: nil)
-    let exposureBox = NSButton(checkboxWithTitle: "Exposure Issues", target: nil, action: nil)
-    let misfiresBox = NSButton(checkboxWithTitle: "Misfires", target: nil, action: nil)
-    let documentsBox = NSButton(checkboxWithTitle: "Documents", target: nil, action: nil)
+    let eyeFocusNeedsEyesBox = NSButton(checkboxWithTitle: String(localized: "Only photos with eyes detected"), target: nil, action: nil)
+    let eyesOpenBox = NSButton(checkboxWithTitle: String(localized: "Eyes Open"), target: nil, action: nil)
+    let eyesOpenNeedsEyesBox = NSButton(checkboxWithTitle: String(localized: "Only photos with eyes detected"), target: nil, action: nil)
+    let ambiguousEyesBox = NSButton(checkboxWithTitle: String(localized: "Select ambiguous photos"), target: nil, action: nil)
+    let exposureBox = NSButton(checkboxWithTitle: String(localized: "Exposure Issues"), target: nil, action: nil)
+    let misfiresBox = NSButton(checkboxWithTitle: String(localized: "Misfires"), target: nil, action: nil)
+    let documentsBox = NSButton(checkboxWithTitle: String(localized: "Documents"), target: nil, action: nil)
 
-    let reviewControl = NSSegmentedControl(labels: ["Selects", "Rejects", "All"], trackingMode: .selectOne, target: nil, action: nil)
-    let applyButton = NSButton(title: "Apply Flags", target: nil, action: nil)
-    let autoStackButton = NSButton(title: "Auto Stack…", target: nil, action: nil)
+    let reviewControl = NSSegmentedControl(labels: [String(localized: "Selects"), String(localized: "Rejects"), String(localized: "All")], trackingMode: .selectOne, target: nil, action: nil)
+    let applyButton = NSButton(title: String(localized: "Apply Flags"), target: nil, action: nil)
+    let autoStackButton = NSButton(title: String(localized: "Auto Stack…"), target: nil, action: nil)
 
     override init(frame: NSRect) {
         super.init(frame: frame)
@@ -56,7 +56,7 @@ final class CullingPanelView: NSView {
         analyzeButton.controlSize = .small
         analyzeButton.target = self
         analyzeButton.action = #selector(analyze(_:))
-        analyzeButton.toolTip = "Score the source's photos for focus, eyes and technical problems"
+        analyzeButton.toolTip = String(localized: "Score the source's photos for focus, eyes and technical problems")
         analyzeButton.setAccessibilityIdentifier("cullingAnalyze")
 
         actionButton.isBordered = false
@@ -65,10 +65,10 @@ final class CullingPanelView: NSView {
         let actionTitle = NSMenuItem(title: "", action: nil, keyEquivalent: "")
         actionTitle.image = NSImage(systemSymbolName: "ellipsis.circle", accessibilityDescription: "Assisted Culling actions")
         actionButton.menu?.addItem(actionTitle)
-        let reanalyze = NSMenuItem(title: "Re-analyze Photos", action: #selector(reanalyze(_:)), keyEquivalent: "")
+        let reanalyze = NSMenuItem(title: String(localized: "Re-analyze Photos"), action: #selector(reanalyze(_:)), keyEquivalent: "")
         reanalyze.target = self
         actionButton.menu?.addItem(reanalyze)
-        actionButton.setAccessibilityLabel("Assisted Culling actions")
+        actionButton.setAccessibilityLabel(String(localized: "Assisted Culling actions"))
         actionButton.setAccessibilityIdentifier("cullingActions")
 
         for box in [subjectFocusBox, eyeFocusBox, eyeFocusNeedsEyesBox, eyesOpenBox, eyesOpenNeedsEyesBox, ambiguousEyesBox,
@@ -78,39 +78,39 @@ final class CullingPanelView: NSView {
             box.target = self
             box.action = #selector(criteriaChanged(_:))
         }
-        for (slider, name) in [(subjectFocusSlider, "Subject focus"), (eyeFocusSlider, "Eye focus")] {
+        for (slider, name) in [(subjectFocusSlider, String(localized: "Subject focus")), (eyeFocusSlider, String(localized: "Eye focus"))] {
             slider.controlSize = .small
             // Moving it refilters the grid; once, when it's let go.
             slider.isContinuous = false
             slider.target = self
             slider.action = #selector(criteriaChanged(_:))
-            slider.setAccessibilityLabel("\(name), soft to sharp")
+            slider.setAccessibilityLabel(String(localized: "\(name), soft to sharp"))
         }
-        subjectFocusBox.toolTip = "Reject photos whose main subject is softer than the slider"
-        eyeFocusBox.toolTip = "Reject photos whose sharpest eyes are softer than the slider"
-        eyesOpenBox.toolTip = "Reject photos where someone's eyes are closed"
-        ambiguousEyesBox.toolTip = "Keep photos where it's hard to tell whether eyes are open, or where only some people's are"
-        exposureBox.toolTip = "Reject photos that are far too dark or bright, or badly clipped"
-        misfiresBox.toolTip = "Reject black frames, lens-cap shots and frames with nothing in focus"
-        documentsBox.toolTip = "Reject photos of documents, receipts and screens full of text"
+        subjectFocusBox.toolTip = String(localized: "Reject photos whose main subject is softer than the slider")
+        eyeFocusBox.toolTip = String(localized: "Reject photos whose sharpest eyes are softer than the slider")
+        eyesOpenBox.toolTip = String(localized: "Reject photos where someone's eyes are closed")
+        ambiguousEyesBox.toolTip = String(localized: "Keep photos where it's hard to tell whether eyes are open, or where only some people's are")
+        exposureBox.toolTip = String(localized: "Reject photos that are far too dark or bright, or badly clipped")
+        misfiresBox.toolTip = String(localized: "Reject black frames, lens-cap shots and frames with nothing in focus")
+        documentsBox.toolTip = String(localized: "Reject photos of documents, receipts and screens full of text")
 
         reviewControl.controlSize = .small
         reviewControl.selectedSegment = 2
         reviewControl.target = self
         reviewControl.action = #selector(reviewChanged(_:))
-        reviewControl.setAccessibilityLabel("Review")
+        reviewControl.setAccessibilityLabel(String(localized: "Review"))
         reviewControl.setAccessibilityIdentifier("cullingReview")
         reviewControl.segmentDistribution = .fillEqually
 
         applyButton.controlSize = .small
         applyButton.target = self
         applyButton.action = #selector(apply(_:))
-        applyButton.toolTip = "Flag the Selects as Picks and the Rejects as Rejected, leaving photos already flagged alone"
+        applyButton.toolTip = String(localized: "Flag the Selects as Picks and the Rejects as Rejected, leaving photos already flagged alone")
         applyButton.setAccessibilityIdentifier("cullingApply")
         autoStackButton.controlSize = .small
         autoStackButton.target = self
         autoStackButton.action = #selector(autoStack(_:))
-        autoStackButton.toolTip = "Stack photos taken one after another, by capture time or by how alike they look"
+        autoStackButton.toolTip = String(localized: "Stack photos taken one after another, by capture time or by how alike they look")
         autoStackButton.setAccessibilityIdentifier("cullingAutoStack")
         let buttons = NSStackView(views: [applyButton, autoStackButton])
 
@@ -121,13 +121,13 @@ final class CullingPanelView: NSView {
 
         let arranged: [NSView] = [
             statusRow, progressIndicator,
-            Self.heading("Select"),
+            Self.heading(String(localized: "Select")),
             subjectFocusBox, Self.indented(Self.sliderRow(subjectFocusSlider)),
             eyeFocusBox, Self.indented(Self.sliderRow(eyeFocusSlider)), Self.indented(eyeFocusNeedsEyesBox),
             eyesOpenBox, Self.indented(eyesOpenNeedsEyesBox), Self.indented(ambiguousEyesBox),
-            Self.heading("Reject"),
+            Self.heading(String(localized: "Reject")),
             exposureBox, misfiresBox, documentsBox,
-            Self.heading("Review"),
+            Self.heading(String(localized: "Review")),
             reviewControl, buttons,
         ]
         let stack = NSStackView(views: arranged)
@@ -168,7 +168,7 @@ final class CullingPanelView: NSView {
 
     /// "Soft ——o—— Sharp".
     private static func sliderRow(_ slider: NSSlider) -> NSView {
-        let soft = NSTextField(labelWithString: "Soft"), sharp = NSTextField(labelWithString: "Sharp")
+        let soft = NSTextField(labelWithString: String(localized: "Soft")), sharp = NSTextField(labelWithString: String(localized: "Sharp"))
         for label in [soft, sharp] {
             label.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
             label.textColor = .secondaryLabelColor
@@ -243,15 +243,15 @@ final class CullingPanelView: NSView {
         reviewControl.selectedSegment = review?.rawValue ?? 2
         let analyzed = (counts?.selects ?? 0) + (counts?.rejects ?? 0)
         if let progress {
-            statusLabel.stringValue = "Analyzing \((progress.completed + 1).clamped(to: 1...max(1, progress.total)).formatted()) of \(progress.total.formatted())…"
+            statusLabel.stringValue = String(localized: "Analyzing \((progress.completed + 1).clamped(to: 1...max(1, progress.total)).formatted()) of \(progress.total.formatted())…")
             progressIndicator.maxValue = Double(max(1, progress.total))
             progressIndicator.doubleValue = Double(progress.completed)
         } else if let counts, analyzed + counts.unanalyzed > 0 {
-            var parts = ["\(counts.selects.formatted()) Selects", "\(counts.rejects.formatted()) Rejects"]
-            if counts.unanalyzed > 0 { parts.append("\(counts.unanalyzed.formatted()) not analyzed") }
+            var parts = [String(localized: "\(counts.selects.formatted()) Selects"), String(localized: "\(counts.rejects.formatted()) Rejects")]
+            if counts.unanalyzed > 0 { parts.append(String(localized: "\(counts.unanalyzed.formatted()) not analyzed")) }
             statusLabel.stringValue = parts.joined(separator: " · ")
         } else {
-            statusLabel.stringValue = "No photos to analyze"
+            statusLabel.stringValue = String(localized: "No photos to analyze")
         }
         progressIndicator.isHidden = progress == nil
         analyzeButton.isHidden = progress != nil || (counts?.unanalyzed ?? 0) == 0

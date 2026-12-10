@@ -49,7 +49,7 @@ final class RetouchOverlayView: NSView {
         super.init(frame: frameRect)
         setAccessibilityElement(true)
         setAccessibilityRole(.group)
-        setAccessibilityLabel("Spots")
+        setAccessibilityLabel(String(localized: "Spots"))
         setAccessibilityIdentifier("retouchOverlay")
         addTrackingArea(NSTrackingArea(
             rect: .zero, options: [.mouseMoved, .mouseEnteredAndExited, .cursorUpdate, .activeInKeyWindow, .inVisibleRect], owner: self
@@ -300,7 +300,7 @@ final class RetouchOverlayView: NSView {
                          y: (p.y + Double(moved.dy / max(frameRect.height, 1))).clamped(to: -0.5...1.5))
         }
         var newSpots = spots, newEyes = redEyes
-        var action = "Move Spot"
+        var action = String(localized: "Move Spot")
         switch drag {
         case .spot(let id, let start, let original):
             guard let index = newSpots.firstIndex(where: { $0.id == id }) else { return }
@@ -326,7 +326,7 @@ final class RetouchOverlayView: NSView {
             } else if let index = newEyes.firstIndex(where: { $0.id == id }) {
                 newEyes[index].radius = (distance / Self.eyeOutline).clamped(to: Self.radiusRange)
             } else { return }
-            action = "Resize Spot"
+            action = String(localized: "Resize Spot")
         case .pan:
             return
         }
@@ -345,7 +345,7 @@ final class RetouchOverlayView: NSView {
         } else if let index = newEyes.firstIndex(where: { $0.id == id }) {
             newEyes[index].radius = (newEyes[index].radius * factor).clamped(to: Self.radiusRange)
         } else { return }
-        onChange?(newSpots, newEyes, event.phase == .ended || event.momentumPhase == .ended || event.phase.isEmpty, "Resize Spot")
+        onChange?(newSpots, newEyes, event.phase == .ended || event.momentumPhase == .ended || event.phase.isEmpty, String(localized: "Resize Spot"))
     }
 }
 

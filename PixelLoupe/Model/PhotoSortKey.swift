@@ -16,16 +16,16 @@ nonisolated enum PhotoSortKey: String, CaseIterable, Sendable {
 
     var title: String {
         switch self {
-        case .captureTime: "Capture Time"
-        case .importTime: "Import Time"
-        case .editTime: "Edit Time"
-        case .fileName: "File Name"
-        case .rating: "Rating"
-        case .flag: "Pick"
-        case .colorLabel: "Label Color"
-        case .customOrder: "Custom Order"
-        case .fileType: "File Type"
-        case .camera: "Camera"
+        case .captureTime: String(localized: "Capture Time")
+        case .importTime: String(localized: "Import Time")
+        case .editTime: String(localized: "Edit Time")
+        case .fileName: String(localized: "File Name")
+        case .rating: String(localized: "Rating")
+        case .flag: String(localized: "Pick")
+        case .colorLabel: String(localized: "Label Color")
+        case .customOrder: String(localized: "Custom Order")
+        case .fileType: String(localized: "File Type")
+        case .camera: String(localized: "Camera")
         }
     }
 

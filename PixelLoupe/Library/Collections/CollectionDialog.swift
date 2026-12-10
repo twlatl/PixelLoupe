@@ -23,10 +23,10 @@ final class CollectionDialog: NSViewController {
     var onFinish: (Result?) -> Void = { _ in }
 
     let nameField = NSTextField()
-    let insideSetCheckbox = NSButton(checkboxWithTitle: "Inside a Collection Set", target: nil, action: nil)
+    let insideSetCheckbox = NSButton(checkboxWithTitle: String(localized: "Inside a Collection Set"), target: nil, action: nil)
     let setPopUp = NSPopUpButton()
-    let includeSelectedCheckbox = NSButton(checkboxWithTitle: "Include selected photos", target: nil, action: nil)
-    let targetCheckbox = NSButton(checkboxWithTitle: "Set as target collection", target: nil, action: nil)
+    let includeSelectedCheckbox = NSButton(checkboxWithTitle: String(localized: "Include selected photos"), target: nil, action: nil)
+    let targetCheckbox = NSButton(checkboxWithTitle: String(localized: "Set as target collection"), target: nil, action: nil)
     let matchPopUp = NSPopUpButton()
     let descriptionField = NSTextField()
     private var existingGroups: [SmartCollectionRules] = []
@@ -43,11 +43,11 @@ final class CollectionDialog: NSViewController {
         isEditing = rules != nil || description != nil
         super.init(nibName: nil, bundle: nil)
         let defaultName = switch (kind, album) {
-        case (.collection, false): "Collection"
-        case (.smart, false): "Smart Collection"
-        case (.collection, true), (.set, true): "Album"
-        case (.smart, true): "Smart Album"
-        case (.set, false): "Collection Set"
+        case (.collection, false): String(localized: "Collection")
+        case (.smart, false): String(localized: "Smart Collection")
+        case (.collection, true), (.set, true): String(localized: "Album")
+        case (.smart, true): String(localized: "Smart Album")
+        case (.set, false): String(localized: "Collection Set")
         }
         descriptionField.stringValue = description ?? ""
         nameField.stringValue = name ?? defaultName
@@ -73,13 +73,17 @@ final class CollectionDialog: NSViewController {
 
     var title_: String {
         if isAlbum {
-            let noun = kind == .smart ? "Smart Album" : "Album"
-            return isEditing ? "Edit \(noun)" : "Create \(noun)"
+            return switch (kind == .smart, isEditing) {
+            case (true, true): String(localized: "Edit Smart Album")
+            case (true, false): String(localized: "Create Smart Album")
+            case (false, true): String(localized: "Edit Album")
+            case (false, false): String(localized: "Create Album")
+            }
         }
         return switch kind {
-        case .collection: "Create Collection"
-        case .smart: isEditing ? "Edit Smart Collection" : "Create Smart Collection"
-        case .set: "Create Collection Set"
+        case .collection: String(localized: "Create Collection")
+        case .smart: isEditing ? String(localized: "Edit Smart Collection") : String(localized: "Create Smart Collection")
+        case .set: String(localized: "Create Collection Set")
         }
     }
 
@@ -87,24 +91,24 @@ final class CollectionDialog: NSViewController {
         let heading = NSTextField(labelWithString: title_)
         heading.font = .boldSystemFont(ofSize: NSFont.systemFontSize)
 
-        nameField.setAccessibilityLabel("Name")
+        nameField.setAccessibilityLabel(String(localized: "Name"))
         nameField.setAccessibilityIdentifier("collectionName")
-        let nameRow = NSStackView(views: [NSTextField(labelWithString: "Name:"), nameField])
+        let nameRow = NSStackView(views: [NSTextField(labelWithString: String(localized: "Name:")), nameField])
 
         insideSetCheckbox.target = self
         insideSetCheckbox.action = #selector(insideSetChanged(_:))
         insideSetCheckbox.isEnabled = !sets.isEmpty
         insideSetCheckbox.setAccessibilityIdentifier("collectionInsideSet")
-        setPopUp.setAccessibilityLabel("Collection set")
+        setPopUp.setAccessibilityLabel(String(localized: "Collection set"))
         setPopUp.setAccessibilityIdentifier("collectionSetPopUp")
-        let location = box("Location", [insideSetCheckbox, setPopUp])
+        let location = box(String(localized: "Location"), [insideSetCheckbox, setPopUp])
 
         var sections: [NSView] = [heading, nameRow, location]
         if isAlbum {
-            descriptionField.setAccessibilityLabel("Description")
+            descriptionField.setAccessibilityLabel(String(localized: "Description"))
             descriptionField.setAccessibilityIdentifier("albumDescription")
-            descriptionField.placeholderString = "Shown on the album’s page on Flickr"
-            let label = NSTextField(labelWithString: "Description:")
+            descriptionField.placeholderString = String(localized: "Shown on the album’s page on Flickr")
+            let label = NSTextField(labelWithString: String(localized: "Description:"))
             let descriptionRow = NSStackView(views: [label, descriptionField])
             sections = [heading, nameRow, descriptionRow]
         }
@@ -113,11 +117,11 @@ final class CollectionDialog: NSViewController {
             includeSelectedCheckbox.isEnabled = hasSelection && !isEditing
             includeSelectedCheckbox.setAccessibilityIdentifier("collectionIncludeSelected")
             targetCheckbox.setAccessibilityIdentifier("collectionSetTarget")
-            if !(isAlbum && isEditing) { sections.append(box("Options", [includeSelectedCheckbox, targetCheckbox])) }
+            if !(isAlbum && isEditing) { sections.append(box(String(localized: "Options"), [includeSelectedCheckbox, targetCheckbox])) }
         case .smart:
             matchPopUp.setAccessibilityIdentifier("collectionMatch")
-            let matchRow = NSStackView(views: [NSTextField(labelWithString: "Match"), matchPopUp,
-                                               NSTextField(labelWithString: "of the following rules:")])
+            let matchRow = NSStackView(views: [NSTextField(labelWithString: String(localized: "Match")), matchPopUp,
+                                               NSTextField(labelWithString: String(localized: "of the following rules:"))])
             sections.append(matchRow)
             if let rulesEditor {
                 let scroll = NSScrollView()
@@ -144,9 +148,9 @@ final class CollectionDialog: NSViewController {
             break
         }
 
-        let cancel = NSButton(title: "Cancel", target: self, action: #selector(cancel(_:)))
+        let cancel = NSButton(title: String(localized: "Cancel"), target: self, action: #selector(cancel(_:)))
         cancel.keyEquivalent = "\u{1b}"
-        let create = NSButton(title: isEditing ? "Save" : "Create", target: self, action: #selector(create(_:)))
+        let create = NSButton(title: isEditing ? String(localized: "Save") : String(localized: "Create"), target: self, action: #selector(create(_:)))
         create.keyEquivalent = "\r"
         create.setAccessibilityIdentifier("collectionCreate")
         let spacer = NSView()
@@ -220,7 +224,7 @@ final class CollectionDialog: NSViewController {
         if kind != .smart { rules = SmartCollectionRules() }
         let name = nameField.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
         return Result(
-            name: name.isEmpty ? nameField.placeholderString ?? "Collection" : name,
+            name: name.isEmpty ? nameField.placeholderString ?? String(localized: "Collection") : name,
             parentID: !isAlbum && insideSetCheckbox.state == .on ? setPopUp.selectedItem?.representedObject as? UUID : nil,
             includeSelectedPhotos: kind == .collection && !isEditing && includeSelectedCheckbox.state == .on,
             setAsTarget: kind == .collection && targetCheckbox.state == .on,

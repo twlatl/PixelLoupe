@@ -34,10 +34,10 @@ final class BottomBarViewController: NSViewController {
         cancelExportButton.imagePosition = .imageOnly
         cancelExportButton.contentTintColor = .secondaryLabelColor
         cancelExportButton.action = #selector(PixelLoupeActions.cancelExport(_:))
-        cancelExportButton.toolTip = "Cancel Export"
+        cancelExportButton.toolTip = String(localized: "Cancel Export")
         cancelExportButton.setAccessibilityIdentifier("cancelExportButton")
 
-        let sortLabel = NSTextField(labelWithString: "Sort:")
+        let sortLabel = NSTextField(labelWithString: String(localized: "Sort:"))
         sortLabel.textColor = .secondaryLabelColor
         sortPopUp.controlSize = .small
         sortPopUp.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
@@ -63,7 +63,7 @@ final class BottomBarViewController: NSViewController {
         sizeSlider.isContinuous = true
         sizeSlider.target = self
         sizeSlider.action = #selector(sizeChanged(_:))
-        sizeSlider.toolTip = "Thumbnail size"
+        sizeSlider.toolTip = String(localized: "Thumbnail size")
         sizeSlider.setAccessibilityIdentifier("thumbnailSizeSlider")
         sizeSlider.widthAnchor.constraint(equalToConstant: 160).isActive = true
 
@@ -119,23 +119,23 @@ final class BottomBarViewController: NSViewController {
             progressIndicator.maxValue = Double(max(status.total, 1))
             progressIndicator.doubleValue = Double(status.completed)
             progressLabel.stringValue = if exporting != nil {
-                "Exporting \(status.completed.formatted()) of \(status.total.formatted())"
+                String(localized: "Exporting \(status.completed.formatted()) of \(status.total.formatted())")
             } else if publishing != nil {
-                "Publishing to \(state.publishingServiceName): \(status.completed.formatted()) of \(status.total.formatted())"
+                String(localized: "Publishing to \(state.publishingServiceName): \(status.completed.formatted()) of \(status.total.formatted())")
             } else if merging != nil {
                 state.mergeKind.progressTitle
             } else if editingIn != nil {
-                "Preparing \(status.total.formatted()) photo\(status.total == 1 ? "" : "s") for \(state.editInApplicationName)"
+                String(localized: "Preparing \(status.total) photos for \(state.editInApplicationName)")
             } else if importing != nil {
-                "Importing \(status.completed.formatted()) of \(status.total.formatted())"
+                String(localized: "Importing \(status.completed.formatted()) of \(status.total.formatted())")
             } else if smartPreviews != nil {
-                "Building Smart Previews \(status.completed.formatted()) of \(status.total.formatted())"
+                String(localized: "Building Smart Previews \(status.completed.formatted()) of \(status.total.formatted())")
             } else if standardPreviews != nil {
-                "Building Previews \(status.completed.formatted()) of \(status.total.formatted())"
+                String(localized: "Building Previews \(status.completed.formatted()) of \(status.total.formatted())")
             } else if duplicates != nil {
-                "Checking for Duplicates \(status.completed.formatted()) of \(status.total.formatted())"
+                String(localized: "Checking for Duplicates \(status.completed.formatted()) of \(status.total.formatted())")
             } else {
-                "Drawing Thumbnails \(status.completed.formatted()) of \(status.total.formatted())"
+                String(localized: "Drawing Thumbnails \(status.completed.formatted()) of \(status.total.formatted())")
             }
         } else if let message = state.mergeMessage {
             progressIndicator.isHidden = true
@@ -146,7 +146,7 @@ final class BottomBarViewController: NSViewController {
             progressLabel.isHidden = true
         }
         cancelExportButton.isHidden = exporting == nil && publishing == nil && merging == nil
-        let cancelTitle = if exporting != nil { "Cancel Export" } else if publishing != nil { "Cancel Publish" } else { state.mergeKind.cancelTitle }
+        let cancelTitle = if exporting != nil { String(localized: "Cancel Export") } else if publishing != nil { String(localized: "Cancel Publish") } else { state.mergeKind.cancelTitle }
         cancelExportButton.action = if exporting != nil {
             #selector(PixelLoupeActions.cancelExport(_:))
         } else if publishing != nil {
@@ -160,9 +160,9 @@ final class BottomBarViewController: NSViewController {
         sortPopUp.selectItem(at: PhotoSortKey.allCases.firstIndex(of: filter.sortKey) ?? 0)
         directionButton.image = NSImage(
             systemSymbolName: filter.ascending ? "arrow.up" : "arrow.down",
-            accessibilityDescription: filter.ascending ? "Ascending" : "Descending"
+            accessibilityDescription: filter.ascending ? String(localized: "Ascending") : String(localized: "Descending")
         )
-        directionButton.toolTip = filter.ascending ? "Ascending — click for descending" : "Descending — click for ascending"
+        directionButton.toolTip = filter.ascending ? String(localized: "Ascending — click for descending") : String(localized: "Descending — click for ascending")
         updateSizeSlider()
     }
 

@@ -193,9 +193,9 @@ nonisolated enum PhotoFlag: Int16, CaseIterable, Codable, Sendable {
 
     var title: String {
         switch self {
-        case .rejected: "Rejected"
-        case .unflagged: "Unflagged"
-        case .picked: "Picked"
+        case .rejected: String(localized: "Rejected")
+        case .unflagged: String(localized: "Unflagged")
+        case .picked: String(localized: "Picked")
         }
     }
 }

@@ -43,7 +43,7 @@ final class SlideshowController: NSWindowController {
     private let viewers: [PhotoViewer]
     private var front = 0
     private var timer: Timer?
-    private let pausedLabel = NSTextField(labelWithString: "Paused")
+    private let pausedLabel = NSTextField(labelWithString: String(localized: "Paused"))
     private var previousPresentationOptions: NSApplication.PresentationOptions = []
 
     private final class SlideshowWindow: NSWindow {
@@ -96,7 +96,7 @@ final class SlideshowController: NSWindowController {
         content.wantsLayer = true
         content.layer?.backgroundColor = NSColor.black.cgColor
         content.setAccessibilityIdentifier("slideshow")
-        content.setAccessibilityLabel("Slideshow")
+        content.setAccessibilityLabel(String(localized: "Slideshow"))
         content.setAccessibilityRole(.group)
         for viewer in viewers {
             viewer.frame = content.bounds

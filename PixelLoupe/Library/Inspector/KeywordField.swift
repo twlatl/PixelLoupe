@@ -40,7 +40,7 @@ final class KeywordField: NSView, NSTextFieldDelegate {
 
     override init(frame: NSRect) {
         super.init(frame: frame)
-        input.placeholderString = "Add keywords"
+        input.placeholderString = String(localized: "Add keywords")
         input.isBordered = false
         input.drawsBackground = false
         input.focusRingType = .none
@@ -48,7 +48,7 @@ final class KeywordField: NSView, NSTextFieldDelegate {
         input.delegate = self
         input.target = self
         input.action = #selector(commit(_:))
-        input.setAccessibilityLabel("Add keywords")
+        input.setAccessibilityLabel(String(localized: "Add keywords"))
         input.setAccessibilityIdentifier("keywordInput")
         addSubview(input)
         setAccessibilityElement(false)
@@ -182,14 +182,14 @@ final class KeywordField: NSView, NSTextFieldDelegate {
             label.textColor = keyword.isOnAll ? .labelColor : .secondaryLabelColor
             label.lineBreakMode = .byTruncatingTail
             label.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
-            toolTip = keyword.isOnAll ? keyword.path : "\(keyword.path) (on some of the selected photos)"
+            toolTip = keyword.isOnAll ? keyword.path : String(localized: "\(keyword.path) (on some of the selected photos)")
 
             closeButton.image = NSImage(systemSymbolName: "xmark.circle.fill", accessibilityDescription: "Remove \(keyword.name)")?
                 .withSymbolConfiguration(.init(pointSize: 11, weight: .regular))
             closeButton.isBordered = false
             closeButton.imagePosition = .imageOnly
             closeButton.contentTintColor = .secondaryLabelColor
-            closeButton.setAccessibilityLabel("Remove keyword \(keyword.name)")
+            closeButton.setAccessibilityLabel(String(localized: "Remove keyword \(keyword.name)"))
             closeButton.setAccessibilityIdentifier("removeKeyword.\(keyword.path)")
 
             let stack = NSStackView(views: [closeButton, label])
@@ -205,7 +205,7 @@ final class KeywordField: NSView, NSTextFieldDelegate {
             ])
             setAccessibilityElement(true)
             setAccessibilityRole(.group)
-            setAccessibilityLabel(keyword.isOnAll ? keyword.name : "\(keyword.name), on some photos")
+            setAccessibilityLabel(keyword.isOnAll ? keyword.name : String(localized: "\(keyword.name), on some photos"))
         }
 
         @available(*, unavailable)

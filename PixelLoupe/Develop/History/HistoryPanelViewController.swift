@@ -31,8 +31,8 @@ final class HistoryPanelViewController: NSViewController, NSTableViewDataSource,
 
     private let stepTable = NSTableView()
     private let snapshotTable = NSTableView()
-    private let updateButton = NSButton(title: "Update", target: nil, action: nil)
-    private let deleteButton = NSButton(title: "Delete", target: nil, action: nil)
+    private let updateButton = NSButton(title: String(localized: "Update"), target: nil, action: nil)
+    private let deleteButton = NSButton(title: String(localized: "Delete"), target: nil, action: nil)
     private var actionTargets: [ActionTarget] = []
     private static let timeFormat: DateFormatter = {
         let formatter = DateFormatter()
@@ -65,9 +65,9 @@ final class HistoryPanelViewController: NSViewController, NSTableViewDataSource,
             scroll.heightAnchor.constraint(equalToConstant: height).isActive = true
             return scroll
         }
-        let create = NSButton(title: "Create", target: nil, action: nil)
-        for (button, identifier, tip) in [(create, "createSnapshot", "Create Snapshot (⌘N)"), (updateButton, "updateSnapshot", "Update the selected snapshot with the current settings"),
-                                          (deleteButton, "deleteSnapshot", "Delete the selected snapshot")] {
+        let create = NSButton(title: String(localized: "Create"), target: nil, action: nil)
+        for (button, identifier, tip) in [(create, "createSnapshot", String(localized: "Create Snapshot (⌘N)")), (updateButton, "updateSnapshot", String(localized: "Update the selected snapshot with the current settings")),
+                                          (deleteButton, "deleteSnapshot", String(localized: "Delete the selected snapshot"))] {
             button.controlSize = .small
             button.bezelStyle = .rounded
             button.toolTip = tip
@@ -85,16 +85,16 @@ final class HistoryPanelViewController: NSViewController, NSTableViewDataSource,
         buttons.spacing = 8
 
         let menu = NSMenu()
-        let clear = NSMenuItem(title: "Clear History", action: #selector(ActionTarget.fire(_:)), keyEquivalent: "")
+        let clear = NSMenuItem(title: String(localized: "Clear History"), action: #selector(ActionTarget.fire(_:)), keyEquivalent: "")
         let clearTarget = ActionTarget { [weak self] _ in self?.onClearHistory?() }
         clear.target = clearTarget
         actionTargets.append(clearTarget)
         menu.addItem(clear)
         stepTable.menu = menu
 
-        let snapshotScroll = makeScroll(snapshotTable, height: 84, identifier: "snapshotList", label: "Snapshots")
-        let stepScroll = makeScroll(stepTable, height: 220, identifier: "historyList", label: "History")
-        let stack = NSStackView(views: [heading("SNAPSHOTS"), snapshotScroll, buttons, heading("HISTORY"), stepScroll])
+        let snapshotScroll = makeScroll(snapshotTable, height: 84, identifier: "snapshotList", label: String(localized: "Snapshots"))
+        let stepScroll = makeScroll(stepTable, height: 220, identifier: "historyList", label: String(localized: "History"))
+        let stack = NSStackView(views: [heading(String(localized: "SNAPSHOTS")), snapshotScroll, buttons, heading(String(localized: "HISTORY")), stepScroll])
         stack.orientation = .vertical
         stack.alignment = .leading
         stack.spacing = 10
@@ -172,7 +172,7 @@ final class HistoryPanelViewController: NSViewController, NSTableViewDataSource,
             label.drawsBackground = false
             label.delegate = self
             label.tag = row
-            label.setAccessibilityLabel("Snapshot \(snapshots[row].name)")
+            label.setAccessibilityLabel(String(localized: "Snapshot \(snapshots[row].name)"))
         }
         label.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
         return label

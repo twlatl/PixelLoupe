@@ -8,7 +8,7 @@ import Foundation
 /// modules (print, slideshow, web gallery, book) are skipped and listed in the report. A smart
 /// collection with a rule PixelLoupe can't express keeps the rule's Lua text and carries a warning.
 nonisolated final class LightroomCollectionsPhase: LightroomImportPhase {
-    let title = "Importing collections"
+    let title = String(localized: "Importing collections")
 
     private static let batchSize = 2_000
 
@@ -81,12 +81,12 @@ nonisolated final class LightroomCollectionsPhase: LightroomImportPhase {
 
         let report = context.report
         let kinds = importedKinds
-        if let count = kinds[.collection] { report.addImported("Collections", count: count) }
-        if let count = kinds[.smart] { report.addImported("Smart collections", count: count) }
-        if let count = kinds[.set] { report.addImported("Collection sets", count: count) }
-        report.addImported("Photos in collections", count: members)
+        if let count = kinds[.collection] { report.addImported(String(localized: "Collections"), count: count) }
+        if let count = kinds[.smart] { report.addImported(String(localized: "Smart collections"), count: count) }
+        if let count = kinds[.set] { report.addImported(String(localized: "Collection sets"), count: count) }
+        report.addImported(String(localized: "Photos in collections"), count: members)
         for (kind, count) in skipped.sorted(by: { $0.key < $1.key }) {
-            report.addWarning("\(count.formatted()) \(kind) collection\(count == 1 ? "" : "s") not imported: PixelLoupe has no \(kind) module.")
+            report.addWarning(String(localized: "\(count) \(kind) collections not imported: PixelLoupe has no \(kind) module."))
         }
     }
 
@@ -123,12 +123,12 @@ nonisolated final class LightroomCollectionsPhase: LightroomImportPhase {
                     plan.rules = translation.rules
                     if !translation.unmapped.isEmpty {
                         plan.lua = content.text
-                        plan.warning = "Not imported (PixelLoupe can't match these): " + translation.unmapped.joined(separator: "; ")
+                        plan.warning = String(localized: "Not imported (PixelLoupe can't match these): \(translation.unmapped.joined(separator: "; "))")
                     }
                 } else {
                     plan.rules = SmartCollectionRules(rules: [])
                     plan.lua = contents[collection.id]?.text
-                    plan.warning = "The rules couldn't be read."
+                    plan.warning = String(localized: "The rules couldn't be read.")
                 }
                 plans.append(plan)
             case .system(let creationID):
@@ -172,7 +172,7 @@ nonisolated final class LightroomCollectionsPhase: LightroomImportPhase {
         importedKinds = kinds
         self.warned = warned
         for plan in plans where plan.warning != nil {
-            context.report.addWarning("Smart collection “\(plan.name)”: \(plan.warning ?? "")")
+            context.report.addWarning(String(localized: "Smart collection “\(plan.name)”: \(plan.warning ?? "")"))
         }
     }
 
@@ -181,7 +181,7 @@ nonisolated final class LightroomCollectionsPhase: LightroomImportPhase {
     }
 
     static func displayName(of collection: LRCollection) -> String {
-        isQuickCollection(collection) ? "Quick Collection" : collection.name
+        isQuickCollection(collection) ? String(localized: "Quick Collection") : collection.name
     }
 
     /// `com.adobe.ag.slideshow.unsaved` → "slideshow".

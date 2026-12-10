@@ -64,7 +64,7 @@ struct CatalogBackupSettingsView: View {
                         Text(lastBackup).accessibilityIdentifier("lastBackup")
                     }
                     LabeledContent("Total Backup Size:") {
-                        Text(backups.map { Self.formatted($0.reduce(0) { $0 + $1.size }) } ?? "Calculating…")
+                        Text(backups.map { Self.formatted($0.reduce(0) { $0 + $1.size }) } ?? String(localized: "Calculating…"))
                             .accessibilityIdentifier("totalBackupSize")
                     }
                 }
@@ -123,12 +123,12 @@ struct CatalogBackupSettingsView: View {
     private var selected: [CatalogBackup.Entry] { (backups ?? []).filter { selection.contains($0.id) } }
 
     private var deleteTitle: String {
-        selected.count == 1 ? "Delete this backup?" : "Delete \(selected.count) backups?"
+        String(localized: "Delete \(selected.count) backups?")
     }
 
     private var lastBackup: String {
         guard let backups else { return "…" }
-        return backups.first?.date.formatted(date: .abbreviated, time: .shortened) ?? "None"
+        return backups.first?.date.formatted(date: .abbreviated, time: .shortened) ?? String(localized: "None")
     }
 
     @concurrent private static func backups(of name: String, in folder: URL) async -> [CatalogBackup.Entry] {
@@ -141,8 +141,8 @@ struct CatalogBackupSettingsView: View {
 
     private func chooseFolder() {
         let panel = NSOpenPanel()
-        panel.title = "Choose Backup Folder"
-        panel.prompt = "Choose"
+        panel.title = String(localized: "Choose Backup Folder")
+        panel.prompt = String(localized: "Choose")
         panel.canChooseFiles = false
         panel.canChooseDirectories = true
         panel.canCreateDirectories = true

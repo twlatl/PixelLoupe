@@ -19,8 +19,8 @@ struct DisplaysSettingsView: View {
             Text("Choose monitor for secondary window")
             arrangement
             Text(displays.count > 1
-                 ? "The secondary window (Window ▸ Secondary Display, ⌘F11) opens on the highlighted display."
-                 : "Connect a second display to use a secondary window.")
+                 ? String(localized: "The secondary window (Window ▸ Secondary Display, ⌘F11) opens on the highlighted display.")
+                 : String(localized: "Connect a second display to use a secondary window."))
                 .font(.callout)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -78,7 +78,7 @@ struct DisplaysSettingsView: View {
         }
         .buttonStyle(.plain)
         .disabled(displays.count < 2)
-        .accessibilityLabel(display.id == mainWindowDisplay ? "\(display.name), main window" : display.name)
+        .accessibilityLabel(display.id == mainWindowDisplay ? String(localized: "\(display.name), main window") : display.name)
         .accessibilityAddTraits(isTarget ? .isSelected : [])
         .accessibilityIdentifier("display-\(display.id)")
     }

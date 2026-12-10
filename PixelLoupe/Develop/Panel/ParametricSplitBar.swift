@@ -20,8 +20,8 @@ final class ParametricSplitBar: NSView {
         super.init(frame: frameRect)
         setAccessibilityElement(true)
         setAccessibilityRole(.group)
-        setAccessibilityLabel("Region splits")
-        setAccessibilityHelp("Drag a triangle to move where two regions meet; double-click it to put it back.")
+        setAccessibilityLabel(String(localized: "Region splits"))
+        setAccessibilityHelp(String(localized: "Drag a triangle to move where two regions meet; double-click it to put it back."))
         updateAccessibility()
     }
 

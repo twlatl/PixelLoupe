@@ -6,10 +6,10 @@ enum LibraryView: Int, CaseIterable {
 
     var title: String {
         switch self {
-        case .grid: "Grid"
-        case .loupe: "Loupe"
-        case .compare: "Compare"
-        case .survey: "Survey"
+        case .grid: String(localized: "Grid")
+        case .loupe: String(localized: "Loupe")
+        case .compare: String(localized: "Compare")
+        case .survey: String(localized: "Survey")
         }
     }
 
@@ -75,7 +75,7 @@ final class ViewModeControl: NSSegmentedControl {
             setToolTip("\(view.title) (\(view.key))", forSegment: view.rawValue)
             setWidth(28, forSegment: view.rawValue)
         }
-        setAccessibilityLabel("View")
+        setAccessibilityLabel(String(localized: "View"))
         setAccessibilityIdentifier("viewModeControl")
         target = self
         action = #selector(chose(_:))

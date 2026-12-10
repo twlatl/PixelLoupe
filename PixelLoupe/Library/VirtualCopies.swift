@@ -28,7 +28,7 @@ extension PhotoEditing {
             try? FileManager.default.copyItem(at: from, to: to)
         }
         context.processPendingChanges()
-        context.undoManager?.setActionName(copies.count == 1 ? "Create Virtual Copy" : "Create Virtual Copies")
+        context.undoManager?.setActionName(copies.count == 1 ? String(localized: "Create Virtual Copy") : String(localized: "Create Virtual Copies"))
         store.save()
         return copies.map(\.objectID)
     }
@@ -46,7 +46,7 @@ extension PhotoEditing {
     func setAsMaster(_ id: NSManagedObjectID) {
         guard let copy = photos([id]).first, let oldMaster = copy.master else { return }
         let others = oldMaster.virtualCopies.filter { $0 !== copy }
-        edit([id], actionName: "Set Copy as Master") { copy in
+        edit([id], actionName: String(localized: "Set Copy as Master")) { copy in
             let copyName = copy.copyName ?? "Copy 1"
             copy.master = nil
             copy.copyName = nil

@@ -47,8 +47,8 @@ nonisolated extension VectorscopeColorSpace {
 
     /// The primaries and secondaries, in the order they go around the scope.
     static let targets: [(name: String, rgb: (Double, Double, Double))] = [
-        ("Red", (1, 0, 0)), ("Magenta", (1, 0, 1)), ("Blue", (0, 0, 1)),
-        ("Cyan", (0, 1, 1)), ("Green", (0, 1, 0)), ("Yellow", (1, 1, 0)),
+        (String(localized: "Red"), (1, 0, 0)), (String(localized: "Magenta"), (1, 0, 1)), (String(localized: "Blue"), (0, 0, 1)),
+        (String(localized: "Cyan"), (0, 1, 1)), (String(localized: "Green"), (0, 1, 0)), (String(localized: "Yellow"), (1, 1, 0)),
     ]
 
     /// Where each fully saturated primary and secondary sits: its angle (radians, counterclockwise

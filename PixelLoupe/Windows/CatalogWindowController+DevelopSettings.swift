@@ -16,7 +16,7 @@ extension CatalogWindowController {
             let before = photo.adjustments
             let after = change(photo, before)
             guard after != before else { return }
-            if photo.historySteps.isEmpty { DevelopHistory.record(before, name: "Original", for: photo) }
+            if photo.historySteps.isEmpty { DevelopHistory.record(before, name: String(localized: "Original"), for: photo) }
             DevelopHistory.record(after, name: historyName ?? actionName, for: photo)
             photo.adjustments = after
         }
@@ -53,7 +53,7 @@ extension CatalogWindowController {
     func syncDevelopSettings(_ settings: Set<DevelopSetting>, from sourceID: NSManagedObjectID, to targets: [NSManagedObjectID]) {
         guard let source = editing.photos([sourceID]).first else { return }
         let copied = source.adjustments
-        changeDevelopSettings(targets, actionName: "Sync Settings") { _, before in
+        changeDevelopSettings(targets, actionName: String(localized: "Sync Settings")) { _, before in
             DevelopSetting.apply(settings, from: copied, to: before)
         }
     }
@@ -73,7 +73,7 @@ extension CatalogWindowController {
     // MARK: - One-step changes
 
     @objc func deleteEmptyMasks(_ sender: Any?) {
-        changeDevelopSettings(state.selectedPhotoIDs, actionName: "Delete All Empty Masks") { _, before in
+        changeDevelopSettings(state.selectedPhotoIDs, actionName: String(localized: "Delete All Empty Masks")) { _, before in
             var after = before
             after.deleteEmptyMasks()
             return after
@@ -81,7 +81,7 @@ extension CatalogWindowController {
     }
 
     @objc func convertToBlackAndWhite(_ sender: Any?) {
-        changeDevelopSettings(state.selectedPhotoIDs, actionName: "Convert to Black & White") { _, before in
+        changeDevelopSettings(state.selectedPhotoIDs, actionName: String(localized: "Convert to Black & White")) { _, before in
             var after = before
             after.blackAndWhite = PhotoAdjustments.autoBlackAndWhite
             return after
@@ -96,7 +96,7 @@ extension CatalogWindowController {
     // MARK: - Auto
 
     @objc func autoWhiteBalanceSelected(_ sender: Any?) {
-        applyAuto(actionName: "Auto White Balance") { location, adjustments in
+        applyAuto(actionName: String(localized: "Auto White Balance")) { location, adjustments in
             guard let whiteBalance = await AutoDevelop.whiteBalance(for: location, adjustments: adjustments) else { return nil }
             var after = adjustments
             after.whiteBalance = whiteBalance
@@ -105,7 +105,7 @@ extension CatalogWindowController {
     }
 
     @objc func autoSettingsSelected(_ sender: Any?) {
-        applyAuto(actionName: "Auto Settings") { location, adjustments in
+        applyAuto(actionName: String(localized: "Auto Settings")) { location, adjustments in
             await AutoDevelop.settings(for: location, adjustments: adjustments)
         }
     }
@@ -154,22 +154,22 @@ extension CatalogWindowController {
 
     /// The Develop Settings submenu.
     func developSettingsMenu(clickedPhoto: NSManagedObjectID?) -> NSMenu {
-        let menu = NSMenu(title: "Develop Settings")
+        let menu = NSMenu(title: String(localized: "Develop Settings"))
         func add(_ title: String, _ action: Selector) {
             let item = NSMenuItem(title: title, action: action, keyEquivalent: "")
             item.representedObject = clickedPhoto
             menu.addItem(item)
         }
-        add("Reset", #selector(PixelLoupeActions.revertToOriginal(_:)))
-        add("Copy Settings…", #selector(PixelLoupeActions.copySettingsChoosing(_:)))
-        add("Paste Settings", #selector(PixelLoupeActions.pasteSettings(_:)))
-        add("Sync Settings…", #selector(PixelLoupeActions.syncDevelopSettings(_:)))
+        add(String(localized: "Reset"), #selector(PixelLoupeActions.revertToOriginal(_:)))
+        add(String(localized: "Copy Settings…"), #selector(PixelLoupeActions.copySettingsChoosing(_:)))
+        add(String(localized: "Paste Settings"), #selector(PixelLoupeActions.pasteSettings(_:)))
+        add(String(localized: "Sync Settings…"), #selector(PixelLoupeActions.syncDevelopSettings(_:)))
         menu.addItem(.separator())
-        add("Delete All Empty Masks", #selector(PixelLoupeActions.deleteEmptyMasks(_:)))
+        add(String(localized: "Delete All Empty Masks"), #selector(PixelLoupeActions.deleteEmptyMasks(_:)))
         menu.addItem(.separator())
-        add("Auto White Balance", #selector(PixelLoupeActions.autoWhiteBalanceSelected(_:)))
-        add("Auto Settings", #selector(PixelLoupeActions.autoSettingsSelected(_:)))
-        add("Convert to Black & White", #selector(PixelLoupeActions.convertToBlackAndWhite(_:)))
+        add(String(localized: "Auto White Balance"), #selector(PixelLoupeActions.autoWhiteBalanceSelected(_:)))
+        add(String(localized: "Auto Settings"), #selector(PixelLoupeActions.autoSettingsSelected(_:)))
+        add(String(localized: "Convert to Black & White"), #selector(PixelLoupeActions.convertToBlackAndWhite(_:)))
         return menu
     }
 }

@@ -10,13 +10,13 @@ final class NewCatalogWindowController: NSWindowController, NSTextFieldDelegate 
     private let completion: (NewCatalogRequest?) -> Void
     private weak var parentWindow: NSWindow?
 
-    private let nameField = NSTextField(string: "My Photos")
+    private let nameField = NSTextField(string: String(localized: "My Photos"))
     private let locationLabel = NSPathControl()
-    private let managedRadio = NSButton(radioButtonWithTitle: "Copy imported photos into a folder", target: nil, action: nil)
-    private let referencedRadio = NSButton(radioButtonWithTitle: "Reference photos in their current location", target: nil, action: nil)
+    private let managedRadio = NSButton(radioButtonWithTitle: String(localized: "Copy imported photos into a folder"), target: nil, action: nil)
+    private let referencedRadio = NSButton(radioButtonWithTitle: String(localized: "Reference photos in their current location"), target: nil, action: nil)
     private let storageLabel = NSPathControl()
-    private let storageButton = NSButton(title: "Choose…", target: nil, action: nil)
-    private let createButton = NSButton(title: "Create", target: nil, action: nil)
+    private let storageButton = NSButton(title: String(localized: "Choose…"), target: nil, action: nil)
+    private let createButton = NSButton(title: String(localized: "Create"), target: nil, action: nil)
 
     private var locationURL: URL
     private var storageURL: URL
@@ -34,7 +34,7 @@ final class NewCatalogWindowController: NSWindowController, NSTextFieldDelegate 
             backing: .buffered,
             defer: false
         )
-        window.title = "New Catalog"
+        window.title = String(localized: "New Catalog")
         super.init(window: window)
         let content = makeContentView()
         window.contentView = content
@@ -72,7 +72,7 @@ final class NewCatalogWindowController: NSWindowController, NSTextFieldDelegate 
             control.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         }
 
-        let locationButton = NSButton(title: "Choose…", target: self, action: #selector(chooseLocation(_:)))
+        let locationButton = NSButton(title: String(localized: "Choose…"), target: self, action: #selector(chooseLocation(_:)))
         storageButton.target = self
         storageButton.action = #selector(chooseStorage(_:))
         managedRadio.target = self
@@ -88,7 +88,7 @@ final class NewCatalogWindowController: NSWindowController, NSTextFieldDelegate 
         locationRow.spacing = 8
         locationRow.distribution = .fill
 
-        let labels = [label("Name:"), label("Save in:"), label("Photos:")]
+        let labels = [label(String(localized: "Name:")), label(String(localized: "Save in:")), label(String(localized: "Photos:"))]
         let grid = NSGridView(views: [
             [labels[0], nameField],
             [labels[1], locationRow],
@@ -106,7 +106,7 @@ final class NewCatalogWindowController: NSWindowController, NSTextFieldDelegate 
         grid.row(at: 3).topPadding = -4
         grid.column(at: 1).xPlacement = .fill
 
-        let cancel = NSButton(title: "Cancel", target: self, action: #selector(cancel(_:)))
+        let cancel = NSButton(title: String(localized: "Cancel"), target: self, action: #selector(cancel(_:)))
         cancel.keyEquivalent = "\u{1b}"
         createButton.target = self
         createButton.action = #selector(create(_:))
@@ -167,14 +167,14 @@ final class NewCatalogWindowController: NSWindowController, NSTextFieldDelegate 
     }
 
     @objc private func chooseLocation(_ sender: Any?) {
-        if let url = chooseFolder(prompt: "Choose where to save the catalog", startingAt: locationURL) {
+        if let url = chooseFolder(prompt: String(localized: "Choose where to save the catalog"), startingAt: locationURL) {
             locationURL = url
             updateControls()
         }
     }
 
     @objc private func chooseStorage(_ sender: Any?) {
-        if let url = chooseFolder(prompt: "Choose where imported photos will be copied", startingAt: storageURL) {
+        if let url = chooseFolder(prompt: String(localized: "Choose where imported photos will be copied"), startingAt: storageURL) {
             storageURL = url
             updateControls()
         }

@@ -64,13 +64,13 @@ extension CatalogWindowController {
             }
             let alert = NSAlert()
             alert.messageText = conflicts.count == 1
-                ? "“\(conflicts[0].url.lastPathComponent)” already exists in the export folder."
-                : "\(conflicts.count) of the files already exist in the export folder."
-            alert.informativeText = "What should be done with the exported photos?"
-            alert.addButton(withTitle: "Use Unique Names")
-            alert.addButton(withTitle: "Overwrite")
-            alert.addButton(withTitle: "Skip")
-            alert.addButton(withTitle: "Cancel")
+                ? String(localized: "“\(conflicts[0].url.lastPathComponent)” already exists in the export folder.")
+                : String(localized: "\(conflicts.count) of the files already exist in the export folder.")
+            alert.informativeText = String(localized: "What should be done with the exported photos?")
+            alert.addButton(withTitle: String(localized: "Use Unique Names"))
+            alert.addButton(withTitle: String(localized: "Overwrite"))
+            alert.addButton(withTitle: String(localized: "Skip"))
+            alert.addButton(withTitle: String(localized: "Cancel"))
             alert.beginSheetModal(for: window) { [weak self] response in
                 let rule: ExportSettings.ExistingFiles? = switch response {
                 case .alertFirstButtonReturn: .uniqueName
@@ -96,8 +96,8 @@ extension CatalogWindowController {
             panel.canChooseFiles = false
             panel.canChooseDirectories = true
             panel.canCreateDirectories = true
-            panel.prompt = "Export"
-            panel.message = "Choose a folder for the exported photos."
+            panel.prompt = String(localized: "Export")
+            panel.message = String(localized: "Choose a folder for the exported photos.")
             panel.beginSheetModal(for: window) { response in
                 if response == .OK, let url = panel.url { completion(url) }
             }
@@ -144,18 +144,17 @@ extension CatalogWindowController {
         }
         let fromSmartPreviews = result.fromSmartPreviews.map(\.lastPathComponent)
         let previewNote = fromSmartPreviews.count == 1
-            ? "“\(fromSmartPreviews[0])” was exported from its Smart Preview, at up to 2,560 pixels, because its original is missing."
-            : "\(fromSmartPreviews.count) photos were exported from their Smart Previews, at up to 2,560 pixels, because their originals are missing:"
+            ? String(localized: "“\(fromSmartPreviews[0])” was exported from its Smart Preview, at up to 2,560 pixels, because its original is missing.")
+            : String(localized: "\(fromSmartPreviews.count) photos were exported from their Smart Previews, at up to 2,560 pixels, because their originals are missing:")
         let alert = NSAlert()
         if !result.failures.isEmpty {
-            alert.messageText = "\(result.failures.count) photo\(result.failures.count == 1 ? "" : "s") could not be exported."
+            alert.messageText = String(localized: "\(result.failures.count) photos could not be exported.")
             alert.informativeText = list(result.failures)
             if !fromSmartPreviews.isEmpty {
                 alert.informativeText += "\n\n" + previewNote + (fromSmartPreviews.count == 1 ? "" : "\n" + list(fromSmartPreviews))
             }
         } else if !fromSmartPreviews.isEmpty {
-            alert.messageText = fromSmartPreviews.count == 1
-                ? "A photo was exported from its Smart Preview." : "\(fromSmartPreviews.count) photos were exported from Smart Previews."
+            alert.messageText = String(localized: "\(fromSmartPreviews.count) photos were exported from Smart Previews.")
             alert.informativeText = previewNote + (fromSmartPreviews.count == 1 ? "" : "\n" + list(fromSmartPreviews))
         } else {
             return nil

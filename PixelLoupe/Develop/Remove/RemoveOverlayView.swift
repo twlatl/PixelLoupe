@@ -150,7 +150,7 @@ final class RemoveOverlayView: NSView {
         super.init(frame: frameRect)
         setAccessibilityElement(true)
         setAccessibilityRole(.group)
-        setAccessibilityLabel("Remove")
+        setAccessibilityLabel(String(localized: "Remove"))
         setAccessibilityIdentifier("removeOverlay")
         addTrackingArea(NSTrackingArea(
             rect: .zero, options: [.mouseMoved, .mouseEnteredAndExited, .cursorUpdate, .activeInKeyWindow, .inVisibleRect], owner: self
@@ -594,17 +594,17 @@ final class RemoveOverlayView: NSView {
             var spot = original
             let (dx, dy) = vector(from: start)
             spot.move(by: dx, dy)
-            onChange?(spot, isFinal, "Move Spot")
+            onChange?(spot, isFinal, String(localized: "Move Spot"))
         case .source(_, let start, let original):
             var spot = original
             let (dx, dy) = vector(from: start)
             spot.source = .init(x: original.source.x + dx, y: original.source.y + dy)
-            onChange?(spot, isFinal, "Move Spot Source")
+            onChange?(spot, isFinal, String(localized: "Move Spot Source"))
         case .customSource(_, let original):
             var spot = original
             spot.source = unit(point)
             spot.hasCustomSource = true
-            onChange?(spot, isFinal, "Spot Source")
+            onChange?(spot, isFinal, String(localized: "Spot Source"))
         case .paint, .hand:
             break
         }

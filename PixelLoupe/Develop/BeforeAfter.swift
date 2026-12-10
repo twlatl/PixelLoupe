@@ -15,10 +15,10 @@ enum BeforeAfterView: Int, CaseIterable {
 
     var title: String {
         switch self {
-        case .leftRight: "Left/Right"
-        case .topBottom: "Top/Bottom"
-        case .beforeOnly: "Before Only"
-        case .split: "Split Screen"
+        case .leftRight: String(localized: "Left/Right")
+        case .topBottom: String(localized: "Top/Bottom")
+        case .beforeOnly: String(localized: "Before Only")
+        case .split: String(localized: "Split Screen")
         }
     }
 
@@ -103,8 +103,8 @@ final class BeforeAfterOverlayView: NSView {
         }
     }
 
-    private let beforeLabel = BeforeAfterLabel(title: "Before")
-    private let afterLabel = BeforeAfterLabel(title: "After")
+    private let beforeLabel = BeforeAfterLabel(title: String(localized: "Before"))
+    private let afterLabel = BeforeAfterLabel(title: String(localized: "After"))
     private static let inset: CGFloat = 10
 
     override init(frame: NSRect) {

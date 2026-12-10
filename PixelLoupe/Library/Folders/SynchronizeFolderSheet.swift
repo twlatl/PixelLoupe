@@ -53,14 +53,14 @@ struct SynchronizeFolderView: View {
                     Text("Synchronizing keeps your PixelLoupe catalog up to date with the latest changes you may have made to your photos in other applications.")
                         .fixedSize(horizontal: false, vertical: true)
                         .padding(.bottom, 4)
-                    Toggle("Import new photos" + count(model.newCount), isOn: $model.importsNew)
+                    Toggle(String(localized: "Import new photos") + count(model.newCount), isOn: $model.importsNew)
                         .disabled(model.newCount == 0)
                         .accessibilityIdentifier("syncImportNew")
                     Toggle("Show import dialog before importing", isOn: $model.showsImportDialog)
                         .disabled(!model.importsNew || model.newCount == 0)
                         .padding(.leading, 20)
                         .accessibilityIdentifier("syncShowImport")
-                    Toggle("Remove missing photos from catalog" + count(model.missingCount), isOn: $model.removesMissing)
+                    Toggle(String(localized: "Remove missing photos from catalog") + count(model.missingCount), isOn: $model.removesMissing)
                         .disabled(model.missingCount == 0)
                         .accessibilityIdentifier("syncRemoveMissing")
                     Toggle("Scan for metadata updates", isOn: $model.scansMetadata)
@@ -93,18 +93,18 @@ struct SynchronizeFolderView: View {
 /// The Export as Catalog save panel's options (Lightroom's, without Smart Previews, which
 /// PixelLoupe doesn't make).
 final class ExportCatalogAccessory: NSView {
-    let copiesFilesCheckbox = NSButton(checkboxWithTitle: "Export negative files", target: nil, action: nil)
-    let previewsCheckbox = NSButton(checkboxWithTitle: "Include available previews", target: nil, action: nil)
-    let smartPreviewsCheckbox = NSButton(checkboxWithTitle: "Build / Include Smart Previews", target: nil, action: nil)
+    let copiesFilesCheckbox = NSButton(checkboxWithTitle: String(localized: "Export negative files"), target: nil, action: nil)
+    let previewsCheckbox = NSButton(checkboxWithTitle: String(localized: "Include available previews"), target: nil, action: nil)
+    let smartPreviewsCheckbox = NSButton(checkboxWithTitle: String(localized: "Build / Include Smart Previews"), target: nil, action: nil)
 
     init(photoCount: Int) {
         super.init(frame: .zero)
-        let summary = NSTextField(labelWithString: "Exporting a catalog with \(photoCount.formatted()) photo\(photoCount == 1 ? "" : "s").")
+        let summary = NSTextField(labelWithString: String(localized: "Exporting a catalog with \(photoCount) photos."))
         copiesFilesCheckbox.state = .on
-        copiesFilesCheckbox.toolTip = "Copies the photos’ files next to the new catalog. Otherwise it refers to the files where they are."
+        copiesFilesCheckbox.toolTip = String(localized: "Copies the photos’ files next to the new catalog. Otherwise it refers to the files where they are.")
         previewsCheckbox.state = .on
         smartPreviewsCheckbox.state = .off
-        smartPreviewsCheckbox.toolTip = "Includes the photos’ Smart Previews, building any that are missing, so the catalog can be edited without the original files."
+        smartPreviewsCheckbox.toolTip = String(localized: "Includes the photos’ Smart Previews, building any that are missing, so the catalog can be edited without the original files.")
         // In Lightroom's order.
         let checks = NSStackView(views: [copiesFilesCheckbox, smartPreviewsCheckbox, previewsCheckbox])
         checks.orientation = .vertical

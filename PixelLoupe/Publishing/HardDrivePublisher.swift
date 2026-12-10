@@ -8,7 +8,7 @@ nonisolated final class HardDrivePublisher: Publisher {
     enum PublishError: LocalizedError {
         case noFolder
 
-        var errorDescription: String? { "The service has no folder to publish to." }
+        var errorDescription: String? { String(localized: "The service has no folder to publish to.") }
     }
 
     let settings: PublishSettings

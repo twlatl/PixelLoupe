@@ -6,7 +6,7 @@ import Foundation
 /// photos left is skipped. Collection stacks (stacks inside collections) are not imported, and are
 /// listed in the report.
 nonisolated final class LightroomStacksPhase: LightroomImportPhase {
-    let title = "Importing stacks"
+    let title = String(localized: "Importing stacks")
 
     private var stacks: [Int: Bool] = [:]  // Lightroom stack id → collapsed
     private var members: [Int: [(item: LRStackImage, arrival: Int, photo: UUID)]] = [:]
@@ -64,11 +64,11 @@ nonisolated final class LightroomStacksPhase: LightroomImportPhase {
             made = stacksMade
             stacked = photosStacked
         }
-        context.report.addImported("Stacks", count: made)
-        context.report.addImported("Photos in stacks", count: stacked)
+        context.report.addImported(String(localized: "Stacks"), count: made)
+        context.report.addImported(String(localized: "Photos in stacks"), count: stacked)
         let collectionStacks = (try? context.catalog.scalar("SELECT COUNT(*) FROM AgLibraryCollectionStack", table: "AgLibraryCollectionStack")) ?? 0
         if collectionStacks > 0 {
-            context.report.addWarning("\(collectionStacks.formatted()) stack\(collectionStacks == 1 ? "" : "s") inside collections not imported: PixelLoupe stacks belong to photos, not collections.")
+            context.report.addWarning(String(localized: "\(collectionStacks) stacks inside collections not imported: PixelLoupe stacks belong to photos, not collections."))
         }
     }
 }

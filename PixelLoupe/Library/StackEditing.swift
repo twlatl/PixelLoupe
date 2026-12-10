@@ -15,7 +15,7 @@ extension PhotoEditing {
         stack.isCollapsed = true
         for photo in members { photo.stack = stack }
         stack.renumber(members)
-        commit("Group into Stack")
+        commit(String(localized: "Group into Stack"))
         return true
     }
 
@@ -24,7 +24,7 @@ extension PhotoEditing {
         let stacks = Set(photos(ids).compactMap(\.stack))
         guard !stacks.isEmpty else { return }
         for stack in stacks { dissolve(stack) }
-        commit(stacks.count == 1 ? "Unstack" : "Unstack Photos")
+        commit(stacks.count == 1 ? String(localized: "Unstack") : String(localized: "Unstack Photos"))
     }
 
     /// Collapses stacks that are open and opens those that are closed.
@@ -35,7 +35,7 @@ extension PhotoEditing {
             stack.isCollapsed.toggle()
             stack.refreshHidden()
         }
-        commit(stacks.allSatisfy(\.isCollapsed) ? "Collapse Stack" : "Expand Stack")
+        commit(stacks.allSatisfy(\.isCollapsed) ? String(localized: "Collapse Stack") : String(localized: "Expand Stack"))
     }
 
     func setAllStacksCollapsed(_ collapsed: Bool) {
@@ -46,14 +46,14 @@ extension PhotoEditing {
             stack.isCollapsed = collapsed
             stack.refreshHidden()
         }
-        commit(collapsed ? "Collapse All Stacks" : "Expand All Stacks")
+        commit(collapsed ? String(localized: "Collapse All Stacks") : String(localized: "Expand All Stacks"))
     }
 
     /// Makes the photo the top of its stack.
     func moveToTopOfStack(_ id: NSManagedObjectID) {
         guard let photo = photos([id]).first, let stack = photo.stack, photo.stackPosition != 1 else { return }
         stack.renumber([photo] + stack.orderedPhotos.filter { $0 !== photo })
-        commit("Move to Top of Stack")
+        commit(String(localized: "Move to Top of Stack"))
     }
 
     /// Takes the photos out of their stacks (a stack left with one photo dissolves).
@@ -61,7 +61,7 @@ extension PhotoEditing {
         let members = photos(ids).filter { $0.stack != nil }
         guard !members.isEmpty else { return }
         for photo in members { PhotoStack.remove(photo, in: store.viewContext) }
-        commit("Remove from Stack")
+        commit(String(localized: "Remove from Stack"))
     }
 
     private func dissolve(_ stack: PhotoStack) {

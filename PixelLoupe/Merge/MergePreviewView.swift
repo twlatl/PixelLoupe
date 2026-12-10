@@ -20,7 +20,7 @@ final class MergePreviewView: NSView {
     private(set) var isZoomed = false {
         didSet {
             window?.invalidateCursorRects(for: self)
-            setAccessibilityValue(isZoomed ? "100%" : "Fit")
+            setAccessibilityValue(isZoomed ? "100%" : String(localized: "Fit"))
         }
     }
 
@@ -35,10 +35,10 @@ final class MergePreviewView: NSView {
         clipsToBounds = true
         setAccessibilityElement(true)
         setAccessibilityRole(.image)
-        setAccessibilityLabel("Merged photo preview")
-        setAccessibilityHelp("Click to zoom to 100%; drag to look around; click again to fit.")
-        setAccessibilityValue("Fit")
-        toolTip = "Click to zoom to 100%"
+        setAccessibilityLabel(String(localized: "Merged photo preview"))
+        setAccessibilityHelp(String(localized: "Click to zoom to 100%; drag to look around; click again to fit."))
+        setAccessibilityValue(String(localized: "Fit"))
+        toolTip = String(localized: "Click to zoom to 100%")
     }
 
     @available(*, unavailable)

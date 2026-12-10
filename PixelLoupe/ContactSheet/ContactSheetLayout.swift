@@ -137,7 +137,7 @@ nonisolated struct ContactSheetLayout: Equatable, Sendable {
 
     /// "4 × 5 per page · 3 pages"
     var summary: String {
-        "\(columns) × \(rows) per page · \(pageCount) page\(pageCount == 1 ? "" : "s")"
+        String(localized: "\(columns) × \(rows) per page") + " · " + String(localized: "\(pageCount) pages")
     }
 
     /// An image's width / height.

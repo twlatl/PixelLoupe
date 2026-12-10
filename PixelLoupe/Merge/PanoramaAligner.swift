@@ -54,7 +54,7 @@ nonisolated enum PanoramaAlignmentError: LocalizedError, Equatable {
 
     var errorDescription: String? {
         switch self {
-        case .noOverlap: "The photos don’t overlap enough to be merged into a panorama."
+        case .noOverlap: String(localized: "The photos don’t overlap enough to be merged into a panorama.")
         }
     }
 }

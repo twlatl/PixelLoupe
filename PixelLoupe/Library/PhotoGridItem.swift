@@ -8,7 +8,7 @@ final class PhotoGridItem: NSCollectionViewItem {
     /// The pill at the bottom right: a video's length, or "CR3 + JPG" for a raw file with its JPEG.
     static func infoBadge(for photo: Photo) -> PhotoGridCellView.InfoBadge? {
         if photo.isVideo {
-            return .init(text: photo.duration > 0 ? VideoSupport.durationText(photo.duration) : "Video", symbol: "video.fill")
+            return .init(text: photo.duration > 0 ? VideoSupport.durationText(photo.duration) : String(localized: "Video"), symbol: "video.fill")
         }
         let sidecars = photo.imageSidecars
         guard !sidecars.isEmpty else { return nil }
@@ -58,7 +58,7 @@ final class PhotoGridItem: NSCollectionViewItem {
         cellView.photoObjectID = photo.objectID
         cellView.setInfoBadge(Self.infoBadge(for: photo))
         cellView.setStack(Self.stackInfo(for: photo))
-        cellView.setCopy(name: photo.isVirtualCopy ? (photo.copyName ?? "Copy") : nil, fileName: photo.fileName)
+        cellView.setCopy(name: photo.isVirtualCopy ? (photo.copyName ?? String(localized: "Copy")) : nil, fileName: photo.fileName)
 
         let id = photo.id
         guard id != representedPhotoID || reloadThumbnail else { return }
@@ -108,7 +108,7 @@ final class PhotoGridCellView: NSView {
     private var isRejected = false
     private var isMissing = false
     private var colorLabel = ColorLabel.none
-    private var ratingDescription = "Unrated"
+    private var ratingDescription = String(localized: "Unrated")
     private var flagDescription: String?
 
     override init(frame frameRect: NSRect) {
@@ -141,7 +141,7 @@ final class PhotoGridCellView: NSView {
         missingBadge.image = NSImage(systemSymbolName: "exclamationmark.triangle.fill", accessibilityDescription: "Missing")
         missingBadge.contentTintColor = .systemYellow
         missingBadge.imageScaling = .scaleProportionallyDown
-        missingBadge.toolTip = "The file can’t be found"
+        missingBadge.toolTip = String(localized: "The file can’t be found")
         missingBadge.isHidden = true
         missingBadge.setAccessibilityElement(false)
 
@@ -260,7 +260,7 @@ final class PhotoGridCellView: NSView {
     /// Marks a photo the last Publish couldn't publish, with why as the badge's tooltip.
     func setPublishError(_ message: String?) {
         publishErrorBadge.isHidden = message == nil
-        publishErrorBadge.toolTip = message.map { "Couldn’t publish: \($0)" }
+        publishErrorBadge.toolTip = message.map { String(localized: "Couldn’t publish: \($0)") }
         publishErrorBadge.setAccessibilityLabel(publishErrorBadge.toolTip)
     }
 
@@ -277,16 +277,16 @@ final class PhotoGridCellView: NSView {
         copyBadge.isHidden = name == nil
         copyLabel.isHidden = name == nil
         copyLabel.stringValue = name ?? ""
-        toolTip = name.map { "\(fileName) — \($0) (virtual copy)" } ?? fileName
+        toolTip = name.map { String(localized: "\(fileName) — \($0) (virtual copy)") } ?? fileName
         copyName = name
-        setAccessibilityLabel(name.map { "\(fileName), \($0)" } ?? fileName)
+        setAccessibilityLabel(name.map { String(localized: "\(fileName), \($0)") } ?? fileName)
     }
 
     private var copyName: String?
 
     private func updateAccessibilityValue() {
         setAccessibilityValue([
-            ratingDescription, flagDescription, colorLabel == .none ? nil : "\(colorLabel.title) label", copyName.map { "Virtual copy \($0)" }, infoValue.map { $0.symbol != nil ? "Video, \($0.text)" : $0.text }, stackInfo.map { $0.isTop ? "Top of a stack of \($0.count)" : "In a stack" },
+            ratingDescription, flagDescription, colorLabel == .none ? nil : String(localized: "\(colorLabel.title) label"), copyName.map { String(localized: "Virtual copy \($0)") }, infoValue.map { $0.symbol != nil ? String(localized: "Video, \($0.text)") : $0.text }, stackInfo.map { $0.isTop ? String(localized: "Top of a stack of \($0.count)") : String(localized: "In a stack") },
         ].compactMap { $0 }.joined(separator: ", "))
     }
 
@@ -302,7 +302,7 @@ final class PhotoGridCellView: NSView {
         guard let badge else { return }
         infoBadge.title = badge.symbol == nil ? badge.text : " " + badge.text
         infoBadge.image = badge.symbol.flatMap { NSImage(systemSymbolName: $0, accessibilityDescription: nil) }
-        infoBadge.toolTip = badge.symbol == nil ? "A RAW file and its JPEG, as one photo" : "Video"
+        infoBadge.toolTip = badge.symbol == nil ? String(localized: "A RAW file and its JPEG, as one photo") : String(localized: "Video")
         updateAccessibilityValue()
     }
 
@@ -320,8 +320,8 @@ final class PhotoGridCellView: NSView {
         if let info, info.isTop {
             stackBadge.title = " \(info.count)"
             stackBadge.image = NSImage(systemSymbolName: info.isCollapsed ? "square.stack.3d.up.fill" : "square.stack.3d.up", accessibilityDescription: nil)
-            stackBadge.toolTip = info.isCollapsed ? "Stack of \(info.count) photos. Click to expand" : "Stack of \(info.count) photos. Click to collapse"
-            stackBadge.setAccessibilityLabel(info.isCollapsed ? "Expand stack of \(info.count) photos" : "Collapse stack of \(info.count) photos")
+            stackBadge.toolTip = info.isCollapsed ? String(localized: "Stack of \(info.count) photos. Click to expand") : String(localized: "Stack of \(info.count) photos. Click to collapse")
+            stackBadge.setAccessibilityLabel(info.isCollapsed ? String(localized: "Expand stack of \(info.count) photos") : String(localized: "Collapse stack of \(info.count) photos"))
         }
         updateAccessibilityValue()
         updateAppearance()
@@ -331,14 +331,15 @@ final class PhotoGridCellView: NSView {
         guard missing != isMissing else { return }
         isMissing = missing
         missingBadge.isHidden = !missing
-        setAccessibilityLabel((accessibilityLabel() ?? "").replacingOccurrences(of: " (missing)", with: "") + (missing ? " (missing)" : ""))
+        let suffix = " " + String(localized: "(missing)")
+        setAccessibilityLabel((accessibilityLabel() ?? "").replacingOccurrences(of: suffix, with: "") + (missing ? suffix : ""))
     }
 
     func update(rating: Int, flag: PhotoFlag, fileType: String) {
         ratingLabel.stringValue = rating > 0 ? String(repeating: "★", count: rating) : ""
         placeholder.stringValue = fileType
         isRejected = flag == .rejected
-        ratingDescription = rating > 0 ? "\(rating) star\(rating == 1 ? "" : "s")" : "Unrated"
+        ratingDescription = rating > 0 ? String(localized: "\(rating) stars") : String(localized: "Unrated")
         flagDescription = flag == .unflagged ? nil : flag.title
         updateAccessibilityValue()
         switch flag {

@@ -162,10 +162,10 @@ nonisolated enum PhotoExporter {
 
         var errorDescription: String? {
             switch self {
-            case .unreadable(let name): "“\(name)” could not be read."
-            case .unwritable(let name): "“\(name)” could not be written."
-            case .folderUnavailable(let name): "The folder of “\(name)” isn’t available."
-            case .tooLargeForWebP(let name): "“\(name)” is larger than WebP allows (16,383 pixels on a side)."
+            case .unreadable(let name): String(localized: "“\(name)” could not be read.")
+            case .unwritable(let name): String(localized: "“\(name)” could not be written.")
+            case .folderUnavailable(let name): String(localized: "The folder of “\(name)” isn’t available.")
+            case .tooLargeForWebP(let name): String(localized: "“\(name)” is larger than WebP allows (16,383 pixels on a side).")
             }
         }
     }

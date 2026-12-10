@@ -4,13 +4,13 @@ import AppKit
 /// Window ▸ Secondary Display. The catalog window validates the items (checkmarks, and disabling the
 /// single-key shortcuts while typing) and handles them.
 enum SecondaryDisplayMenu {
-    static func make(title: String = "Secondary Display", header: Bool) -> NSMenu {
+    static func make(title: String = String(localized: "Secondary Display"), header: Bool) -> NSMenu {
         let menu = NSMenu(title: title)
-        if header { menu.addItem(.sectionHeader(title: "Secondary Window:")) }
+        if header { menu.addItem(.sectionHeader(title: String(localized: "Secondary Window:"))) }
         let f11 = String(Character(UnicodeScalar(NSF11FunctionKey)!))
-        menu.addItem(item("Show", #selector(PixelLoupeActions.toggleSecondaryWindow(_:)), f11, [.command]))
-        menu.addItem(item("Full Screen", #selector(PixelLoupeActions.toggleSecondaryFullScreen(_:)), f11, [.command, .shift]))
-        menu.addItem(item("Show Second Monitor Preview", #selector(PixelLoupeActions.toggleSecondaryPreview(_:)), "", []))
+        menu.addItem(item(String(localized: "Show"), #selector(PixelLoupeActions.toggleSecondaryWindow(_:)), f11, [.command]))
+        menu.addItem(item(String(localized: "Full Screen"), #selector(PixelLoupeActions.toggleSecondaryFullScreen(_:)), f11, [.command, .shift]))
+        menu.addItem(item(String(localized: "Show Second Monitor Preview"), #selector(PixelLoupeActions.toggleSecondaryPreview(_:)), "", []))
         menu.addItem(.separator())
         // ⇧G, ⇧E, ⇧C and ⇧N, as in Lightroom: handled as keys by the catalog window, like G, E, C and N.
         for view in SecondaryView.allCases {
@@ -20,7 +20,7 @@ enum SecondaryDisplayMenu {
         }
         menu.addItem(.separator())
         // ⌥⇧⌘Return, as in Lightroom: plays on the secondary display while you keep working.
-        menu.addItem(item("Slideshow", #selector(PixelLoupeActions.toggleSecondarySlideshow(_:)), "\r", [.option, .shift, .command]))
+        menu.addItem(item(String(localized: "Slideshow"), #selector(PixelLoupeActions.toggleSecondarySlideshow(_:)), "\r", [.option, .shift, .command]))
         return menu
     }
 

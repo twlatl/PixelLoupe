@@ -64,9 +64,9 @@ nonisolated struct LibraryFilter: Equatable, Sendable {
 
         var title: String {
             switch self {
-            case .text: "Text"
-            case .attribute: "Attribute"
-            case .metadata: "Metadata"
+            case .text: String(localized: "Text")
+            case .attribute: String(localized: "Attribute")
+            case .metadata: String(localized: "Metadata")
             }
         }
     }
@@ -80,8 +80,8 @@ nonisolated struct LibraryFilter: Equatable, Sendable {
 
             var title: String {
                 switch self {
-                case .edited: "Edited"
-                case .unedited: "Unedited"
+                case .edited: String(localized: "Edited")
+                case .unedited: String(localized: "Unedited")
                 }
             }
         }
@@ -94,9 +94,9 @@ nonisolated struct LibraryFilter: Equatable, Sendable {
 
             var title: String {
                 switch self {
-                case .original: "Originals"
-                case .virtualCopy: "Virtual Copies"
-                case .video: "Videos"
+                case .original: String(localized: "Originals")
+                case .virtualCopy: String(localized: "Virtual Copies")
+                case .video: String(localized: "Videos")
                 }
             }
         }
@@ -106,8 +106,8 @@ nonisolated struct LibraryFilter: Equatable, Sendable {
 
             var title: String {
                 switch self {
-                case .stacked: "Stacked"
-                case .unstacked: "Not Stacked"
+                case .stacked: String(localized: "Stacked")
+                case .unstacked: String(localized: "Not Stacked")
                 }
             }
         }
@@ -233,14 +233,14 @@ nonisolated struct LibraryFilter: Equatable, Sendable {
 
             var title: String {
                 switch self {
-                case .anySearchable: "Any Searchable Field"
-                case .fileName: "Filename"
-                case .copyName: "Copy Name"
-                case .title: "Title"
-                case .caption: "Caption"
-                case .keywords: "Keywords"
-                case .cameraAndLens: "Camera & Lens"
-                case .creatorAndCopyright: "Creator & Copyright"
+                case .anySearchable: String(localized: "Any Searchable Field")
+                case .fileName: String(localized: "Filename")
+                case .copyName: String(localized: "Copy Name")
+                case .title: String(localized: "Title")
+                case .caption: String(localized: "Caption")
+                case .keywords: String(localized: "Keywords")
+                case .cameraAndLens: String(localized: "Camera & Lens")
+                case .creatorAndCopyright: String(localized: "Creator & Copyright")
                 }
             }
 
@@ -280,12 +280,12 @@ nonisolated struct LibraryFilter: Equatable, Sendable {
 
             var title: String {
                 switch self {
-                case .contains: "Contains"
-                case .containsAll: "Contains All"
-                case .containsWords: "Contains Words"
-                case .doesNotContain: "Doesn't Contain"
-                case .startsWith: "Starts With"
-                case .endsWith: "Ends With"
+                case .contains: String(localized: "Contains")
+                case .containsAll: String(localized: "Contains All")
+                case .containsWords: String(localized: "Contains Words")
+                case .doesNotContain: String(localized: "Doesn't Contain")
+                case .startsWith: String(localized: "Starts With")
+                case .endsWith: String(localized: "Ends With")
                 }
             }
         }

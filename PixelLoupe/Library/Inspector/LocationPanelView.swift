@@ -20,9 +20,9 @@ final class LocationPanelView: NSView, MKMapViewDelegate, MKLocalSearchCompleter
     let locationLabel = NSTextField(labelWithString: "")
     /// Why a search found nothing, or that it needs the internet.
     let messageLabel = NSTextField(wrappingLabelWithString: "")
-    let applyButton = NSButton(title: "Apply", target: nil, action: nil)
-    let replaceButton = NSButton(title: "Replace", target: nil, action: nil)
-    let removeButton = NSButton(title: "Remove", target: nil, action: nil)
+    let applyButton = NSButton(title: String(localized: "Apply"), target: nil, action: nil)
+    let replaceButton = NSButton(title: String(localized: "Replace"), target: nil, action: nil)
+    let removeButton = NSButton(title: String(localized: "Remove"), target: nil, action: nil)
     let results = NSTableView()
     private let resultsScroll = NSScrollView()
     private let completer = MKLocalSearchCompleter()
@@ -50,7 +50,7 @@ final class LocationPanelView: NSView, MKMapViewDelegate, MKLocalSearchCompleter
 
         mapView.delegate = self
         mapView.showsZoomControls = false
-        mapView.setAccessibilityLabel("Location map")
+        mapView.setAccessibilityLabel(String(localized: "Location map"))
         mapView.heightAnchor.constraint(equalToConstant: 170).isActive = true
         mapView.wantsLayer = true
         mapView.layer?.cornerRadius = 6
@@ -60,12 +60,12 @@ final class LocationPanelView: NSView, MKMapViewDelegate, MKLocalSearchCompleter
         locationLabel.lineBreakMode = .byTruncatingTail
         locationLabel.setAccessibilityIdentifier("locationValue")
 
-        searchField.placeholderString = "Find an address or place, or “lat, lon”"
+        searchField.placeholderString = String(localized: "Find an address or place, or “lat, lon”")
         searchField.delegate = self
         searchField.target = self
         searchField.action = #selector(searchFieldAction(_:))
         searchField.sendsWholeSearchString = true
-        searchField.setAccessibilityLabel("Find a location")
+        searchField.setAccessibilityLabel(String(localized: "Find a location"))
         searchField.setAccessibilityIdentifier("locationSearch")
 
         completer.delegate = self
@@ -79,7 +79,7 @@ final class LocationPanelView: NSView, MKMapViewDelegate, MKLocalSearchCompleter
         results.style = .plain
         results.target = self
         results.action = #selector(resultClicked(_:))
-        results.setAccessibilityLabel("Places found")
+        results.setAccessibilityLabel(String(localized: "Places found"))
         resultsScroll.documentView = results
         resultsScroll.hasVerticalScroller = true
         resultsScroll.autohidesScrollers = true
@@ -96,9 +96,9 @@ final class LocationPanelView: NSView, MKMapViewDelegate, MKLocalSearchCompleter
             button.target = self
             button.action = action
         }
-        applyButton.toolTip = "Give the place found to the photos that don't have a location"
-        replaceButton.toolTip = "Give the place found to every photo, replacing their locations"
-        removeButton.toolTip = "Remove the photos' location (the original files aren't changed)"
+        applyButton.toolTip = String(localized: "Give the place found to the photos that don't have a location")
+        replaceButton.toolTip = String(localized: "Give the place found to every photo, replacing their locations")
+        removeButton.toolTip = String(localized: "Remove the photos' location (the original files aren't changed)")
         applyButton.setAccessibilityIdentifier("locationApply")
         replaceButton.setAccessibilityIdentifier("locationReplace")
         removeButton.setAccessibilityIdentifier("locationRemove")
@@ -140,9 +140,9 @@ final class LocationPanelView: NSView, MKMapViewDelegate, MKLocalSearchCompleter
         hasLocation = location != nil || isMixed
         pending = nil
         messageLabel.isHidden = true
-        locationLabel.stringValue = if isMixed { "Multiple locations" }
+        locationLabel.stringValue = if isMixed { String(localized: "Multiple locations") }
             else if let location { location.formatted }
-            else { hasPhotos ? "No location" : "" }
+            else { hasPhotos ? String(localized: "No location") : "" }
         place(isMixed ? nil : location)
     }
 
@@ -291,7 +291,7 @@ final class LocationPanelView: NSView, MKMapViewDelegate, MKLocalSearchCompleter
                 guard let item = response.mapItems.first,
                       let location = GPSCoordinate(latitude: item.location.coordinate.latitude, longitude: item.location.coordinate.longitude)
                 else {
-                    showMessage("No place found.")
+                    showMessage(String(localized: "No place found."))
                     return
                 }
                 found(location, name: item.name)
@@ -308,15 +308,15 @@ final class LocationPanelView: NSView, MKMapViewDelegate, MKLocalSearchCompleter
         messageLabel.isHidden = true
         place(location)
         pending = location
-        locationLabel.stringValue = name.map { "\($0) · \(location.formatted)" } ?? location.formatted
+        locationLabel.stringValue = name.map { String(localized: "\($0) · \(location.formatted)") } ?? location.formatted
     }
 
     private func showError(_ error: any Error) {
         let error = error as NSError
         let offline = error.domain == NSURLErrorDomain
             || (error.domain == MKErrorDomain && UInt(error.code) == MKError.Code.serverFailure.rawValue)
-        showMessage(offline ? "Finding places needs an internet connection. You can type “lat, lon” instead."
-                    : error.domain == MKErrorDomain ? "No place found." : error.localizedDescription)
+        showMessage(offline ? String(localized: "Finding places needs an internet connection. You can type “lat, lon” instead.")
+                    : error.domain == MKErrorDomain ? String(localized: "No place found.") : error.localizedDescription)
     }
 
     private func showMessage(_ text: String) {
@@ -332,7 +332,7 @@ final class LocationPanelView: NSView, MKMapViewDelegate, MKLocalSearchCompleter
         view.annotation = annotation
         view.tint = pinTint
         view.isDraggable = true
-        view.setAccessibilityLabel("Location pin")
+        view.setAccessibilityLabel(String(localized: "Location pin"))
         return view
     }
 

@@ -25,9 +25,9 @@ struct CollectionEditing {
         if let rules { collection.rules = rules }
         if kind == .collection { collection.photos = Set(self.photos(photos)) }
         let actionName = switch kind {
-        case .collection: "New Collection"
-        case .smart: "New Smart Collection"
-        case .set: "New Collection Set"
+        case .collection: String(localized: "New Collection")
+        case .smart: String(localized: "New Smart Collection")
+        case .set: String(localized: "New Collection Set")
         }
         commit(actionName)
         return collection
@@ -39,7 +39,7 @@ struct CollectionEditing {
         let new = Set(photos(ids)).subtracting(collection.photos)
         guard !new.isEmpty else { return }
         collection.photos.formUnion(new)
-        commit("Add to Collection")
+        commit(String(localized: "Add to Collection"))
     }
 
     func remove(_ ids: [NSManagedObjectID], from id: UUID) {
@@ -47,7 +47,7 @@ struct CollectionEditing {
         let leaving = Set(photos(ids)).intersection(collection.photos)
         guard !leaving.isEmpty else { return }
         collection.photos.subtract(leaving)
-        commit("Remove from Collection")
+        commit(String(localized: "Remove from Collection"))
     }
 
     /// B (Lightroom's Add to Target Collection): adds the photos, or removes them when they're all
@@ -68,7 +68,7 @@ struct CollectionEditing {
         let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard let collection = collection(id), !name.isEmpty, name != collection.name else { return }
         collection.name = name
-        commit("Rename Collection")
+        commit(String(localized: "Rename Collection"))
     }
 
     func update(_ id: UUID, name: String, parent parentID: UUID?, rules: SmartCollectionRules) {
@@ -76,7 +76,7 @@ struct CollectionEditing {
         collection.name = name
         collection.rules = rules
         move(collection, to: parentID)
-        commit("Edit Smart Collection")
+        commit(String(localized: "Edit Smart Collection"))
     }
 
     private func move(_ collection: PhotoCollection, to parentID: UUID?) {
@@ -93,7 +93,7 @@ struct CollectionEditing {
     /// Deletes collections (and, for sets, everything in them). Photos stay in the catalog.
     func delete(_ id: UUID) {
         guard let collection = collection(id) else { return }
-        let name = collection.kind == .set ? "Delete Collection Set" : "Delete Collection"
+        let name = collection.kind == .set ? String(localized: "Delete Collection Set") : String(localized: "Delete Collection")
         context.delete(collection)
         commit(name)
     }
@@ -132,12 +132,12 @@ struct CollectionEditing {
         undoManager?.disableUndoRegistration()
         defer { undoManager?.enableUndoRegistration() }
 
-        let set = PhotoCollection.make(.set, named: "Smart Collections", in: nil, context: context)
+        let set = PhotoCollection.make(.set, named: String(localized: "Smart Collections"), in: nil, context: context)
         let defaults: [(String, SmartCollectionRules.Rule)] = [
-            ("Five Stars", .init(field: .rating, operator: .is, value: "5")),
-            ("Past Month", .init(field: .captureDate, operator: .inTheLast, value: "1", unit: .months)),
-            ("Recently Modified", .init(field: .editDate, operator: .inTheLast, value: "2", unit: .days)),
-            ("Without Keywords", .init(field: .keywords, operator: .isEmpty, value: "")),
+            (String(localized: "Five Stars"), .init(field: .rating, operator: .is, value: "5")),
+            (String(localized: "Past Month"), .init(field: .captureDate, operator: .inTheLast, value: "1", unit: .months)),
+            (String(localized: "Recently Modified"), .init(field: .editDate, operator: .inTheLast, value: "2", unit: .days)),
+            (String(localized: "Without Keywords"), .init(field: .keywords, operator: .isEmpty, value: "")),
         ]
         for (name, rule) in defaults {
             PhotoCollection.make(.smart, named: name, in: set, context: context).rules = SmartCollectionRules(rules: [rule])

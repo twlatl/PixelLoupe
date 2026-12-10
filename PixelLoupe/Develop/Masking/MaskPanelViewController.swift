@@ -57,29 +57,29 @@ final class MaskPanelViewController: NSViewController, NSTableViewDataSource, NS
         /// Its name in the pop-up, and its masks' type.
         var title: String {
             switch self {
-            case .linear: "Linear Gradient"
-            case .radial: "Radial Gradient"
-            case .brush: "Brush"
-            case .subject: "Subject"
-            case .sky: "Sky"
-            case .background: "Background"
-            case .colorRange: "Color Range"
-            case .luminanceRange: "Luminance Range"
-            case .depthRange: "Depth Range"
+            case .linear: String(localized: "Linear Gradient")
+            case .radial: String(localized: "Radial Gradient")
+            case .brush: String(localized: "Brush")
+            case .subject: String(localized: "Subject")
+            case .sky: String(localized: "Sky")
+            case .background: String(localized: "Background")
+            case .colorRange: String(localized: "Color Range")
+            case .luminanceRange: String(localized: "Luminance Range")
+            case .depthRange: String(localized: "Depth Range")
             }
         }
 
         var toolTip: String {
             switch self {
-            case .linear: "Add a Linear Gradient (M)"
-            case .radial: "Add a Radial Gradient (⇧M)"
-            case .brush: "Add a Brush (K)"
-            case .subject: "Select Subject"
-            case .sky: "Select Sky"
-            case .background: "Select Background"
-            case .colorRange: "Select a range of colors sampled from the photo"
-            case .luminanceRange: "Select a range of brightness sampled from the photo"
-            case .depthRange: "Select a range of depth sampled from the photo"
+            case .linear: String(localized: "Add a Linear Gradient (M)")
+            case .radial: String(localized: "Add a Radial Gradient (⇧M)")
+            case .brush: String(localized: "Add a Brush (K)")
+            case .subject: String(localized: "Select Subject")
+            case .sky: String(localized: "Select Sky")
+            case .background: String(localized: "Select Background")
+            case .colorRange: String(localized: "Select a range of colors sampled from the photo")
+            case .luminanceRange: String(localized: "Select a range of brightness sampled from the photo")
+            case .depthRange: String(localized: "Select a range of depth sampled from the photo")
             }
         }
 
@@ -153,7 +153,7 @@ final class MaskPanelViewController: NSViewController, NSTableViewDataSource, NS
 
     private let kindPicker = NSPopUpButton(frame: .zero, pullsDown: false)
     private let table = NSTableView()
-    private let overlayCheckbox = NSButton(checkboxWithTitle: "Show Overlay (O)", target: nil, action: nil)
+    private let overlayCheckbox = NSButton(checkboxWithTitle: String(localized: "Show Overlay (O)"), target: nil, action: nil)
     private let kindLabel = NSTextField(labelWithString: "")
     private let invertSwitch = NSSwitch()
     private let sections = AdjustmentsPanelViewController(scope: .mask)
@@ -162,23 +162,23 @@ final class MaskPanelViewController: NSViewController, NSTableViewDataSource, NS
     private var brushRefreshers: [() -> Void] = []
     private let brushControls = NSStackView()
     private let subjectControls = NSStackView()
-    private let refineHint = NSTextField(wrappingLabelWithString: "Refine with the brush: drag on the photo to add to the selection, ⌥-drag to take away.")
+    private let refineHint = NSTextField(wrappingLabelWithString: String(localized: "Refine with the brush: drag on the photo to add to the selection, ⌥-drag to take away."))
     private let swatch = NSView()
     private let colorControls = NSStackView()
     private let rangeControls = NSStackView()
     private let rangeBar = MaskRangeBar()
-    private let showMapCheckbox = NSButton(checkboxWithTitle: "Show Luminance Map", target: nil, action: nil)
-    private let deviceDepthCheckbox = NSButton(checkboxWithTitle: "Use Device Depth", target: nil, action: nil)
+    private let showMapCheckbox = NSButton(checkboxWithTitle: String(localized: "Show Luminance Map"), target: nil, action: nil)
+    private let deviceDepthCheckbox = NSButton(checkboxWithTitle: String(localized: "Use Device Depth"), target: nil, action: nil)
     private var actionTargets: [ActionTarget] = []
     /// The targets for each row's checkbox and delete button (replaced whenever the rows are rebuilt).
     private var rowTargets: [UUID: ActionTarget] = [:]
     private var rowDeleteTargets: [UUID: ActionTarget] = [:]
-    private let emptyLabel = NSTextField(wrappingLabelWithString: "Choose a mask tool to adjust part of the photo: a linear (M) or radial (⇧M) gradient, a brush (K), the subject, sky or background, or a range of colors, luminance or depth.")
+    private let emptyLabel = NSTextField(wrappingLabelWithString: String(localized: "Choose a mask tool to adjust part of the photo: a linear (M) or radial (⇧M) gradient, a brush (K), the subject, sky or background, or a range of colors, luminance or depth."))
 
     private var selected: PhotoAdjustments.LocalAdjustment? { masks.first { $0.id == selectedID } }
 
     override func loadView() {
-        let title = NSTextField(labelWithString: "MASKING")
+        let title = NSTextField(labelWithString: String(localized: "MASKING"))
         title.font = .systemFont(ofSize: 13, weight: .semibold)
         title.textColor = .secondaryLabelColor
 
@@ -186,9 +186,9 @@ final class MaskPanelViewController: NSViewController, NSTableViewDataSource, NS
         // kind ("New Mask" without one).
         kindPicker.controlSize = .small
         kindPicker.setAccessibilityIdentifier("addMask")
-        kindPicker.setAccessibilityLabel("Mask Tool")
-        kindPicker.toolTip = "Choose a mask tool to add a mask"
-        let placeholder = NSMenuItem(title: "New Mask", action: nil, keyEquivalent: "")
+        kindPicker.setAccessibilityLabel(String(localized: "Mask Tool"))
+        kindPicker.toolTip = String(localized: "Choose a mask tool to add a mask")
+        let placeholder = NSMenuItem(title: String(localized: "New Mask"), action: nil, keyEquivalent: "")
         placeholder.isHidden = true
         kindPicker.menu?.addItem(placeholder)
         for (index, group) in MaskKind.groups.enumerated() {
@@ -228,7 +228,7 @@ final class MaskPanelViewController: NSViewController, NSTableViewDataSource, NS
         table.dataSource = self
         table.delegate = self
         table.allowsEmptySelection = true
-        table.setAccessibilityLabel("Masks")
+        table.setAccessibilityLabel(String(localized: "Masks"))
         table.setAccessibilityIdentifier("maskList")
         let scroll = NSScrollView()
         scroll.documentView = table
@@ -280,10 +280,10 @@ final class MaskPanelViewController: NSViewController, NSTableViewDataSource, NS
     private func buildDetail() {
         buildHeader()
 
-        let amount = SliderRow(title: "Amount", range: 0...1, defaultValue: 1, format: { String(format: "%.0f", $0 * 100) })
+        let amount = SliderRow(title: String(localized: "Amount"), range: 0...1, defaultValue: 1, format: { String(format: "%.0f", $0 * 100) })
         amount.setAccessibilityIdentifier("slider.Mask.Amount")
         amount.slider.setAccessibilityIdentifier("slider.Mask.Amount")
-        amount.onChange = { [weak self] value, isFinal in self?.edit("Mask Amount", isFinal: isFinal) { $0.amount = value } }
+        amount.onChange = { [weak self] value, isFinal in self?.edit(String(localized: "Mask Amount"), isFinal: isFinal) { $0.amount = value } }
         refreshers.append { [weak self, weak amount] in amount?.value = self?.selected?.amount ?? 1 }
         detail.addArrangedSubview(amount)
         amount.widthAnchor.constraint(equalTo: detail.widthAnchor).isActive = true
@@ -316,10 +316,10 @@ final class MaskPanelViewController: NSViewController, NSTableViewDataSource, NS
         let percent: (Double) -> String = { String(format: "%.0f", $0 * 100) }
         let defaults = MaskGeometry.BrushSettings()
         let rows: [(String, ClosedRange<Double>, WritableKeyPath<MaskGeometry.BrushSettings, Double>, (Double) -> String)] = [
-            ("Size", MaskGeometry.BrushSettings.sizeRange, \.size, { String(format: "%.1f", $0 * 100) }),
-            ("Feather", 0...1, \.feather, percent),
-            ("Flow", 0...1, \.flow, percent),
-            ("Density", 0...1, \.density, percent),
+            (String(localized: "Size"), MaskGeometry.BrushSettings.sizeRange, \.size, { String(format: "%.1f", $0 * 100) }),
+            (String(localized: "Feather"), 0...1, \.feather, percent),
+            (String(localized: "Flow"), 0...1, \.flow, percent),
+            (String(localized: "Density"), 0...1, \.density, percent),
         ]
         brushControls.orientation = .vertical
         brushControls.alignment = .leading
@@ -373,8 +373,8 @@ final class MaskPanelViewController: NSViewController, NSTableViewDataSource, NS
         subjectControls.addArrangedSubview(status)
 
         let rows: [(String, ClosedRange<Double>, WritableKeyPath<PhotoAdjustments.SubjectSelection, Double>, Double, (Double) -> String)] = [
-            ("Feather", 0...1, \.feather, PhotoAdjustments.SubjectSelection().feather, { String(format: "%.0f", $0 * 100) }),
-            ("Edge", -1...1, \.edge, 0, MaskPanelViewController.signedPercent),
+            (String(localized: "Feather"), 0...1, \.feather, PhotoAdjustments.SubjectSelection().feather, { String(format: "%.0f", $0 * 100) }),
+            (String(localized: "Edge"), -1...1, \.edge, 0, MaskPanelViewController.signedPercent),
         ]
         var sliders: [SliderRow] = []
         for (name, range, path, defaultValue, format) in rows {
@@ -382,7 +382,7 @@ final class MaskPanelViewController: NSViewController, NSTableViewDataSource, NS
             row.setAccessibilityIdentifier("slider.Subject.\(name)")
             row.slider.setAccessibilityIdentifier("slider.Subject.\(name)")
             row.onChange = { [weak self] value, isFinal in
-                self?.edit("Mask \(name)", isFinal: isFinal) { mask in
+                self?.edit(String(localized: "Mask \(name)"), isFinal: isFinal) { mask in
                     for index in mask.components.indices {
                         mask.components[index].shape = mask.components[index].shape.withSubjectSelection { $0[keyPath: path] = value }
                     }
@@ -409,13 +409,13 @@ final class MaskPanelViewController: NSViewController, NSTableViewDataSource, NS
             subjectControls.isHidden = !(selected?.usesSubject ?? false) && !isSky
             // Found: just the sliders. Not yet, or nothing found: say so (the sliders have nothing to work on).
             status.stringValue = switch subjectStatus {
-            case .finding: isSky ? "Finding the sky…" : "Finding the subject…"
-            case .noSubject: isSky ? "No sky found" : "No subject found"
+            case .finding: isSky ? String(localized: "Finding the sky…") : String(localized: "Finding the subject…")
+            case .noSubject: isSky ? String(localized: "No sky found") : String(localized: "No subject found")
             case .found: ""
             }
             // The sky model on its way: the sky shown is found without it, and is found again when it's here.
             if isSky, case .downloading(let progress) = skyModelState {
-                let note = "Downloading the sky model (\(Int((progress * 100).rounded()))%)…"
+                let note = String(localized: "Downloading the sky model (\(Int((progress * 100).rounded()))%)…")
                 status.stringValue = status.stringValue.isEmpty ? note : status.stringValue + " " + note
             }
             status.isHidden = status.stringValue.isEmpty
@@ -432,12 +432,12 @@ final class MaskPanelViewController: NSViewController, NSTableViewDataSource, NS
         colorControls.alignment = .leading
         colorControls.spacing = 8
         colorControls.setAccessibilityIdentifier("colorRangeControls")
-        let refine = SliderRow(title: "Refine", range: 0...1, defaultValue: PhotoAdjustments.ColorRange().refine,
+        let refine = SliderRow(title: String(localized: "Refine"), range: 0...1, defaultValue: PhotoAdjustments.ColorRange().refine,
                                format: { String(format: "%.0f", $0 * 100) })
         refine.setAccessibilityIdentifier("slider.ColorRange.Refine")
         refine.slider.setAccessibilityIdentifier("slider.ColorRange.Refine")
         refine.onChange = { [weak self] value, isFinal in
-            self?.edit("Refine", isFinal: isFinal) { mask in
+            self?.edit(String(localized: "Refine"), isFinal: isFinal) { mask in
                 for index in mask.components.indices {
                     if case .colorRange(var range) = mask.components[index].shape {
                         range.refine = value
@@ -484,7 +484,7 @@ final class MaskPanelViewController: NSViewController, NSTableViewDataSource, NS
             guard let self else { return }
             lowerLabel?.stringValue = rangeBar.lowerLabel
             upperLabel?.stringValue = rangeBar.upperLabel
-            edit("Mask Range", isFinal: isFinal) { mask in
+            edit(String(localized: "Mask Range"), isFinal: isFinal) { mask in
                 for index in mask.components.indices {
                     switch mask.components[index].shape {
                     case .luminanceRange(var luminance):
@@ -512,10 +512,10 @@ final class MaskPanelViewController: NSViewController, NSTableViewDataSource, NS
         showMapCheckbox.action = #selector(ActionTarget.fire(_:))
         actionTargets.append(mapTarget)
         deviceDepthCheckbox.setAccessibilityIdentifier("maskUseDeviceDepth")
-        deviceDepthCheckbox.toolTip = "Use the depth map the camera saved in the photo, rather than depth estimated from it"
+        deviceDepthCheckbox.toolTip = String(localized: "Use the depth map the camera saved in the photo, rather than depth estimated from it")
         let depthTarget = ActionTarget { [weak self] button in
             let on = (button as! NSButton).state == .on
-            self?.edit("Use Device Depth", isFinal: true) { mask in
+            self?.edit(String(localized: "Use Device Depth"), isFinal: true) { mask in
                 for index in mask.components.indices {
                     if case .depthRange(var depth) = mask.components[index].shape {
                         depth.usesDeviceDepth = on
@@ -550,16 +550,16 @@ final class MaskPanelViewController: NSViewController, NSTableViewDataSource, NS
             // Until the eyedropper samples the photo, the whole scale, and nothing to drag.
             rangeBar.range = shape?.range ?? .all
             rangeBar.isEnabled = isEditingEnabled && shape?.range != nil
-            rangeBar.setAccessibilityLabel(depth == nil ? "Luminance Range" : "Depth Range")
+            rangeBar.setAccessibilityLabel(depth == nil ? String(localized: "Luminance Range") : String(localized: "Depth Range"))
             // Depth goes from near (dark) to far (light), as the depth map shows it.
             lowerLabel?.stringValue = rangeBar.lowerLabel
             upperLabel?.stringValue = rangeBar.upperLabel
-            showMapCheckbox.title = depth == nil ? "Show Luminance Map" : "Show Depth Map"
+            showMapCheckbox.title = depth == nil ? String(localized: "Show Luminance Map") : String(localized: "Show Depth Map")
             deviceDepthCheckbox.isHidden = depth == nil
             // Only a file with its own depth map can use it; without one, the estimate is used whatever it says.
             deviceDepthCheckbox.state = depth?.usesDeviceDepth == true && hasDeviceDepth ? .on : .off
             info.stringValue = Self.info(depth == nil ? "luminance" : "depth")
-            status.stringValue = depth != nil && subjectStatus == .finding ? "Estimating depth…" : ""
+            status.stringValue = depth != nil && subjectStatus == .finding ? String(localized: "Estimating depth…") : ""
             status.isHidden = status.stringValue.isEmpty
         }
         detail.addArrangedSubview(rangeControls)
@@ -568,13 +568,18 @@ final class MaskPanelViewController: NSViewController, NSTableViewDataSource, NS
     }
 
     nonisolated static func info(_ what: String) -> String {
-        "Click anywhere to sample \(what). To remove areas, create a subtract tool."
+        switch what {
+        case "colors": String(localized: "Click anywhere to sample colors. To remove areas, create a subtract tool.")
+        case "luminance": String(localized: "Click anywhere to sample luminance. To remove areas, create a subtract tool.")
+        case "depth": String(localized: "Click anywhere to sample depth. To remove areas, create a subtract tool.")
+        default: "Click anywhere to sample \(what). To remove areas, create a subtract tool."
+        }
     }
 
     /// The ⓘ line saying how a range mask samples the photo.
     @discardableResult
     private func addInfo(_ what: String, to stack: NSStackView) -> NSTextField {
-        let icon = NSImageView(image: NSImage(systemSymbolName: "info.circle.fill", accessibilityDescription: "Info")!)
+        let icon = NSImageView(image: NSImage(systemSymbolName: "info.circle.fill", accessibilityDescription: String(localized: "Info"))!)
         icon.contentTintColor = .secondaryLabelColor
         icon.setContentHuggingPriority(.required, for: .horizontal)
         let label = NSTextField(wrappingLabelWithString: Self.info(what))
@@ -605,7 +610,7 @@ final class MaskPanelViewController: NSViewController, NSTableViewDataSource, NS
         swatch.layer?.borderWidth = 1
         swatch.setAccessibilityElement(true)
         swatch.setAccessibilityRole(.image)
-        swatch.setAccessibilityLabel("Sampled Color")
+        swatch.setAccessibilityLabel(String(localized: "Sampled Color"))
         swatch.setAccessibilityIdentifier("colorRangeSwatch")
         swatch.widthAnchor.constraint(equalToConstant: 12).isActive = true
         swatch.heightAnchor.constraint(equalToConstant: 12).isActive = true
@@ -619,17 +624,17 @@ final class MaskPanelViewController: NSViewController, NSTableViewDataSource, NS
             let rgb = RangeMaskRenderer.sRGB(lightness: sample.lightness, a: sample.a, b: sample.b)
             swatch.layer?.backgroundColor = NSColor(srgbRed: rgb.red, green: rgb.green, blue: rgb.blue, alpha: 1).cgColor
             swatch.layer?.borderColor = NSColor.separatorColor.cgColor
-            swatch.toolTip = sampleCount(of: selected).map { "\($0) sampled color\($0 == 1 ? "" : "s")" }
+            swatch.toolTip = sampleCount(of: selected).map { String(localized: "\($0) sampled colors") }
         }
 
-        let invertLabel = NSTextField(labelWithString: "Invert")
+        let invertLabel = NSTextField(labelWithString: String(localized: "Invert"))
         invertLabel.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
         invertSwitch.controlSize = .small
-        invertSwitch.setAccessibilityLabel("Invert")
+        invertSwitch.setAccessibilityLabel(String(localized: "Invert"))
         invertSwitch.setAccessibilityIdentifier("maskInvert")
         let invertTarget = ActionTarget { [weak self] control in
             let on = (control as! NSSwitch).state == .on
-            self?.edit("Invert Mask", isFinal: true) { $0.setInverted(on) }
+            self?.edit(String(localized: "Invert Mask"), isFinal: true) { $0.setInverted(on) }
         }
         invertSwitch.target = invertTarget
         invertSwitch.action = #selector(ActionTarget.fire(_:))
@@ -668,7 +673,7 @@ final class MaskPanelViewController: NSViewController, NSTableViewDataSource, NS
         masks.remove(at: index)
         if selectedID == id { selectedID = masks.indices.contains(index) ? masks[index].id : masks.last?.id }
         onSelectionChange?(selectedID)
-        onChange?(masks, true, "Delete Mask")
+        onChange?(masks, true, String(localized: "Delete Mask"))
         refresh()
     }
 
@@ -787,13 +792,13 @@ final class MaskPanelViewController: NSViewController, NSTableViewDataSource, NS
         eye.imagePosition = .imageOnly
         eye.symbolConfiguration = NSImage.SymbolConfiguration(pointSize: 13, weight: .regular)
         eye.contentTintColor = mask.isEnabled ? .labelColor : .tertiaryLabelColor
-        eye.setAccessibilityLabel(mask.isEnabled ? "Hide \(mask.name)" : "Show \(mask.name)")
-        eye.toolTip = mask.isEnabled ? "Hide this mask's adjustment" : "Show this mask's adjustment"
+        eye.setAccessibilityLabel(mask.isEnabled ? String(localized: "Hide \(mask.name)") : String(localized: "Show \(mask.name)"))
+        eye.toolTip = mask.isEnabled ? String(localized: "Hide this mask's adjustment") : String(localized: "Show this mask's adjustment")
         eye.setAccessibilityIdentifier("maskVisibility.\(row)")
         eye.isEnabled = isEditingEnabled
         let target = ActionTarget { [weak self] _ in
             self?.selectedID = id
-            self?.edit(mask.isEnabled ? "Hide Mask" : "Show Mask", isFinal: true) { $0.isEnabled.toggle() }
+            self?.edit(mask.isEnabled ? String(localized: "Hide Mask") : String(localized: "Show Mask"), isFinal: true) { $0.isEnabled.toggle() }
             self?.onSelectionChange?(id)
         }
         eye.target = target
@@ -814,7 +819,7 @@ final class MaskPanelViewController: NSViewController, NSTableViewDataSource, NS
         thumbnail.alphaValue = mask.isEnabled ? 1 : 0.45
         thumbnail.setAccessibilityElement(true)
         thumbnail.setAccessibilityRole(.image)
-        thumbnail.setAccessibilityLabel("\(mask.name) mask")
+        thumbnail.setAccessibilityLabel(String(localized: "\(mask.name) mask"))
         thumbnail.setAccessibilityIdentifier("maskThumbnail.\(row)")
         thumbnail.widthAnchor.constraint(equalToConstant: Self.thumbnailSize.width).isActive = true
         thumbnail.heightAnchor.constraint(equalToConstant: Self.thumbnailSize.height).isActive = true
@@ -826,11 +831,11 @@ final class MaskPanelViewController: NSViewController, NSTableViewDataSource, NS
         name.setAccessibilityIdentifier("maskName.\(row)")
         name.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
 
-        let delete = NSButton(image: NSImage(systemSymbolName: "xmark.circle.fill", accessibilityDescription: "Delete \(mask.name)")!,
+        let delete = NSButton(image: NSImage(systemSymbolName: "xmark.circle.fill", accessibilityDescription: String(localized: "Delete \(mask.name)"))!,
                               target: nil, action: nil)
         delete.isBordered = false
         delete.symbolConfiguration = NSImage.SymbolConfiguration(paletteColors: [.white, .systemRed])
-        delete.toolTip = "Delete \(mask.name)"
+        delete.toolTip = String(localized: "Delete \(mask.name)")
         delete.setAccessibilityIdentifier("deleteMask.\(row)")
         delete.isEnabled = isEditingEnabled
         let deleteTarget = ActionTarget { [weak self] _ in self?.delete(id) }

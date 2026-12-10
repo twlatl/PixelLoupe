@@ -11,6 +11,15 @@ struct CatalogSettingsView: View {
         case backups = "Backups"
 
         var id: Self { self }
+
+        var title: String {
+            switch self {
+            case .general: String(localized: "General")
+            case .previews: String(localized: "Previews")
+            case .metadata: String(localized: "Metadata")
+            case .backups: String(localized: "Backups")
+            }
+        }
     }
 
     let store: CatalogStore
@@ -20,7 +29,7 @@ struct CatalogSettingsView: View {
     var body: some View {
         VStack(spacing: 0) {
             Picker("Pane", selection: $pane) {
-                ForEach(Pane.allCases) { Text($0.rawValue).tag($0) }
+                ForEach(Pane.allCases) { Text($0.title).tag($0) }
             }
             .pickerStyle(.segmented)
             .labelsHidden()
@@ -85,7 +94,7 @@ struct CatalogGeneralSettingsView: View {
                         .accessibilityIdentifier("catalogCreated")
                 }
                 LabeledContent("Size:") {
-                    Text(size.map { ByteCountFormatter.string(fromByteCount: $0, countStyle: .file) } ?? "Calculating…")
+                    Text(size.map { ByteCountFormatter.string(fromByteCount: $0, countStyle: .file) } ?? String(localized: "Calculating…"))
                         .accessibilityIdentifier("catalogSize")
                 }
             }

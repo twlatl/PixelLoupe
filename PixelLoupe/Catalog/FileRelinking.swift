@@ -67,7 +67,7 @@ nonisolated enum FileRelinking {
         let undo = context.undoManager
         undo?.beginUndoGrouping()
         defer {
-            undo?.setActionName("Find Missing Folder")
+            undo?.setActionName(String(localized: "Find Missing Folder"))
             undo?.endUndoGrouping()
         }
 
@@ -114,7 +114,7 @@ nonisolated enum FileRelinking {
         let undo = context.undoManager
         undo?.beginUndoGrouping()
         defer {
-            undo?.setActionName("Locate Photo")
+            undo?.setActionName(String(localized: "Locate Photo"))
             undo?.endUndoGrouping()
         }
         // A photo's virtual copies (and a copy's master) use the same file: they move together.

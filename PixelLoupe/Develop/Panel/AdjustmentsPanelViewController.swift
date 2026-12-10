@@ -67,7 +67,7 @@ final class AdjustmentsPanelViewController: NSViewController {
     private let stack = NSStackView()
     /// The other panels' views in embedded sections (``addEmbeddedSection(_:symbol:content:atTop:)``).
     private var embeddedContent: [NSView] = []
-    private let resetAllButton = NSButton(title: "Revert to Original", target: nil, action: nil)
+    private let resetAllButton = NSButton(title: String(localized: "Revert to Original"), target: nil, action: nil)
     private var refreshers: [() -> Void] = []
     private var sectionStates: [() -> Void] = []
     private var selectedSelectiveColor = Adjustments.SelectiveColorRange.red
@@ -104,7 +104,7 @@ final class AdjustmentsPanelViewController: NSViewController {
             refresh()
             return
         }
-        let title = NSTextField(labelWithString: "ADJUST")
+        let title = NSTextField(labelWithString: String(localized: "ADJUST"))
         title.font = .systemFont(ofSize: 13, weight: .semibold)
         title.textColor = .secondaryLabelColor
 
@@ -171,7 +171,7 @@ final class AdjustmentsPanelViewController: NSViewController {
     private func change(_ section: String, isFinal: Bool, _ mutate: (inout Adjustments) -> Void) {
         mutate(&adjustments)
         updateSectionStates()
-        onChange?(adjustments, isFinal, scope == .mask ? "Adjust Mask \(section)" : "Adjust \(section)")
+        onChange?(adjustments, isFinal, scope == .mask ? String(localized: "Adjust Mask \(section)") : String(localized: "Adjust \(section)"))
     }
 
     private func refresh() {
@@ -187,14 +187,14 @@ final class AdjustmentsPanelViewController: NSViewController {
     /// Light ▸ Auto (also ⌘U, Lightroom's Auto Tone shortcut).
     func applyAutoLight() {
         guard isEditingEnabled, let light = autoLight?() else { return }
-        change("Light", isFinal: true) { $0.light = light }
+        change(String(localized: "Light"), isFinal: true) { $0.light = light }
         refresh()
     }
 
     @objc private func resetAll(_ sender: Any?) {
         adjustments = Adjustments()
         refresh()
-        onChange?(adjustments, true, "Revert to Original")
+        onChange?(adjustments, true, String(localized: "Revert to Original"))
     }
 
     private func setControlsEnabled(_ enabled: Bool, in view: NSView) {
@@ -216,7 +216,7 @@ final class AdjustmentsPanelViewController: NSViewController {
         let section = AdjustmentSectionView(title: title, symbolName: symbol, hasToggle: false, scope: scopeName)
         if atTop {
             // Below the header (title and Revert to Original) and the Profile section, the panel's first.
-            let profile = stack.arrangedSubviews.firstIndex { ($0 as? AdjustmentSectionView)?.title == "Profile" }
+            let profile = stack.arrangedSubviews.firstIndex { ($0 as? AdjustmentSectionView)?.title == String(localized: "Profile") }
             stack.insertArrangedSubview(section, at: profile.map { $0 + 1 } ?? (scope == .mask ? 0 : 1))
         } else {
             stack.addArrangedSubview(section)
@@ -337,14 +337,14 @@ final class AdjustmentsPanelViewController: NSViewController {
 
     /// The Profile pop-up (PixelLoupe's own looks) and its Amount.
     private func buildProfile() {
-        let title = "Profile"
+        let title = String(localized: "Profile")
         let section = addSection(
             title, symbol: "camera.filters", keyPath: \.profile, enabled: \.isEnabled, defaultValue: .init(),
             isApplied: { $0.profile.isActive }
         )
         let popUp = NSPopUpButton(frame: .zero, pullsDown: false)
         popUp.controlSize = .small
-        popUp.setAccessibilityLabel("Profile")
+        popUp.setAccessibilityLabel(String(localized: "Profile"))
         popUp.setAccessibilityIdentifier("profilePopUp")
         let target = ActionTarget { [weak self] control in
             let kinds = Adjustments.Profile.Kind.allCases
@@ -358,7 +358,7 @@ final class AdjustmentsPanelViewController: NSViewController {
         profilePopUp = popUp
         section.addControl(popUp)
         refreshers.append { [weak self] in self?.rebuildProfileMenu() }
-        addSlider(to: section, title, "Amount", keyPath: \.profile, enabled: \.isEnabled, range: 0...2, defaultValue: 1,
+        addSlider(to: section, title, String(localized: "Amount"), keyPath: \.profile, enabled: \.isEnabled, range: 0...2, defaultValue: 1,
                   format: { String(format: "%.0f", $0 * 100) },
                   get: { $0.profile.amount }, set: { $0.profile.amount = $1 })
         NotificationCenter.default.addObserver(
@@ -424,7 +424,7 @@ final class AdjustmentsPanelViewController: NSViewController {
         let grouped = entries.filter { !($0.isCameraProfile && $0.cameraModel.isEmpty) }
         if !grouped.isEmpty {
             menu.addItem(.separator())
-            let groups = Dictionary(grouping: grouped) { $0.cameraModel.isEmpty ? $0.group : "Camera Matching" }
+            let groups = Dictionary(grouping: grouped) { $0.cameraModel.isEmpty ? $0.group : String(localized: "Camera Matching") }
             for group in groups.keys.sorted(by: { $0.localizedStandardCompare($1) == .orderedAscending }) {
                 let item = NSMenuItem(title: group, action: nil, keyEquivalent: "")
                 let submenu = NSMenu(title: group)
@@ -437,15 +437,15 @@ final class AdjustmentsPanelViewController: NSViewController {
         // A profile in a group (or one that's gone) is shown selected at the end.
         if let id = profile.adobeID, !selectedIsListed {
             menu.addItem(.separator())
-            menu.addItem(withTitle: profiles.entry(id: id)?.name ?? profile.importedName ?? "Adobe Profile", action: nil, keyEquivalent: "")
+            menu.addItem(withTitle: profiles.entry(id: id)?.name ?? profile.importedName ?? String(localized: "Adobe Profile"), action: nil, keyEquivalent: "")
             selected = menu.items.count - 1
         }
         popUp.menu = menu
         popUp.selectItem(at: selected)
         popUp.toolTip = profile.adobeID.flatMap { profiles.entry(id: $0) }?.isCameraProfile == true
-            ? "Camera profile, rendered from its own tables and tone curve"
-            : profile.adobeID != nil ? "Adobe profile, rendered from its own tables"
-            : profile.importedName.map { "Imported from Lightroom as “\($0)”" } ?? "PixelLoupe’s own looks; they approximate Adobe’s profiles"
+            ? String(localized: "Camera profile, rendered from its own tables and tone curve")
+            : profile.adobeID != nil ? String(localized: "Adobe profile, rendered from its own tables")
+            : profile.importedName.map { String(localized: "Imported from Lightroom as “\($0)”") } ?? String(localized: "PixelLoupe’s own looks; they approximate Adobe’s profiles")
     }
 
     /// A choice in the Profile menu.
@@ -499,7 +499,7 @@ final class AdjustmentsPanelViewController: NSViewController {
     private func chooseProfile(kind: Adjustments.Profile.Kind, adobe: AdobeProfileLibrary.Entry?) {
         onPreview?(nil)
         let chosen = withProfile(kind: kind, adobe: adobe, in: adjustments)
-        change("Profile", isFinal: true) { $0 = chosen }
+        change(String(localized: "Profile"), isFinal: true) { $0 = chosen }
         refresh()
     }
 
@@ -520,21 +520,21 @@ final class AdjustmentsPanelViewController: NSViewController {
     }
 
     private func buildLight() {
-        let title = "Light"
+        let title = String(localized: "Light")
         let section = addSection(
             title, symbol: "sun.max", keyPath: \.light, enabled: \.isEnabled, defaultValue: .init(),
             isApplied: { $0.light.isActive }, hasAuto: true, expanded: true
         )
         section.onAuto = { [weak self] in self?.applyAutoLight() }
         let sliders: [(String, ClosedRange<Double>, WritableKeyPath<Adjustments.Light, Double>)] = [
-            ("Exposure", -5...5, \.exposure),
-            ("Brilliance", -1...1, \.brilliance),
-            ("Highlights", -1...1, \.highlights),
-            ("Shadows", -1...1, \.shadows),
-            ("Whites", -1...1, \.whites),
-            ("Brightness", -1...1, \.brightness),
-            ("Contrast", -1...1, \.contrast),
-            ("Black Point", -1...1, \.blackPoint),
+            (String(localized: "Exposure"), -5...5, \.exposure),
+            (String(localized: "Brilliance"), -1...1, \.brilliance),
+            (String(localized: "Highlights"), -1...1, \.highlights),
+            (String(localized: "Shadows"), -1...1, \.shadows),
+            (String(localized: "Whites"), -1...1, \.whites),
+            (String(localized: "Brightness"), -1...1, \.brightness),
+            (String(localized: "Contrast"), -1...1, \.contrast),
+            (String(localized: "Black Point"), -1...1, \.blackPoint),
         ]
         for (name, range, valuePath) in sliders {
             addSlider(
@@ -547,7 +547,7 @@ final class AdjustmentsPanelViewController: NSViewController {
     /// Color Grading, as in Lightroom: a picker at the top shows the three tonal wheels together (All) or one wheel
     /// large with its sliders, with a dot under each wheel that's set. The picked tab is shared app-wide.
     private func buildColor() {
-        let title = "Color Grading"
+        let title = String(localized: "Color Grading")
         let section = addSection(
             title, symbol: "circle.hexagongrid.circle", keyPath: \.color, enabled: \.isEnabled, defaultValue: .init(),
             isApplied: { $0.color.isActive }, expanded: true
@@ -559,7 +559,7 @@ final class AdjustmentsPanelViewController: NSViewController {
             picker.setWidth(32, forSegment: tab.rawValue)
             picker.setToolTip(tab.title, forSegment: tab.rawValue)
         }
-        picker.setAccessibilityLabel("Color Grading wheels")
+        picker.setAccessibilityLabel(String(localized: "Color Grading wheels"))
         picker.setAccessibilityIdentifier("\(scopeName)colorGradingTab")
         let dots = SegmentDotsView()
         dots.setAccessibilityElement(false)
@@ -595,11 +595,11 @@ final class AdjustmentsPanelViewController: NSViewController {
         separator.boxType = .separator
         section.addControl(separator)
         let blending = addSlider(
-            to: section, title, "Blending", keyPath: \.color, enabled: \.isEnabled, range: 0...1, defaultValue: 0.5,
+            to: section, title, String(localized: "Blending"), keyPath: \.color, enabled: \.isEnabled, range: 0...1, defaultValue: 0.5,
             format: Self.percent, get: { $0.color.blending }, set: { $0.color.blending = $1 }
         )
         let balance = addSlider(
-            to: section, title, "Balance", keyPath: \.color, enabled: \.isEnabled, range: -1...1,
+            to: section, title, String(localized: "Balance"), keyPath: \.color, enabled: \.isEnabled, range: -1...1,
             format: Self.signedPercent, get: { $0.color.balance }, set: { $0.color.balance = $1 }
         )
 
@@ -677,9 +677,9 @@ final class AdjustmentsPanelViewController: NSViewController {
             row.slider.setAccessibilityLabel("\(tab.title) \(name.lowercased())")
             return row
         }
-        let hue = row("Hue", range: 0...1, format: Self.degrees, trackColors: Self.hueColors, \.hue)
-        let saturation = row("Saturation", range: 0...1, format: Self.percent, trackColors: [.gray, .gray], \.amount)
-        let luminance = row("Luminance", range: -1...1, format: Self.signedPercent, trackColors: [.black, .white], \.luminance)
+        let hue = row(String(localized: "Hue"), range: 0...1, format: Self.degrees, trackColors: Self.hueColors, \.hue)
+        let saturation = row(String(localized: "Saturation"), range: 0...1, format: Self.percent, trackColors: [.gray, .gray], \.amount)
+        let luminance = row(String(localized: "Luminance"), range: -1...1, format: Self.signedPercent, trackColors: [.black, .white], \.luminance)
 
         // The wheel and the sliders edit the same values, so each follows the other as it changes.
         sectionStates.append { [weak self, weak wheel, weak hue, weak saturation, weak luminance] in
@@ -708,7 +708,7 @@ final class AdjustmentsPanelViewController: NSViewController {
             let wheels = ColorGradingTab.carousel.map { other -> ColorWheelView in
                 guard other != tab, let otherPath = other.wheel else { return wheel }
                 let peek = ColorWheelView()
-                peek.setAccessibilityLabel("Show \(other.title)")
+                peek.setAccessibilityLabel(String(localized: "Show \(other.title)"))
                 peek.setAccessibilityIdentifier("colorWheelPeek.\(scopeName)\(tab.title).\(other.title)")
                 peek.toolTip = other.title
                 sectionStates.append { [weak self, weak peek] in
@@ -763,7 +763,7 @@ final class AdjustmentsPanelViewController: NSViewController {
         _ name: String, _ wheelPath: WritableKeyPath<Adjustments.ColorGrading, Adjustments.ColorWheel>, title: String
     ) -> ColorWheelView {
         let wheel = ColorWheelView()
-        wheel.setAccessibilityLabel("\(name) color")
+        wheel.setAccessibilityLabel(String(localized: "\(name) color"))
         wheel.onChange = { [weak self] hue, amount, isFinal in
             self?.change(title, isFinal: isFinal) {
                 $0.color[keyPath: wheelPath].hue = hue
@@ -796,8 +796,8 @@ final class AdjustmentsPanelViewController: NSViewController {
         let luminance = AdjustmentSlider(value: 0, minValue: -1, maxValue: 1)
         luminance.controlSize = .mini
         luminance.isContinuous = true
-        luminance.setAccessibilityLabel("\(name) luminance")
-        luminance.toolTip = "\(name) luminance"
+        luminance.setAccessibilityLabel(String(localized: "\(name) luminance"))
+        luminance.toolTip = String(localized: "\(name) luminance")
         let target = ActionTarget { [weak self] slider in
             self?.change(title, isFinal: isFinalControlEvent()) {
                 $0.color[keyPath: wheelPath].luminance = (slider as! NSSlider).doubleValue
@@ -841,8 +841,8 @@ final class AdjustmentsPanelViewController: NSViewController {
         _ tab: ColorGradingTab, _ wheelPath: WritableKeyPath<Adjustments.ColorGrading, Adjustments.ColorWheel>
     ) -> ColorGradingWellButton {
         let well = ColorGradingWellButton()
-        well.toolTip = "Colors from the photo"
-        well.setAccessibilityLabel("\(tab.title) colors from the photo")
+        well.toolTip = String(localized: "Colors from the photo")
+        well.setAccessibilityLabel(String(localized: "\(tab.title) colors from the photo"))
         well.setAccessibilityIdentifier("colorGradingWell.\(scopeName)\(tab.title)")
         let target = ActionTarget { [weak self, weak well] _ in
             guard let well else { return }
@@ -921,7 +921,7 @@ final class AdjustmentsPanelViewController: NSViewController {
     @discardableResult
     func applyGradingColor(_ color: ColorGradingSwatches.RGB, to tab: ColorGradingTab) -> Bool {
         guard isEditingEnabled, let wheelPath = tab.wheel, let wheel = ColorGradingSwatches.wheel(for: color) else { return false }
-        change("Color Grading", isFinal: true) {
+        change(String(localized: "Color Grading"), isFinal: true) {
             $0.color[keyPath: wheelPath].hue = wheel.hue
             $0.color[keyPath: wheelPath].amount = wheel.amount
             $0.color.isEnabled = true
@@ -944,8 +944,8 @@ final class AdjustmentsPanelViewController: NSViewController {
         button.alternateImage = NSImage(systemSymbolName: "eye.slash", accessibilityDescription: nil)
         button.imageScaling = .scaleProportionallyDown
         button.contentTintColor = .secondaryLabelColor
-        button.toolTip = "Preview without \(tab.title)"
-        button.setAccessibilityLabel("Hide \(tab.title) in preview")
+        button.toolTip = String(localized: "Preview without \(tab.title)")
+        button.setAccessibilityLabel(String(localized: "Hide \(tab.title) in preview"))
         button.setAccessibilityIdentifier("colorGradingEye.\(scopeName)\(tab.title)")
         button.setContentHuggingPriority(.required, for: .horizontal)
         let target = ActionTarget { [weak self] control in
@@ -976,7 +976,7 @@ final class AdjustmentsPanelViewController: NSViewController {
     }
 
     private func buildBlackAndWhite() {
-        let title = "Black & White"
+        let title = String(localized: "Black & White")
         let section = addSection(
             title, symbol: "circle.lefthalf.filled", keyPath: \.blackAndWhite, enabled: \.isEnabled,
             defaultValue: .init(), isApplied: { $0.blackAndWhite.isActive }, hasAuto: true
@@ -985,15 +985,15 @@ final class AdjustmentsPanelViewController: NSViewController {
             self?.change(title, isFinal: true) { $0.blackAndWhite = .init(isEnabled: true, tone: 0.2) }
             self?.refresh()
         }
-        addSlider(to: section, title, "Intensity", keyPath: \.blackAndWhite, enabled: \.isEnabled, range: 0...1,
+        addSlider(to: section, title, String(localized: "Intensity"), keyPath: \.blackAndWhite, enabled: \.isEnabled, range: 0...1,
                   defaultValue: 1, format: SliderRow.unsigned,
                   get: { $0.blackAndWhite.intensity }, set: { $0.blackAndWhite.intensity = $1 })
-        addSlider(to: section, title, "Neutrals", keyPath: \.blackAndWhite, enabled: \.isEnabled, range: -1...1,
+        addSlider(to: section, title, String(localized: "Neutrals"), keyPath: \.blackAndWhite, enabled: \.isEnabled, range: -1...1,
                   get: { $0.blackAndWhite.neutrals }, set: { $0.blackAndWhite.neutrals = $1 })
-        addSlider(to: section, title, "Tone", keyPath: \.blackAndWhite, enabled: \.isEnabled, range: -1...1,
+        addSlider(to: section, title, String(localized: "Tone"), keyPath: \.blackAndWhite, enabled: \.isEnabled, range: -1...1,
                   get: { $0.blackAndWhite.tone }, set: { $0.blackAndWhite.tone = $1 })
         // The mix: how bright each color comes out. Replaces the color mixer while black and white is on.
-        let mixTitle = NSTextField(labelWithString: "Mix")
+        let mixTitle = NSTextField(labelWithString: String(localized: "Mix"))
         mixTitle.font = .systemFont(ofSize: NSFont.smallSystemFontSize, weight: .semibold)
         mixTitle.textColor = .secondaryLabelColor
         section.addControl(mixTitle)
@@ -1006,12 +1006,12 @@ final class AdjustmentsPanelViewController: NSViewController {
     }
 
     private func buildRedEye() {
-        let title = "Red-Eye"
+        let title = String(localized: "Red-Eye")
         let section = addSection(
             title, symbol: "eye.slash", keyPath: \.redEye, enabled: \.isEnabled, defaultValue: .init(),
             isApplied: { $0.redEye.isActive }
         )
-        let checkbox = NSButton(checkboxWithTitle: "Automatically fix red-eye", target: nil, action: nil)
+        let checkbox = NSButton(checkboxWithTitle: String(localized: "Automatically fix red-eye"), target: nil, action: nil)
         checkbox.setAccessibilityIdentifier("redEyeCheckbox")
         let target = ActionTarget { [weak self] button in
             self?.change(title, isFinal: true) { $0.redEye.isEnabled = (button as! NSButton).state == .on }
@@ -1027,7 +1027,7 @@ final class AdjustmentsPanelViewController: NSViewController {
             guard let self else { return }
             checkbox?.state = adjustments.redEye.isEnabled ? .on : .off
         }
-        let note = NSTextField(wrappingLabelWithString: "Detects faces and removes red-eye from flash photos.")
+        let note = NSTextField(wrappingLabelWithString: String(localized: "Detects faces and removes red-eye from flash photos."))
         note.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
         note.textColor = .secondaryLabelColor
         section.addControl(checkbox)
@@ -1036,14 +1036,14 @@ final class AdjustmentsPanelViewController: NSViewController {
 
     /// Texture, Clarity, Dehaze, Vibrance and Saturation: Lightroom's Presence group.
     private func buildPresence() {
-        let title = "Presence"
+        let title = String(localized: "Presence")
         let section = addSection(
             title, symbol: "circle.lefthalf.filled.righthalf.striped.horizontal", keyPath: \.presence, enabled: \.isEnabled,
             defaultValue: .init(), isApplied: { $0.presence.isActive }
         )
         let sliders: [(String, WritableKeyPath<Adjustments.Presence, Double>)] = [
-            ("Texture", \.texture), ("Clarity", \.clarity), ("Dehaze", \.dehaze),
-            ("Vibrance", \.vibrance), ("Saturation", \.saturation),
+            (String(localized: "Texture"), \.texture), (String(localized: "Clarity"), \.clarity), (String(localized: "Dehaze"), \.dehaze),
+            (String(localized: "Vibrance"), \.vibrance), (String(localized: "Saturation"), \.saturation),
         ]
         for (name, valuePath) in sliders {
             addSlider(
@@ -1054,14 +1054,14 @@ final class AdjustmentsPanelViewController: NSViewController {
     }
 
     private func buildWhiteBalance() {
-        let title = "White Balance"
+        let title = String(localized: "White Balance")
         let section = addSection(
             title, symbol: "thermometer.medium", keyPath: \.whiteBalance, enabled: \.isEnabled, defaultValue: .init(),
             isApplied: { $0.whiteBalance.isActive }, expanded: true
         )
         addWhiteBalancePicker(to: section)
         temperatureRow = addSlider(
-            to: section, title, "Temp", keyPath: \.whiteBalance, enabled: \.isEnabled,
+            to: section, title, String(localized: "Temp"), keyPath: \.whiteBalance, enabled: \.isEnabled,
             range: WhiteBalanceEstimator.temperatureRange, defaultValue: 6500, format: Self.temperatureText,
             scale: .logarithmic(WhiteBalanceEstimator.temperatureRange), trackColors: Self.temperatureColors,
             get: { [weak self] in $0.whiteBalance.temperature ?? self?.asShotWhiteBalance.temperature ?? 6500 },
@@ -1072,7 +1072,7 @@ final class AdjustmentsPanelViewController: NSViewController {
             }
         )
         tintRow = addSlider(
-            to: section, title, "Tint", keyPath: \.whiteBalance, enabled: \.isEnabled, range: WhiteBalanceEstimator.tintRange,
+            to: section, title, String(localized: "Tint"), keyPath: \.whiteBalance, enabled: \.isEnabled, range: WhiteBalanceEstimator.tintRange,
             format: Self.tintText, trackColors: Self.tintColors,
             get: { [weak self] in $0.whiteBalance.tint ?? self?.asShotWhiteBalance.tint ?? 0 },
             set: { [weak self] adjustments, value in
@@ -1086,15 +1086,15 @@ final class AdjustmentsPanelViewController: NSViewController {
     /// "6,000", as Lightroom shows the temperature.
     /// A mask's white balance: warmer or cooler and magenta or green than the photo's, -1…1.
     private func buildMaskWhiteBalance() {
-        let title = "White Balance"
+        let title = String(localized: "White Balance")
         let section = addSection(
             title, symbol: "thermometer.medium", keyPath: \.whiteBalance, enabled: \.isEnabled, defaultValue: .init(),
             isApplied: { $0.whiteBalance.isActive }
         )
-        addSlider(to: section, title, "Temp", keyPath: \.whiteBalance, enabled: \.isEnabled, range: -1...1,
+        addSlider(to: section, title, String(localized: "Temp"), keyPath: \.whiteBalance, enabled: \.isEnabled, range: -1...1,
                   trackColors: Self.temperatureColors,
                   get: { $0.whiteBalance.temperature ?? 0 }, set: { $0.whiteBalance.temperature = $1 == 0 ? nil : $1 })
-        addSlider(to: section, title, "Tint", keyPath: \.whiteBalance, enabled: \.isEnabled, range: -1...1,
+        addSlider(to: section, title, String(localized: "Tint"), keyPath: \.whiteBalance, enabled: \.isEnabled, range: -1...1,
                   trackColors: Self.tintColors,
                   get: { $0.whiteBalance.tint ?? 0 }, set: { $0.whiteBalance.tint = $1 == 0 ? nil : $1 })
     }
@@ -1135,32 +1135,41 @@ final class AdjustmentsPanelViewController: NSViewController {
 
     private func fillWhiteBalancePopUp() {
         whiteBalancePopUp.removeAllItems()
-        whiteBalancePopUp.addItems(withTitles: whiteBalanceChoices)
-        whiteBalancePopUp.selectItem(withTitle: whiteBalanceTitle)
+        for name in whiteBalanceChoices {
+            whiteBalancePopUp.addItem(withTitle: Adjustments.WhiteBalance.title(of: name))
+            whiteBalancePopUp.lastItem?.representedObject = name
+        }
+        selectWhiteBalanceItem()
+    }
+
+    /// Selects the pop-up's item for the photo's white balance (items are matched by their English name, not title).
+    private func selectWhiteBalanceItem() {
+        let index = whiteBalanceChoices.firstIndex(of: whiteBalanceTitle) ?? -1
+        whiteBalancePopUp.selectItem(at: index)
     }
 
     /// The eyedropper (W) at the left, then "WB:" and the pop-up, as in Lightroom.
     private func addWhiteBalancePicker(to section: AdjustmentSectionView) {
         fillWhiteBalancePopUp()
         whiteBalancePopUp.controlSize = .small
-        whiteBalancePopUp.setAccessibilityLabel("White balance")
+        whiteBalancePopUp.setAccessibilityLabel(String(localized: "White balance"))
         whiteBalancePopUp.setAccessibilityIdentifier("whiteBalancePreset")
         let target = ActionTarget { [weak self] popUp in
-            self?.selectWhiteBalance(named: (popUp as! NSPopUpButton).titleOfSelectedItem ?? "")
+            self?.selectWhiteBalance(named: (popUp as! NSPopUpButton).selectedItem?.representedObject as? String ?? "")
         }
         whiteBalancePopUp.target = target
         whiteBalancePopUp.action = #selector(ActionTarget.fire(_:))
         whiteBalancePopUp.menu?.delegate = whiteBalancePreview
         actionTargets.append(target)
 
-        whiteBalanceEyedropper.image = NSImage(systemSymbolName: "eyedropper", accessibilityDescription: "White balance selector")?
+        whiteBalanceEyedropper.image = NSImage(systemSymbolName: "eyedropper", accessibilityDescription: String(localized: "White balance selector"))?
             .withSymbolConfiguration(.init(pointSize: 18, weight: .regular))
         whiteBalanceEyedropper.setButtonType(.pushOnPushOff)
         whiteBalanceEyedropper.isBordered = false
         whiteBalanceEyedropper.bezelStyle = .toolbar
         whiteBalanceEyedropper.imagePosition = .imageOnly
-        whiteBalanceEyedropper.toolTip = "White Balance Selector (W): click something that should be neutral"
-        whiteBalanceEyedropper.setAccessibilityLabel("White balance selector")
+        whiteBalanceEyedropper.toolTip = String(localized: "White Balance Selector (W): click something that should be neutral")
+        whiteBalanceEyedropper.setAccessibilityLabel(String(localized: "White balance selector"))
         whiteBalanceEyedropper.setAccessibilityIdentifier("whiteBalanceEyedropper")
         let pickTarget = ActionTarget { [weak self] button in
             guard let self else { return }
@@ -1172,7 +1181,7 @@ final class AdjustmentsPanelViewController: NSViewController {
         whiteBalanceEyedropper.action = #selector(ActionTarget.fire(_:))
         actionTargets.append(pickTarget)
 
-        let label = NSTextField(labelWithString: "WB:")
+        let label = NSTextField(labelWithString: String(localized: "WB:"))
         label.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
         label.textColor = .secondaryLabelColor
         let spacer = NSView()
@@ -1182,7 +1191,7 @@ final class AdjustmentsPanelViewController: NSViewController {
         section.addControl(row)
         refreshers.append { [weak self] in
             guard let self else { return }
-            whiteBalancePopUp.selectItem(withTitle: whiteBalanceTitle)
+            selectWhiteBalanceItem()
         }
     }
 
@@ -1194,7 +1203,7 @@ final class AdjustmentsPanelViewController: NSViewController {
             if name == Adjustments.WhiteBalance.autoName { NSSound.beep() }
             return refresh()
         }
-        change("White Balance", isFinal: true) { $0.whiteBalance = whiteBalance }
+        change(String(localized: "White Balance"), isFinal: true) { $0.whiteBalance = whiteBalance }
         refresh()
     }
 
@@ -1233,7 +1242,7 @@ final class AdjustmentsPanelViewController: NSViewController {
 
         func menu(_ menu: NSMenu, willHighlight item: NSMenuItem?) {
             guard let item else { return }
-            panel?.previewWhiteBalance(named: item.title)
+            panel?.previewWhiteBalance(named: item.representedObject as? String)
         }
     }
 
@@ -1257,7 +1266,7 @@ final class AdjustmentsPanelViewController: NSViewController {
     /// Sets the white balance to a temperature and tint, as one undoable edit.
     func applyWhiteBalance(temperature: Double, tint: Double, preset: String?) {
         guard isEditingEnabled else { return }
-        change("White Balance", isFinal: true) {
+        change(String(localized: "White Balance"), isFinal: true) {
             $0.whiteBalance = .init(isEnabled: true, temperature: temperature, tint: tint, preset: preset)
         }
         refresh()
@@ -1284,19 +1293,19 @@ final class AdjustmentsPanelViewController: NSViewController {
 
     private func buildCurves() {
         // Lightroom's name for the panel; it was "Curves" before RAW-247.
-        let title = "Tone Curve"
+        let title = String(localized: "Tone Curve")
         let section = addSection(
             title, symbol: "point.bottomleft.forward.to.point.topright.scurvepath", keyPath: \.curves,
             enabled: \.isEnabled, defaultValue: .init(), isApplied: { $0.curves.isActive }, formerTitle: "Curves"
         )
         // Parametric, then the point curve and its red, green and blue channels (as Lightroom orders them).
         let modes: [(mode: CurveModePicker.Mode, channel: Adjustments.CurveChannel?)] = [
-            (.init(title: "Parametric Curve", symbol: "point.bottomleft.forward.to.point.topright.scurvepath",
+            (.init(title: String(localized: "Parametric Curve"), symbol: "point.bottomleft.forward.to.point.topright.scurvepath",
                    selectedSymbol: "point.bottomleft.forward.to.point.topright.scurvepath", color: .labelColor), nil),
-            (.init(title: "Point Curve", symbol: "circle", selectedSymbol: "circle.inset.filled", color: .labelColor), .rgb),
-            (.init(title: "Red Channel", symbol: "circle", selectedSymbol: "circle.inset.filled", color: .systemRed), .red),
-            (.init(title: "Green Channel", symbol: "circle", selectedSymbol: "circle.inset.filled", color: .systemGreen), .green),
-            (.init(title: "Blue Channel", symbol: "circle", selectedSymbol: "circle.inset.filled", color: .systemBlue), .blue),
+            (.init(title: String(localized: "Point Curve"), symbol: "circle", selectedSymbol: "circle.inset.filled", color: .labelColor), .rgb),
+            (.init(title: String(localized: "Red Channel"), symbol: "circle", selectedSymbol: "circle.inset.filled", color: .systemRed), .red),
+            (.init(title: String(localized: "Green Channel"), symbol: "circle", selectedSymbol: "circle.inset.filled", color: .systemGreen), .green),
+            (.init(title: String(localized: "Blue Channel"), symbol: "circle", selectedSymbol: "circle.inset.filled", color: .systemBlue), .blue),
         ]
         let picker = CurveModePicker(modes: modes.map(\.mode))
         picker.selectedIndex = 1
@@ -1310,7 +1319,7 @@ final class AdjustmentsPanelViewController: NSViewController {
 
         // The four region sliders, shown with the parametric curve.
         let regions: [(String, WritableKeyPath<ParametricCurve, Double>)] = [
-            ("Highlights", \.highlights), ("Lights", \.lights), ("Darks", \.darks), ("Shadows", \.shadows),
+            (String(localized: "Highlights"), \.highlights), (String(localized: "Lights"), \.lights), (String(localized: "Darks"), \.darks), (String(localized: "Shadows"), \.shadows),
         ]
         var regionRows: [SliderRow] = []
         for (name, valuePath) in regions {
@@ -1339,10 +1348,10 @@ final class AdjustmentsPanelViewController: NSViewController {
         let presetPopUp = NSPopUpButton(frame: .zero, pullsDown: false)
         presetPopUp.controlSize = .small
         presetPopUp.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
-        presetPopUp.addItems(withTitles: PointCurvePreset.allCases.map(\.rawValue))
+        presetPopUp.addItems(withTitles: PointCurvePreset.allCases.map(\.title))
         presetPopUp.menu?.addItem(.separator())
-        presetPopUp.addItem(withTitle: "Custom")
-        presetPopUp.setAccessibilityLabel("Point Curve")
+        presetPopUp.addItem(withTitle: String(localized: "Custom"))
+        presetPopUp.setAccessibilityLabel(String(localized: "Point Curve"))
         presetPopUp.setAccessibilityIdentifier("pointCurvePopUp")
         let presetTarget = ActionTarget { [weak self] control in
             guard let self else { return }
@@ -1358,7 +1367,7 @@ final class AdjustmentsPanelViewController: NSViewController {
         presetPopUp.target = presetTarget
         presetPopUp.action = #selector(ActionTarget.fire(_:))
         actionTargets.append(presetTarget)
-        let presetLabel = NSTextField(labelWithString: "Point Curve:")
+        let presetLabel = NSTextField(labelWithString: String(localized: "Point Curve:"))
         presetLabel.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
         presetLabel.textColor = .secondaryLabelColor
         let presetRow = NSStackView(views: [presetLabel, presetPopUp])
@@ -1384,7 +1393,7 @@ final class AdjustmentsPanelViewController: NSViewController {
             field.formatter = levelsFormatter
             field.alignment = .right
             field.cell?.sendsActionOnEndEditing = true
-            field.setAccessibilityLabel("\(name) level")
+            field.setAccessibilityLabel(String(localized: "\(name) level"))
             field.setAccessibilityIdentifier("curve\(name)")
             field.widthAnchor.constraint(equalToConstant: 38).isActive = true
             let target = ActionTarget { [weak editor] control in
@@ -1393,7 +1402,7 @@ final class AdjustmentsPanelViewController: NSViewController {
                 move(editor, Double(field.integerValue.clamped(to: 0...255)) / 255)
                 // Show where the point ended up (it stays between its neighbors), even while the field is focused.
                 if let levels = editor.selectedPoint.map(CurveEditorView.levels) {
-                    field.stringValue = String(name == "Input" ? levels.input : levels.output)
+                    field.stringValue = String(name == String(localized: "Input") ? levels.input : levels.output)
                 }
             }
             field.target = target
@@ -1401,9 +1410,9 @@ final class AdjustmentsPanelViewController: NSViewController {
             actionTargets.append(target)
             return field
         }
-        let inputField = levelsField("Input") { $0.moveSelectedPoint(x: $1) }
-        let outputField = levelsField("Output") { $0.moveSelectedPoint(y: $1) }
-        let levelsRow = NSStackView(views: [levelsLabel("Input:"), inputField, levelsLabel("Output:"), outputField])
+        let inputField = levelsField(String(localized: "Input")) { $0.moveSelectedPoint(x: $1) }
+        let outputField = levelsField(String(localized: "Output")) { $0.moveSelectedPoint(y: $1) }
+        let levelsRow = NSStackView(views: [levelsLabel(String(localized: "Input:")), inputField, levelsLabel(String(localized: "Output:")), outputField])
         levelsRow.orientation = .horizontal
         levelsRow.spacing = 6
         levelsRow.setCustomSpacing(14, after: inputField)
@@ -1425,7 +1434,7 @@ final class AdjustmentsPanelViewController: NSViewController {
             guard let self, let picker, let presetPopUp, let presetRow, let levelsRow else { return }
             let curves = adjustments.curves
             picker.edited = modes.map { $0.channel.map { !curves[$0].isIdentity } ?? !curves.parametric.isIdentity }
-            presetPopUp.selectItem(withTitle: curves.pointCurveName)
+            presetPopUp.selectItem(withTitle: curves.pointCurveTitle)
             presetRow.isHidden = curveParametric
             levelsRow.isHidden = curveParametric
             showLevels()
@@ -1474,16 +1483,16 @@ final class AdjustmentsPanelViewController: NSViewController {
     }
 
     private func buildLevels() {
-        let title = "Levels"
+        let title = String(localized: "Levels")
         let section = addSection(
             title, symbol: "chart.bar.xaxis", keyPath: \.levels, enabled: \.isEnabled, defaultValue: .init(),
             isApplied: { $0.levels.isActive }
         )
         let rows: [(String, Double, WritableKeyPath<Adjustments.Levels, Double>)] = [
-            ("Input Black", 0, \.inputBlack),
-            ("Input White", 1, \.inputWhite),
-            ("Output Black", 0, \.outputBlack),
-            ("Output White", 1, \.outputWhite),
+            (String(localized: "Input Black"), 0, \.inputBlack),
+            (String(localized: "Input White"), 1, \.inputWhite),
+            (String(localized: "Output Black"), 0, \.outputBlack),
+            (String(localized: "Output White"), 1, \.outputWhite),
         ]
         for (name, defaultValue, valuePath) in rows {
             addSlider(
@@ -1494,7 +1503,7 @@ final class AdjustmentsPanelViewController: NSViewController {
         }
         // Midtones slider: -1…1 maps to gamma ¼…4.
         let midtones = addSlider(
-            to: section, title, "Midtones", keyPath: \.levels, enabled: \.isEnabled, range: -1...1,
+            to: section, title, String(localized: "Midtones"), keyPath: \.levels, enabled: \.isEnabled, range: -1...1,
             get: { log($0.levels.gamma) / log(4) },
             set: { $0.levels.gamma = abs($1) < 0.005 ? 1 : pow(4, $1) }
         )
@@ -1503,12 +1512,12 @@ final class AdjustmentsPanelViewController: NSViewController {
     }
 
     private func buildDefinition() {
-        let title = "Definition"
+        let title = String(localized: "Definition")
         let section = addSection(
             title, symbol: "triangle.lefthalf.filled", keyPath: \.definition, enabled: \.isEnabled, defaultValue: .init(),
             isApplied: { $0.definition.isActive }
         )
-        addSlider(to: section, title, "Intensity", keyPath: \.definition, enabled: \.isEnabled, range: 0...1,
+        addSlider(to: section, title, String(localized: "Intensity"), keyPath: \.definition, enabled: \.isEnabled, range: 0...1,
                   format: SliderRow.unsigned,
                   get: { $0.definition.intensity }, set: { $0.definition.intensity = $1 })
     }
@@ -1516,7 +1525,7 @@ final class AdjustmentsPanelViewController: NSViewController {
     /// The Color Mixer: Hue, Saturation and Luminance tabs with a slider per color, or All, which
     /// picks a color and shows its three sliders together.
     private func buildSelectiveColor() {
-        let title = "Color Mixer"
+        let title = String(localized: "Color Mixer")
         let section = addSection(
             title, symbol: "paintpalette", keyPath: \.selectiveColor, enabled: \.isEnabled, defaultValue: .init(),
             isApplied: { $0.selectiveColor.isActive }
@@ -1524,11 +1533,11 @@ final class AdjustmentsPanelViewController: NSViewController {
         mixerSection = section
         let ranges = Adjustments.SelectiveColorRange.allCases
         let attributes: [(name: String, path: WritableKeyPath<Adjustments.SelectiveColorAdjustment, Double>)] = [
-            ("Hue", \.hue), ("Saturation", \.saturation), ("Luminance", \.luminance),
+            (String(localized: "Hue"), \.hue), (String(localized: "Saturation"), \.saturation), (String(localized: "Luminance"), \.luminance),
         ]
 
         let tabs = NSSegmentedControl(
-            labels: attributes.map(\.name) + ["All"], trackingMode: .selectOne, target: nil, action: nil)
+            labels: attributes.map(\.name) + [String(localized: "All")], trackingMode: .selectOne, target: nil, action: nil)
         tabs.controlSize = .small
         tabs.selectedSegment = mixerTab
         tabs.setAccessibilityIdentifier("colorMixerTab")
@@ -1627,43 +1636,43 @@ final class AdjustmentsPanelViewController: NSViewController {
     }
 
     private func buildNoiseReduction() {
-        let title = "Noise Reduction"
+        let title = String(localized: "Noise Reduction")
         let section = addSection(
             title, symbol: "circle.dotted.circle", keyPath: \.noiseReduction, enabled: \.isEnabled, defaultValue: .init(),
             isApplied: { $0.noiseReduction.isActive }
         )
-        addSlider(to: section, title, "Amount", keyPath: \.noiseReduction, enabled: \.isEnabled, range: 0...1,
+        addSlider(to: section, title, String(localized: "Amount"), keyPath: \.noiseReduction, enabled: \.isEnabled, range: 0...1,
                   format: Self.percent,
                   get: { $0.noiseReduction.amount }, set: { $0.noiseReduction.amount = $1 })
-        addSlider(to: section, title, "Color", keyPath: \.noiseReduction, enabled: \.isEnabled, range: 0...1,
+        addSlider(to: section, title, String(localized: "Color"), keyPath: \.noiseReduction, enabled: \.isEnabled, range: 0...1,
                   format: Self.percent,
                   get: { $0.noiseReduction.color }, set: { $0.noiseReduction.color = $1 })
-        addSlider(to: section, title, "Detail", keyPath: \.noiseReduction, enabled: \.isEnabled, range: 0...1,
+        addSlider(to: section, title, String(localized: "Detail"), keyPath: \.noiseReduction, enabled: \.isEnabled, range: 0...1,
                   defaultValue: 0.5, format: Self.percent,
                   get: { $0.noiseReduction.detail }, set: { $0.noiseReduction.detail = $1 })
-            .toolTip = "How much fine detail noise reduction keeps (not used on RAW files, whose engine has no such control)"
+            .toolTip = String(localized: "How much fine detail noise reduction keeps (not used on RAW files, whose engine has no such control)")
     }
 
     private func buildSharpen() {
-        let title = "Sharpen"
+        let title = String(localized: "Sharpen")
         let section = addSection(
             title, symbol: "righttriangle.fill", keyPath: \.sharpen, enabled: \.isEnabled, defaultValue: .init(),
             isApplied: { $0.sharpen.isActive }
         )
-        addSlider(to: section, title, "Amount", keyPath: \.sharpen, enabled: \.isEnabled, range: 0...1,
+        addSlider(to: section, title, String(localized: "Amount"), keyPath: \.sharpen, enabled: \.isEnabled, range: 0...1,
                   format: { String(format: "%.0f", $0 * 150) },
                   get: { $0.sharpen.intensity }, set: { $0.sharpen.intensity = $1 })
-        addSlider(to: section, title, "Radius", keyPath: \.sharpen, enabled: \.isEnabled,
+        addSlider(to: section, title, String(localized: "Radius"), keyPath: \.sharpen, enabled: \.isEnabled,
                   range: Adjustments.Sharpen.radiusRange, defaultValue: 1, format: { String(format: "%.1f", $0) },
                   get: { $0.sharpen.radius }, set: { $0.sharpen.radius = $1 })
-        addSlider(to: section, title, "Detail", keyPath: \.sharpen, enabled: \.isEnabled, range: 0...1,
+        addSlider(to: section, title, String(localized: "Detail"), keyPath: \.sharpen, enabled: \.isEnabled, range: 0...1,
                   defaultValue: 0.25, format: Self.percent,
                   get: { $0.sharpen.detail }, set: { $0.sharpen.detail = $1 })
         let masking = addSlider(
-            to: section, title, "Masking", keyPath: \.sharpen, enabled: \.isEnabled, range: 0...1, format: Self.percent,
+            to: section, title, String(localized: "Masking"), keyPath: \.sharpen, enabled: \.isEnabled, range: 0...1, format: Self.percent,
             get: { $0.sharpen.masking }, set: { $0.sharpen.masking = $1 })
         // The preview shows the photo's own sharpening mask, so not under a mask.
-        if scope == .photo { masking.toolTip = "Hold Option while dragging to see the mask: white is sharpened" }
+        if scope == .photo { masking.toolTip = String(localized: "Hold Option while dragging to see the mask: white is sharpened") }
         // Option-drag shows the mask in the preview.
         let change = masking.onChange
         masking.onChange = { [weak self] value, isFinal in
@@ -1674,14 +1683,14 @@ final class AdjustmentsPanelViewController: NSViewController {
 
     /// AI Denoise (RAW-316), under Sharpening: one Amount, and a note saying where the model and the photo stand.
     private func buildDenoise() {
-        let title = "Denoise"
+        let title = String(localized: "Denoise")
         let section = addSection(
             title, symbol: "wand.and.sparkles", keyPath: \.denoise, enabled: \.isEnabled, defaultValue: .init(),
             isApplied: { $0.denoise.isActive }
         )
-        addSlider(to: section, title, "Amount", keyPath: \.denoise, enabled: \.isEnabled, range: 0...1, format: Self.percent,
+        addSlider(to: section, title, String(localized: "Amount"), keyPath: \.denoise, enabled: \.isEnabled, range: 0...1, format: Self.percent,
                   get: { $0.denoise.amount }, set: { $0.denoise.amount = $1 })
-            .toolTip = "Takes the noise out of a RAW photo with an on-device model. Lightroom's default is 50."
+            .toolTip = String(localized: "Takes the noise out of a RAW photo with an on-device model. Lightroom's default is 50.")
         let note = NSTextField(wrappingLabelWithString: "")
         note.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
         note.textColor = .secondaryLabelColor
@@ -1695,7 +1704,7 @@ final class AdjustmentsPanelViewController: NSViewController {
         bar.minValue = 0
         bar.maxValue = 1
         bar.isHidden = true
-        bar.setAccessibilityLabel("Denoise progress")
+        bar.setAccessibilityLabel(String(localized: "Denoise progress"))
         bar.setAccessibilityIdentifier("denoiseProgress")
         bar.widthAnchor.constraint(equalToConstant: 80).isActive = true
         section.addHeaderAccessory(bar)
@@ -1726,19 +1735,19 @@ final class AdjustmentsPanelViewController: NSViewController {
     nonisolated static func denoiseNote(_ status: DenoiseStore.Status?, isApplied: Bool) -> String? {
         switch status {
         case nil: nil
-        case .notRaw: "Denoise works on RAW photos."
-        case .unavailable: isApplied ? "The denoise model isn't available in this version of PixelLoupe." : nil
+        case .notRaw: String(localized: "Denoise works on RAW photos.")
+        case .unavailable: isApplied ? String(localized: "The denoise model isn't available in this version of PixelLoupe.") : nil
         case .downloading(let progress):
-            isApplied ? (progress > 0 ? "Downloading the denoise model… \(Int(progress * 100))%" : "Downloading the denoise model…") : nil
-        case .modelFailed(let message): isApplied ? "The denoise model couldn't be downloaded: \(message)" : nil
-        case .denoising: isApplied ? "Denoising…" : nil
+            isApplied ? (progress > 0 ? String(localized: "Downloading the denoise model… \(Int(progress * 100))%") : String(localized: "Downloading the denoise model…")) : nil
+        case .modelFailed(let message): isApplied ? String(localized: "The denoise model couldn't be downloaded: \(message)") : nil
+        case .denoising: isApplied ? String(localized: "Denoising…") : nil
         case .denoised: nil
-        case .failed: isApplied ? "This photo couldn't be denoised." : nil
+        case .failed: isApplied ? String(localized: "This photo couldn't be denoised.") : nil
         }
     }
 
     private func buildVignette() {
-        let title = "Post-Crop Vignette"
+        let title = String(localized: "Post-Crop Vignette")
         let section = addSection(
             title, symbol: "circle.circle", keyPath: \.vignette, enabled: \.isEnabled, defaultValue: .init(),
             isApplied: { $0.vignette.isActive }
@@ -1747,7 +1756,7 @@ final class AdjustmentsPanelViewController: NSViewController {
         let popUp = NSPopUpButton(frame: .zero, pullsDown: false)
         popUp.addItems(withTitles: styles.map(\.title))
         popUp.controlSize = .small
-        popUp.setAccessibilityLabel("Vignette style")
+        popUp.setAccessibilityLabel(String(localized: "Vignette style"))
         popUp.setAccessibilityIdentifier("vignetteStyle")
         let target = ActionTarget { [weak self] control in
             let style = styles[(control as! NSPopUpButton).indexOfSelectedItem]
@@ -1765,28 +1774,28 @@ final class AdjustmentsPanelViewController: NSViewController {
             popUp?.selectItem(at: styles.firstIndex(of: adjustments.vignette.style) ?? 0)
         }
 
-        addSlider(to: section, title, "Amount", keyPath: \.vignette, enabled: \.isEnabled, range: -1...1,
+        addSlider(to: section, title, String(localized: "Amount"), keyPath: \.vignette, enabled: \.isEnabled, range: -1...1,
                   format: Self.signedPercent,
                   get: { -$0.vignette.strength }, set: { $0.vignette.strength = -$1 })
-            .toolTip = "Negative darkens, positive lightens"
-        addSlider(to: section, title, "Midpoint", keyPath: \.vignette, enabled: \.isEnabled, range: 0...1,
+            .toolTip = String(localized: "Negative darkens, positive lightens")
+        addSlider(to: section, title, String(localized: "Midpoint"), keyPath: \.vignette, enabled: \.isEnabled, range: 0...1,
                   defaultValue: 0.5, format: Self.percent,
                   get: { $0.vignette.radius }, set: { $0.vignette.radius = $1 })
-        addSlider(to: section, title, "Roundness", keyPath: \.vignette, enabled: \.isEnabled, range: -1...1,
+        addSlider(to: section, title, String(localized: "Roundness"), keyPath: \.vignette, enabled: \.isEnabled, range: -1...1,
                   format: Self.signedPercent,
                   get: { $0.vignette.roundness }, set: { $0.vignette.roundness = $1 })
-        addSlider(to: section, title, "Feather", keyPath: \.vignette, enabled: \.isEnabled, range: 0...1,
+        addSlider(to: section, title, String(localized: "Feather"), keyPath: \.vignette, enabled: \.isEnabled, range: 0...1,
                   defaultValue: 0.5, format: Self.percent,
                   get: { $0.vignette.softness }, set: { $0.vignette.softness = $1 })
-        addSlider(to: section, title, "Highlights", keyPath: \.vignette, enabled: \.isEnabled, range: 0...1,
+        addSlider(to: section, title, String(localized: "Highlights"), keyPath: \.vignette, enabled: \.isEnabled, range: 0...1,
                   format: Self.percent,
                   get: { $0.vignette.highlightContrast }, set: { $0.vignette.highlightContrast = $1 })
-            .toolTip = "Highlight Priority only: how much bright areas keep their brightness"
+            .toolTip = String(localized: "Highlight Priority only: how much bright areas keep their brightness")
     }
 
     /// Perspective correction: Upright and the manual sliders.
     private func buildTransform() {
-        let title = "Transform"
+        let title = String(localized: "Transform")
         let section = addSection(
             title, symbol: "perspective", keyPath: \.transform, enabled: \.isEnabled, defaultValue: .init(),
             isApplied: { $0.transform.isActive }
@@ -1800,7 +1809,7 @@ final class AdjustmentsPanelViewController: NSViewController {
         for (index, mode) in modes.enumerated() {
             let available = mode == .off || mode == .level
             picker.setEnabled(available, forSegment: index)
-            picker.setToolTip(available ? "Upright: \(mode.title)" : "Upright \(mode.title) isn't available yet", forSegment: index)
+            picker.setToolTip(available ? String(localized: "Upright: \(mode.title)") : String(localized: "Upright \(mode.title) isn't available yet"), forSegment: index)
         }
         let target = ActionTarget { [weak self] control in
             guard let self else { return }
@@ -1828,13 +1837,13 @@ final class AdjustmentsPanelViewController: NSViewController {
         }
 
         let sliders: [(String, ClosedRange<Double>, Double, WritableKeyPath<Adjustments.Transform, Double>, (Double) -> String)] = [
-            ("Vertical", -1...1, 0, \.vertical, Self.signedPercent),
-            ("Horizontal", -1...1, 0, \.horizontal, Self.signedPercent),
-            ("Rotate", -10...10, 0, \.rotate, { String(format: "%+.1f°", $0) }),
-            ("Aspect", -1...1, 0, \.aspect, Self.signedPercent),
-            ("Scale", 0.5...1.5, 1, \.scale, { String(format: "%.0f%%", $0 * 100) }),
-            ("X Offset", -1...1, 0, \.offsetX, Self.signedPercent),
-            ("Y Offset", -1...1, 0, \.offsetY, Self.signedPercent),
+            (String(localized: "Vertical"), -1...1, 0, \.vertical, Self.signedPercent),
+            (String(localized: "Horizontal"), -1...1, 0, \.horizontal, Self.signedPercent),
+            (String(localized: "Rotate"), -10...10, 0, \.rotate, { String(format: "%+.1f°", $0) }),
+            (String(localized: "Aspect"), -1...1, 0, \.aspect, Self.signedPercent),
+            (String(localized: "Scale"), 0.5...1.5, 1, \.scale, { String(format: "%.0f%%", $0 * 100) }),
+            (String(localized: "X Offset"), -1...1, 0, \.offsetX, Self.signedPercent),
+            (String(localized: "Y Offset"), -1...1, 0, \.offsetY, Self.signedPercent),
         ]
         for (name, range, defaultValue, valuePath, format) in sliders {
             addSlider(
@@ -1850,7 +1859,7 @@ final class AdjustmentsPanelViewController: NSViewController {
             )
         }
 
-        let constrain = NSButton(checkboxWithTitle: "Constrain Crop", target: nil, action: nil)
+        let constrain = NSButton(checkboxWithTitle: String(localized: "Constrain Crop"), target: nil, action: nil)
         constrain.setAccessibilityIdentifier("transformConstrainCrop")
         let constrainTarget = ActionTarget { [weak self] button in
             self?.change(title, isFinal: true) { $0.transform.constrainCrop = (button as! NSButton).state == .on }
@@ -1867,16 +1876,16 @@ final class AdjustmentsPanelViewController: NSViewController {
 
     /// Camera calibration: primaries' hue and saturation, and the shadow tint.
     private func buildCalibration() {
-        let title = "Calibration"
+        let title = String(localized: "Calibration")
         let section = addSection(
             title, symbol: "slider.horizontal.below.rectangle", keyPath: \.calibration, enabled: \.isEnabled,
             defaultValue: .init(), isApplied: { $0.calibration.isActive }
         )
         let sliders: [(String, WritableKeyPath<Adjustments.Calibration, Double>)] = [
-            ("Shadows Tint", \.shadowTint),
-            ("Red Hue", \.redHue), ("Red Saturation", \.redSaturation),
-            ("Green Hue", \.greenHue), ("Green Saturation", \.greenSaturation),
-            ("Blue Hue", \.blueHue), ("Blue Saturation", \.blueSaturation),
+            (String(localized: "Shadows Tint"), \.shadowTint),
+            (String(localized: "Red Hue"), \.redHue), (String(localized: "Red Saturation"), \.redSaturation),
+            (String(localized: "Green Hue"), \.greenHue), (String(localized: "Green Saturation"), \.greenSaturation),
+            (String(localized: "Blue Hue"), \.blueHue), (String(localized: "Blue Saturation"), \.blueSaturation),
         ]
         for (name, valuePath) in sliders {
             addSlider(
@@ -1889,7 +1898,7 @@ final class AdjustmentsPanelViewController: NSViewController {
     /// Applies Upright ▸ Level's measured rotation (degrees) as one undoable edit.
     func applyUprightLevel(rotation: Double) {
         guard isEditingEnabled else { return }
-        change("Transform", isFinal: true) {
+        change(String(localized: "Transform"), isFinal: true) {
             $0.transform.rotate = (rotation * 10).rounded() / 10
             $0.transform.upright = .level
             $0.transform.isEnabled = true
@@ -1899,12 +1908,12 @@ final class AdjustmentsPanelViewController: NSViewController {
 
     /// Grain (and, later, other finishing effects).
     private func buildEffects() {
-        let title = "Effects"
+        let title = String(localized: "Effects")
         let section = addSection(
             title, symbol: "sparkles", keyPath: \.effects, enabled: \.isEnabled, defaultValue: .init(),
             isApplied: { $0.effects.isActive }
         )
-        addSlider(to: section, title, "Grain Amount", keyPath: \.effects, enabled: \.isEnabled, range: 0...1,
+        addSlider(to: section, title, String(localized: "Grain Amount"), keyPath: \.effects, enabled: \.isEnabled, range: 0...1,
                   format: Self.percent,
                   get: { $0.effects.grain },
                   set: { adjustments, value in
@@ -1912,10 +1921,10 @@ final class AdjustmentsPanelViewController: NSViewController {
                       // The first grain gives the photo its own pattern.
                       if value > 0, adjustments.effects.grainSeed == 0 { adjustments.effects.grainSeed = Int.random(in: 1...1_000_000) }
                   })
-        addSlider(to: section, title, "Grain Size", keyPath: \.effects, enabled: \.isEnabled, range: 0...1,
+        addSlider(to: section, title, String(localized: "Grain Size"), keyPath: \.effects, enabled: \.isEnabled, range: 0...1,
                   defaultValue: 0.25, format: Self.percent,
                   get: { $0.effects.grainSize }, set: { $0.effects.grainSize = $1 })
-        addSlider(to: section, title, "Grain Roughness", keyPath: \.effects, enabled: \.isEnabled, range: 0...1,
+        addSlider(to: section, title, String(localized: "Grain Roughness"), keyPath: \.effects, enabled: \.isEnabled, range: 0...1,
                   defaultValue: 0.5, format: Self.percent,
                   get: { $0.effects.grainRoughness }, set: { $0.effects.grainRoughness = $1 })
     }

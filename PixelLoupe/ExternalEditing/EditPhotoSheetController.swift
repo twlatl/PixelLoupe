@@ -27,8 +27,9 @@ final class EditPhotoSheetModel {
     }
 
     var title: String {
-        if choosesApplication { return "Open in Other Application" }
-        return "Edit Photo with \(settings.applicationName ?? "External Editor")"
+        if choosesApplication { return String(localized: "Open in Other Application") }
+        let editor = settings.applicationName ?? String(localized: "External Editor")
+        return String(localized: "Edit Photo with \(editor)")
     }
 
     var canEdit: Bool { settings.applicationPath != nil }
@@ -127,7 +128,7 @@ struct EditPhotoSheetView: View {
                 Button("Cancel", role: .cancel) { finish(false) }
                     .keyboardShortcut(.cancelAction)
                     .accessibilityIdentifier("editCancelButton")
-                Button(model.choosesApplication ? "Open" : "Edit") { finish(true) }
+                Button(model.choosesApplication ? String(localized: "Open") : String(localized: "Edit")) { finish(true) }
                     .keyboardShortcut(.defaultAction)
                     .disabled(!model.canEdit)
                     .accessibilityIdentifier("editButton")

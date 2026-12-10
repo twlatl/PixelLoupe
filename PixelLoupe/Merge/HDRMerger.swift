@@ -12,10 +12,10 @@ nonisolated struct HDRMergeOptions: Codable, Equatable, Sendable {
 
         var title: String {
             switch self {
-            case .none: "None"
-            case .low: "Low"
-            case .medium: "Medium"
-            case .high: "High"
+            case .none: String(localized: "None")
+            case .low: String(localized: "Low")
+            case .medium: String(localized: "Medium")
+            case .high: String(localized: "High")
             }
         }
 
@@ -168,7 +168,7 @@ nonisolated final class HDRMerger {
 
         let spread = (frames.last?.gain ?? 1) / (frames.first?.gain ?? 1)
         warning = spread < pow(2, 0.3)
-            ? "These photos have about the same exposure, so merging them adds little dynamic range."
+            ? String(localized: "These photos have about the same exposure, so merging them adds little dynamic range.")
             : nil
 
         let referenceFilter = frames[referenceIndex].filter

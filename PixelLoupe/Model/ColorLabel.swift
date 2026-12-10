@@ -9,7 +9,8 @@ nonisolated enum ColorLabel: Int16, CaseIterable, Codable, Sendable {
     /// The five colors, without "none".
     static var colors: [ColorLabel] { allCases.filter { $0 != .none } }
 
-    var title: String {
+    /// The English name, which smart-collection rules and presets store. Don't localize it.
+    var storedName: String {
         switch self {
         case .none: "None"
         case .red: "Red"
@@ -17,6 +18,18 @@ nonisolated enum ColorLabel: Int16, CaseIterable, Codable, Sendable {
         case .green: "Green"
         case .blue: "Blue"
         case .purple: "Purple"
+        }
+    }
+
+    /// The name shown to the user.
+    var title: String {
+        switch self {
+        case .none: String(localized: "None")
+        case .red: String(localized: "Red")
+        case .yellow: String(localized: "Yellow")
+        case .green: String(localized: "Green")
+        case .blue: String(localized: "Blue")
+        case .purple: String(localized: "Purple")
         }
     }
 
@@ -32,12 +45,12 @@ nonisolated enum ColorLabel: Int16, CaseIterable, Codable, Sendable {
     }
 
     /// How smart-collection rules store the label.
-    var ruleValue: String { title.lowercased() }
+    var ruleValue: String { storedName.lowercased() }
 
     /// The label for a name as Lightroom stores it (`Red`), ignoring case and spaces.
     init?(name: String) {
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        guard let match = Self.allCases.first(where: { $0 != .none && $0.title.lowercased() == trimmed }) else { return nil }
+        guard let match = Self.allCases.first(where: { $0 != .none && $0.storedName.lowercased() == trimmed }) else { return nil }
         self = match
     }
 

@@ -19,37 +19,37 @@ nonisolated struct SmartCollectionRules: Codable, Equatable, Sendable {
 
         var title: String {
             switch self {
-            case .rating: "Rating"
-            case .flag: "Pick Flag"
-            case .keywords: "Keywords"
-            case .camera: "Camera"
-            case .lens: "Lens"
-            case .captureDate: "Capture Date"
-            case .importDate: "Import Date"
-            case .editDate: "Edit Date"
-            case .fileName: "File Name"
-            case .fileType: "File Type"
-            case .folder: "Folder"
-            case .edited: "Has Adjustments"
-            case .importedWithDifferences: "Imported with Differences"
-            case .labelColor: "Label Color"
-            case .labelText: "Label Text"
-            case .isoSpeed: "ISO Speed"
-            case .focalLength: "Focal Length"
-            case .aperture: "Aperture"
-            case .shutterSpeed: "Shutter Speed"
-            case .hasGPS: "Has GPS"
-            case .cropped: "Cropped"
-            case .blackAndWhite: "Black & White"
-            case .title: "Title"
-            case .caption: "Caption"
-            case .creator: "Creator"
-            case .copyright: "Copyright"
-            case .anyText: "Any Searchable Text"
-            case .collection: "Collection"
-            case .virtualCopy: "Is Virtual Copy"
-            case .copyName: "Copy Name"
-            case .person: "Person"
+            case .rating: String(localized: "Rating")
+            case .flag: String(localized: "Pick Flag")
+            case .keywords: String(localized: "Keywords")
+            case .camera: String(localized: "Camera")
+            case .lens: String(localized: "Lens")
+            case .captureDate: String(localized: "Capture Date")
+            case .importDate: String(localized: "Import Date")
+            case .editDate: String(localized: "Edit Date")
+            case .fileName: String(localized: "File Name")
+            case .fileType: String(localized: "File Type")
+            case .folder: String(localized: "Folder")
+            case .edited: String(localized: "Has Adjustments")
+            case .importedWithDifferences: String(localized: "Imported with Differences")
+            case .labelColor: String(localized: "Label Color")
+            case .labelText: String(localized: "Label Text")
+            case .isoSpeed: String(localized: "ISO Speed")
+            case .focalLength: String(localized: "Focal Length")
+            case .aperture: String(localized: "Aperture")
+            case .shutterSpeed: String(localized: "Shutter Speed")
+            case .hasGPS: String(localized: "Has GPS")
+            case .cropped: String(localized: "Cropped")
+            case .blackAndWhite: String(localized: "Black & White")
+            case .title: String(localized: "Title")
+            case .caption: String(localized: "Caption")
+            case .creator: String(localized: "Creator")
+            case .copyright: String(localized: "Copyright")
+            case .anyText: String(localized: "Any Searchable Text")
+            case .collection: String(localized: "Collection")
+            case .virtualCopy: String(localized: "Is Virtual Copy")
+            case .copyName: String(localized: "Copy Name")
+            case .person: String(localized: "Person")
             }
         }
 
@@ -96,24 +96,24 @@ nonisolated struct SmartCollectionRules: Codable, Equatable, Sendable {
 
         func title(for field: Field) -> String {
             switch self {
-            case .is: "is"
-            case .isNot: "is not"
-            case .greaterThan: "is greater than"
-            case .lessThan: "is less than"
-            case .atLeast: "is greater than or equal to"
-            case .atMost: "is less than or equal to"
-            case .inRange: "is in range"
-            case .contains: "contains"
-            case .containsAll: "contains all"
-            case .doesNotContain: "doesn't contain"
-            case .startsWith: "starts with"
-            case .endsWith: "ends with"
-            case .isEmpty: field == .keywords ? "are empty" : "is empty"
-            case .isNotEmpty: field == .keywords ? "aren't empty" : "isn't empty"
-            case .isAfter: "is after"
-            case .isBefore: "is before"
-            case .inTheLast: "is in the last"
-            case .notInTheLast: "is not in the last"
+            case .is: String(localized: "is")
+            case .isNot: String(localized: "is not")
+            case .greaterThan: String(localized: "is greater than")
+            case .lessThan: String(localized: "is less than")
+            case .atLeast: String(localized: "is greater than or equal to")
+            case .atMost: String(localized: "is less than or equal to")
+            case .inRange: String(localized: "is in range")
+            case .contains: String(localized: "contains")
+            case .containsAll: String(localized: "contains all")
+            case .doesNotContain: String(localized: "doesn't contain")
+            case .startsWith: String(localized: "starts with")
+            case .endsWith: String(localized: "ends with")
+            case .isEmpty: field == .keywords ? String(localized: "are empty") : String(localized: "is empty")
+            case .isNotEmpty: field == .keywords ? String(localized: "aren't empty") : String(localized: "isn't empty")
+            case .isAfter: String(localized: "is after")
+            case .isBefore: String(localized: "is before")
+            case .inTheLast: String(localized: "is in the last")
+            case .notInTheLast: String(localized: "is not in the last")
             }
         }
 

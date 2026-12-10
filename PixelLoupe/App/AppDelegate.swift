@@ -137,12 +137,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// "Are you sure you want to quit?": Quit is the default button (Return), Cancel is Escape.
     static func quitAlert() -> NSAlert {
         let alert = NSAlert()
-        alert.messageText = "Are you sure you want to quit?"
-        alert.informativeText = "You can turn this off in Settings ▸ General."
-        alert.addButton(withTitle: "Quit")
-        alert.addButton(withTitle: "Cancel")
+        alert.messageText = String(localized: "Are you sure you want to quit?")
+        alert.informativeText = String(localized: "You can turn this off in Settings ▸ General.")
+        alert.addButton(withTitle: String(localized: "Quit"))
+        alert.addButton(withTitle: String(localized: "Cancel"))
         alert.showsSuppressionButton = true
-        alert.suppressionButton?.title = "Don’t ask again"
+        alert.suppressionButton?.title = String(localized: "Don’t ask again")
         return alert
     }
 
@@ -248,7 +248,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     @objc func openCatalogDocument(_ sender: Any?) {
         let panel = NSOpenPanel()
-        panel.title = "Open Catalog"
+        panel.title = String(localized: "Open Catalog")
         panel.allowedContentTypes = UTType.catalogTypes
         panel.canChooseDirectories = false
         panel.allowsMultipleSelection = false

@@ -11,9 +11,9 @@ final class RemovePanelViewController: NSViewController {
 
         var title: String {
             switch self {
-            case .remove: "Remove"
-            case .heal: "Heal"
-            case .clone: "Clone"
+            case .remove: String(localized: "Remove")
+            case .heal: String(localized: "Heal")
+            case .clone: String(localized: "Clone")
             }
         }
 
@@ -40,9 +40,9 @@ final class RemovePanelViewController: NSViewController {
 
         var title: String {
             switch self {
-            case .always: "Always"
-            case .selected: "Selected"
-            case .never: "Never"
+            case .always: String(localized: "Always")
+            case .selected: String(localized: "Selected")
+            case .never: String(localized: "Never")
             }
         }
     }
@@ -95,10 +95,10 @@ final class RemovePanelViewController: NSViewController {
     private let modePicker = NSSegmentedControl()
     private var sizeRow: SliderRow!
     private var featherRow: SliderRow!
-    private let generativeCheckbox = NSButton(checkboxWithTitle: "Use generative AI", target: nil, action: nil)
+    private let generativeCheckbox = NSButton(checkboxWithTitle: String(localized: "Use generative AI"), target: nil, action: nil)
     private let generativeStatus = NSTextField(wrappingLabelWithString: "")
-    private let downloadButton = NSButton(title: "Download Model", target: nil, action: nil)
-    private let detectCheckbox = NSButton(checkboxWithTitle: "Detect objects", target: nil, action: nil)
+    private let downloadButton = NSButton(title: String(localized: "Download Model"), target: nil, action: nil)
+    private let detectCheckbox = NSButton(checkboxWithTitle: String(localized: "Detect objects"), target: nil, action: nil)
     private let removeOptions = NSStackView()
     private let blemishSwitch = NSSwitch()
     private let blemishStatus = NSTextField(wrappingLabelWithString: "")
@@ -107,16 +107,16 @@ final class RemovePanelViewController: NSViewController {
     private let blemishGroup = HoverStackView()
     private(set) var blemishRemoval = PhotoAdjustments.BlemishRemoval()
     private let card = CardView()
-    private let cardTitle = NSTextField(labelWithString: "Selected")
+    private let cardTitle = NSTextField(labelWithString: String(localized: "Selected"))
     private let cardDelete = NSButton()
     private let pendingRows = NSStackView()
-    private let maskPicker = NSSegmentedControl(labels: ["Add", "Subtract"], trackingMode: .selectOne, target: nil, action: nil)
-    private let detectingLabel = NSTextField(labelWithString: "Detecting objects…")
+    private let maskPicker = NSSegmentedControl(labels: [String(localized: "Add"), String(localized: "Subtract")], trackingMode: .selectOne, target: nil, action: nil)
+    private let detectingLabel = NSTextField(labelWithString: String(localized: "Detecting objects…"))
     private let spotRows = NSStackView()
     private let fillPopUp = NSPopUpButton(frame: .zero, pullsDown: false)
     private var opacityRow: SliderRow!
-    private let refreshButton = NSButton(title: "Refresh", target: nil, action: nil)
-    private let sourceHint = NSTextField(wrappingLabelWithString: "⌘-drag on the photo to choose a source of its own.")
+    private let refreshButton = NSButton(title: String(localized: "Refresh"), target: nil, action: nil)
+    private let sourceHint = NSTextField(wrappingLabelWithString: String(localized: "⌘-drag on the photo to choose a source of its own."))
     private let overlayPopUp = NSPopUpButton(frame: .zero, pullsDown: false)
     private let hint = NSTextField(wrappingLabelWithString: "")
     private var actionTargets: [ActionTarget] = []
@@ -162,7 +162,7 @@ final class RemovePanelViewController: NSViewController {
     }
 
     override func loadView() {
-        let title = NSTextField(labelWithString: "REMOVE")
+        let title = NSTextField(labelWithString: String(localized: "REMOVE"))
         title.font = .systemFont(ofSize: 13, weight: .semibold)
         title.textColor = .secondaryLabelColor
 
@@ -175,19 +175,19 @@ final class RemovePanelViewController: NSViewController {
             modePicker.setToolTip(mode.title, forSegment: mode.rawValue)
             modePicker.setWidth(36, forSegment: mode.rawValue)
         }
-        modePicker.setAccessibilityLabel("Mode")
+        modePicker.setAccessibilityLabel(String(localized: "Mode"))
         modePicker.setAccessibilityIdentifier("removeMode")
         target({ [weak self] control in
             guard let self, let mode = Mode(rawValue: (control as! NSSegmentedControl).selectedSegment) else { return }
             setMode(mode)
             onModeChange?(mode)
         }, for: modePicker)
-        let modeRow = NSStackView(views: [small(NSTextField(labelWithString: "Mode:")), modePicker])
+        let modeRow = NSStackView(views: [small(NSTextField(labelWithString: String(localized: "Mode:"))), modePicker])
 
-        sizeRow = SliderRow(title: "Size", range: Self.sizeRange, defaultValue: 0.02, format: { String(format: "%.0f", $0 * 1000) }, scale: .logarithmic(Self.sizeRange))
+        sizeRow = SliderRow(title: String(localized: "Size"), range: Self.sizeRange, defaultValue: 0.02, format: { String(format: "%.0f", $0 * 1000) }, scale: .logarithmic(Self.sizeRange))
         sizeRow.slider.setAccessibilityIdentifier("slider.Remove.Size")
         sizeRow.onChange = { [weak self] value, _ in self?.setBrushSize(value) }
-        featherRow = SliderRow(title: "Feather", range: 0...1, defaultValue: 0, format: { String(format: "%.0f", $0 * 100) })
+        featherRow = SliderRow(title: String(localized: "Feather"), range: 0...1, defaultValue: 0, format: { String(format: "%.0f", $0 * 100) })
         featherRow.slider.setAccessibilityIdentifier("slider.Remove.Feather")
         featherRow.onChange = { [weak self] value, _ in
             guard let self else { return }
@@ -201,7 +201,7 @@ final class RemovePanelViewController: NSViewController {
             checkbox.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
             checkbox.setAccessibilityIdentifier(identifier)
         }
-        generativeCheckbox.toolTip = "Fill with an on-device generative model instead of the photo's own patches"
+        generativeCheckbox.toolTip = String(localized: "Fill with an on-device generative model instead of the photo's own patches")
         target({ [weak self] control in
             guard let self else { return }
             usesGenerativeAI = (control as! NSButton).state == .on
@@ -209,7 +209,7 @@ final class RemovePanelViewController: NSViewController {
             if usesGenerativeAI { model.download() }
             refresh()
         }, for: generativeCheckbox)
-        detectCheckbox.toolTip = "Paint roughly around something to select it"
+        detectCheckbox.toolTip = String(localized: "Paint roughly around something to select it")
         target({ [weak self] control in
             guard let self else { return }
             detectsObjects = (control as! NSButton).state == .on
@@ -230,7 +230,7 @@ final class RemovePanelViewController: NSViewController {
         overlayPopUp.controlSize = .small
         overlayPopUp.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
         overlayPopUp.addItems(withTitles: ToolOverlay.allCases.map(\.title))
-        overlayPopUp.setAccessibilityLabel("Tool Overlay")
+        overlayPopUp.setAccessibilityLabel(String(localized: "Tool Overlay"))
         overlayPopUp.setAccessibilityIdentifier("removeToolOverlay")
         target({ [weak self] control in
             guard let self, let overlay = ToolOverlay(rawValue: (control as! NSPopUpButton).indexOfSelectedItem) else { return }
@@ -238,11 +238,11 @@ final class RemovePanelViewController: NSViewController {
             defaults.set(overlay.rawValue, forKey: Self.overlayKey)
             onToolOverlayChange?(overlay)
         }, for: overlayPopUp)
-        let overlayRow = NSStackView(views: [small(NSTextField(labelWithString: "Tool Overlay:")), overlayPopUp])
+        let overlayRow = NSStackView(views: [small(NSTextField(labelWithString: String(localized: "Tool Overlay:"))), overlayPopUp])
 
-        let reset = NSButton(title: "Reset", target: nil, action: nil)
-        let close = NSButton(title: "Close", target: nil, action: nil)
-        for (button, identifier, tip) in [(reset, "removeReset", "Remove every spot and turn off Blemish Removal"), (close, "removeClose", "Close the Remove tool")] {
+        let reset = NSButton(title: String(localized: "Reset"), target: nil, action: nil)
+        let close = NSButton(title: String(localized: "Close"), target: nil, action: nil)
+        for (button, identifier, tip) in [(reset, "removeReset", String(localized: "Remove every spot and turn off Blemish Removal")), (close, "removeClose", String(localized: "Close the Remove tool"))] {
             button.controlSize = .small
             button.bezelStyle = .rounded
             button.setAccessibilityIdentifier(identifier)
@@ -288,15 +288,15 @@ final class RemovePanelViewController: NSViewController {
 
     /// Blemish Removal: its title and Apply switch, and what it found.
     private func buildBlemishRemoval() {
-        let title = NSTextField(labelWithString: "BLEMISH REMOVAL")
+        let title = NSTextField(labelWithString: String(localized: "BLEMISH REMOVAL"))
         title.font = .systemFont(ofSize: 13, weight: .semibold)
         title.textColor = .secondaryLabelColor
-        title.setAccessibilityLabel("Blemish Removal")
-        let apply = small(NSTextField(labelWithString: "Apply"))
+        title.setAccessibilityLabel(String(localized: "Blemish Removal"))
+        let apply = small(NSTextField(labelWithString: String(localized: "Apply")))
         blemishSwitch.controlSize = .mini
-        blemishSwitch.setAccessibilityLabel("Apply Blemish Removal")
+        blemishSwitch.setAccessibilityLabel(String(localized: "Apply Blemish Removal"))
         blemishSwitch.setAccessibilityIdentifier("removeBlemishApply")
-        blemishSwitch.toolTip = "Find blemishes on skin and remove them"
+        blemishSwitch.toolTip = String(localized: "Find blemishes on skin and remove them")
         target({ [weak self] control in
             self?.onBlemishApply?((control as! NSSwitch).state == .on)
         }, for: blemishSwitch)
@@ -305,17 +305,17 @@ final class RemovePanelViewController: NSViewController {
 
         // The sliders, 0…100 on screen. Defaults are the setting's own (50 and 0), so double-click resets to them.
         let initial = PhotoAdjustments.BlemishRemoval()
-        blemishesRow = SliderRow(title: "Blemishes", range: 0...1, defaultValue: initial.blemishes, format: { String(format: "%.0f", $0 * 100) })
+        blemishesRow = SliderRow(title: String(localized: "Blemishes"), range: 0...1, defaultValue: initial.blemishes, format: { String(format: "%.0f", $0 * 100) })
         blemishesRow.slider.setAccessibilityIdentifier("slider.Remove.Blemishes")
-        blemishesRow.toolTip = "Higher removes more of what was found as blemishes"
+        blemishesRow.toolTip = String(localized: "Higher removes more of what was found as blemishes")
         blemishesRow.onChange = { [weak self] value, isFinal in
-            self?.changeBlemishRemoval("Blemishes", isFinal: isFinal) { $0.blemishes = value }
+            self?.changeBlemishRemoval(String(localized: "Blemishes"), isFinal: isFinal) { $0.blemishes = value }
         }
-        naturalMarksRow = SliderRow(title: "Natural Marks", range: 0...1, defaultValue: initial.naturalMarks, format: { String(format: "%.0f", $0 * 100) })
+        naturalMarksRow = SliderRow(title: String(localized: "Natural Marks"), range: 0...1, defaultValue: initial.naturalMarks, format: { String(format: "%.0f", $0 * 100) })
         naturalMarksRow.slider.setAccessibilityIdentifier("slider.Remove.NaturalMarks")
-        naturalMarksRow.toolTip = "Higher also removes freckles, moles and birthmarks"
+        naturalMarksRow.toolTip = String(localized: "Higher also removes freckles, moles and birthmarks")
         naturalMarksRow.onChange = { [weak self] value, isFinal in
-            self?.changeBlemishRemoval("Natural Marks", isFinal: isFinal) { $0.naturalMarks = value }
+            self?.changeBlemishRemoval(String(localized: "Natural Marks"), isFinal: isFinal) { $0.naturalMarks = value }
         }
 
         _ = small(blemishStatus)
@@ -364,9 +364,9 @@ final class RemovePanelViewController: NSViewController {
         card.setAccessibilityIdentifier("removeSelectedCard")
 
         cardTitle.font = .systemFont(ofSize: NSFont.systemFontSize, weight: .semibold)
-        cardDelete.image = NSImage(systemSymbolName: "trash", accessibilityDescription: "Delete Spot")
+        cardDelete.image = NSImage(systemSymbolName: "trash", accessibilityDescription: String(localized: "Delete Spot"))
         cardDelete.isBordered = false
-        cardDelete.toolTip = "Delete the spot (Delete)"
+        cardDelete.toolTip = String(localized: "Delete the spot (Delete)")
         cardDelete.setAccessibilityIdentifier("removeDeleteSpot")
         target({ [weak self] _ in self?.onDeleteSelected?() }, for: cardDelete)
         let header = NSStackView(views: [cardTitle, NSView(), cardDelete])
@@ -375,17 +375,17 @@ final class RemovePanelViewController: NSViewController {
         maskPicker.controlSize = .small
         maskPicker.setImage(NSImage(systemSymbolName: "plus", accessibilityDescription: nil), forSegment: 0)
         maskPicker.setImage(NSImage(systemSymbolName: "minus", accessibilityDescription: nil), forSegment: 1)
-        maskPicker.setAccessibilityLabel("Mask")
+        maskPicker.setAccessibilityLabel(String(localized: "Mask"))
         maskPicker.setAccessibilityIdentifier("removeMaskMode")
         target({ [weak self] control in
             guard let self else { return }
             subtracts = ((control as! NSSegmentedControl).selectedSegment == 1) != isOptionDown
             onSubtractChange?(subtracts)
         }, for: maskPicker)
-        let maskRow = NSStackView(views: [small(NSTextField(labelWithString: "Mask:")), maskPicker])
+        let maskRow = NSStackView(views: [small(NSTextField(labelWithString: String(localized: "Mask:"))), maskPicker])
         _ = small(detectingLabel)
-        let cancel = NSButton(title: "Cancel", target: nil, action: nil)
-        let remove = NSButton(title: "Remove", target: nil, action: nil)
+        let cancel = NSButton(title: String(localized: "Cancel"), target: nil, action: nil)
+        let remove = NSButton(title: String(localized: "Remove"), target: nil, action: nil)
         cancel.controlSize = .small
         remove.controlSize = .small
         remove.bezelColor = Accent.color
@@ -405,30 +405,30 @@ final class RemovePanelViewController: NSViewController {
         fillPopUp.controlSize = .small
         fillPopUp.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
         fillPopUp.addItems(withTitles: Mode.allCases.map(\.title))
-        fillPopUp.setAccessibilityLabel("Fill")
+        fillPopUp.setAccessibilityLabel(String(localized: "Fill"))
         fillPopUp.setAccessibilityIdentifier("removeFill")
         target({ [weak self] control in
             guard let self, var spot = selected, let mode = Mode(rawValue: (control as! NSPopUpButton).indexOfSelectedItem) else { return }
             spot.kind = mode.kind
-            onEditSelected?(spot, true, "Spot Fill")
+            onEditSelected?(spot, true, String(localized: "Spot Fill"))
         }, for: fillPopUp)
-        let fillRow = NSStackView(views: [small(NSTextField(labelWithString: "Fill:")), fillPopUp])
-        opacityRow = SliderRow(title: "Opacity", range: 0...1, defaultValue: 1, format: { String(format: "%.0f", $0 * 100) })
+        let fillRow = NSStackView(views: [small(NSTextField(labelWithString: String(localized: "Fill:"))), fillPopUp])
+        opacityRow = SliderRow(title: String(localized: "Opacity"), range: 0...1, defaultValue: 1, format: { String(format: "%.0f", $0 * 100) })
         opacityRow.slider.setAccessibilityIdentifier("slider.Remove.Opacity")
         opacityRow.onChange = { [weak self] value, isFinal in
             guard let self, var spot = selected else { return }
             spot.opacity = value
-            onEditSelected?(spot, isFinal, "Spot Opacity")
+            onEditSelected?(spot, isFinal, String(localized: "Spot Opacity"))
         }
         refreshButton.image = NSImage(systemSymbolName: "arrow.clockwise", accessibilityDescription: nil)
         refreshButton.imagePosition = .imageLeading
         refreshButton.controlSize = .small
-        refreshButton.toolTip = "Fill the spot another way"
+        refreshButton.toolTip = String(localized: "Fill the spot another way")
         refreshButton.setAccessibilityIdentifier("removeRefresh")
         target({ [weak self] _ in
             guard let self, var spot = selected else { return }
             spot.seed = UInt64.random(in: 1...UInt64.max)
-            onEditSelected?(spot, true, "Refresh Spot")
+            onEditSelected?(spot, true, String(localized: "Refresh Spot"))
         }, for: refreshButton)
         _ = small(sourceHint)
         spotRows.orientation = .vertical
@@ -499,15 +499,15 @@ final class RemovePanelViewController: NSViewController {
         let modelState = model.state
         switch modelState {
         case .unavailable:
-            generativeStatus.stringValue = "The generative model isn't available in this version, so spots are filled from the photo."
+            generativeStatus.stringValue = String(localized: "The generative model isn't available in this version, so spots are filled from the photo.")
         case .notDownloaded:
-            generativeStatus.stringValue = "The generative model downloads the first time it's used."
+            generativeStatus.stringValue = String(localized: "The generative model downloads the first time it's used.")
         case .downloading(let progress):
-            generativeStatus.stringValue = "Downloading the generative model… \(Int(progress * 100))%. Spots are filled from the photo until it's ready."
+            generativeStatus.stringValue = String(localized: "Downloading the generative model… \(Int(progress * 100))%. Spots are filled from the photo until it's ready.")
         case .ready:
             generativeStatus.stringValue = ""
         case .failed(let message):
-            generativeStatus.stringValue = "The generative model couldn't be downloaded: \(message)"
+            generativeStatus.stringValue = String(localized: "The generative model couldn't be downloaded: \(message)")
         }
         generativeStatus.isHidden = !usesGenerativeAI || modelState == .ready
         downloadButton.isHidden = !usesGenerativeAI || !(modelState == .notDownloaded || { if case .failed = modelState { true } else { false } }())
@@ -529,22 +529,22 @@ final class RemovePanelViewController: NSViewController {
         maskPicker.selectedSegment = subtracts != isOptionDown ? 1 : 0
         maskPicker.isEnabled = pending != .detecting
         if let spot = selected, pending == nil {
-            cardTitle.stringValue = "Selected"
+            cardTitle.stringValue = String(localized: "Selected")
             fillPopUp.selectItem(at: spot.kind == .remove ? 0 : spot.kind == .heal ? 1 : 2)
             opacityRow.value = spot.opacity
             refreshButton.isHidden = !spot.isFilled
             sourceHint.isHidden = spot.kind != .remove || spot.area == nil
         } else {
-            cardTitle.stringValue = "Selected"
+            cardTitle.stringValue = String(localized: "Selected")
         }
 
         hint.stringValue = switch mode {
-        case .remove where pending != nil: "Paint to add to the area (or subtract with Subtract; Option paints the other way), then click Remove (Return). Esc cancels."
+        case .remove where pending != nil: String(localized: "Paint to add to the area (or subtract with Subtract; Option paints the other way), then click Remove (Return). Esc cancels.")
         case .remove: detectsObjects
-            ? "Paint roughly around something to select it. Scroll to resize the brush."
-            : "Paint over what to remove. Scroll to resize the brush."
-        case .heal: "Click or paint a spot. Heal copies from nearby and matches the colors around it."
-        case .clone: "Click or paint a spot. Clone copies from nearby as it is."
+            ? String(localized: "Paint roughly around something to select it. Scroll to resize the brush.")
+            : String(localized: "Paint over what to remove. Scroll to resize the brush.")
+        case .heal: String(localized: "Click or paint a spot. Heal copies from nearby and matches the colors around it.")
+        case .clone: String(localized: "Click or paint a spot. Clone copies from nearby as it is.")
         }
         setControlsEnabled(isEditingEnabled, in: view)
     }

@@ -19,11 +19,11 @@ nonisolated struct FilterPreset: Equatable, Codable, Sendable {
         exposure.modes = [.metadata]
         exposure.metadata = .init(columns: [.focalLength, .shutterSpeed, .aperture, .iso].map { .init(kind: $0) })
         return [
-            FilterPreset(name: "Filters Off", criteria: .init()),
-            FilterPreset(name: "Default Columns", criteria: defaultColumns),
-            FilterPreset(name: "Exposure Info", criteria: exposure),
-            FilterPreset(name: "Flagged", criteria: flagged),
-            FilterPreset(name: "Rated", criteria: rated),
+            FilterPreset(name: String(localized: "Filters Off"), criteria: .init()),
+            FilterPreset(name: String(localized: "Default Columns"), criteria: defaultColumns),
+            FilterPreset(name: String(localized: "Exposure Info"), criteria: exposure),
+            FilterPreset(name: String(localized: "Flagged"), criteria: flagged),
+            FilterPreset(name: String(localized: "Rated"), criteria: rated),
         ]
     }()
 }

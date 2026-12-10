@@ -12,7 +12,7 @@ final class AdjustmentSectionView: NSView {
     let title: String
     private let disclosureButton = NSButton()
     private let resetButton = NSButton()
-    private let autoButton = NSButton(title: "AUTO", target: nil, action: nil)
+    private let autoButton = NSButton(title: String(localized: "AUTO"), target: nil, action: nil)
     private let toggleButton = NSButton()
     private let separator = NSBox()
     private var header: NSStackView?
@@ -50,7 +50,7 @@ final class AdjustmentSectionView: NSView {
         disclosureButton.title = ""
         disclosureButton.target = self
         disclosureButton.action = #selector(toggleExpanded(_:))
-        disclosureButton.setAccessibilityLabel("Show \(title) options")
+        disclosureButton.setAccessibilityLabel(String(localized: "Show \(title) options"))
 
         let icon = NSImageView(image: Self.symbol(symbolName, fallback: "slider.horizontal.3"))
         icon.symbolConfiguration = .init(pointSize: 15, weight: .regular)
@@ -62,17 +62,17 @@ final class AdjustmentSectionView: NSView {
         titleButton.contentTintColor = .labelColor
         titleButton.setAccessibilityIdentifier("adjustSectionTitle.\(title)")
 
-        resetButton.image = NSImage(systemSymbolName: "arrow.uturn.backward", accessibilityDescription: "Reset \(title)")
+        resetButton.image = NSImage(systemSymbolName: "arrow.uturn.backward", accessibilityDescription: String(localized: "Reset \(title)"))
         resetButton.isBordered = false
         resetButton.contentTintColor = .secondaryLabelColor
-        resetButton.toolTip = "Reset \(title)"
+        resetButton.toolTip = String(localized: "Reset \(title)")
         resetButton.target = self
         resetButton.action = #selector(reset(_:))
 
         autoButton.bezelStyle = .push
         autoButton.controlSize = .mini
         autoButton.font = .systemFont(ofSize: 9, weight: .semibold)
-        autoButton.toolTip = "Automatically adjust \(title)"
+        autoButton.toolTip = String(localized: "Automatically adjust \(title)")
         autoButton.target = self
         autoButton.action = #selector(auto(_:))
         autoButton.isHidden = !hasAuto
@@ -154,11 +154,11 @@ final class AdjustmentSectionView: NSView {
         resetButton.isHidden = !isModified
         toggleButton.image = NSImage(
             systemSymbolName: isApplied ? "checkmark.circle.fill" : "circle",
-            accessibilityDescription: isApplied ? "\(title) on" : "\(title) off"
+            accessibilityDescription: isApplied ? String(localized: "\(title) on") : String(localized: "\(title) off")
         )
         toggleButton.contentTintColor = isApplied ? Accent.color : .tertiaryLabelColor
-        toggleButton.toolTip = isApplied ? "Turn off \(title)" : "Turn on \(title)"
-        toggleButton.setAccessibilityValue(isApplied ? "on" : "off")
+        toggleButton.toolTip = isApplied ? String(localized: "Turn off \(title)") : String(localized: "Turn on \(title)")
+        toggleButton.setAccessibilityValue(isApplied ? String(localized: "on") : String(localized: "off"))
     }
 
     private func updateExpansion() {
