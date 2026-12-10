@@ -14,9 +14,9 @@ nonisolated struct FocusStackOptions: Codable, Equatable, Sendable {
 
         var title: String {
             switch self {
-            case .weightedAverage: "Weighted Average"
-            case .depthMap: "Depth Map"
-            case .pyramid: "Pyramid"
+            case .weightedAverage: String(localized: "Weighted Average")
+            case .depthMap: String(localized: "Depth Map")
+            case .pyramid: String(localized: "Pyramid")
             }
         }
     }
@@ -72,8 +72,8 @@ nonisolated enum FocusStackError: LocalizedError, Equatable {
 
     var errorDescription: String? {
         switch self {
-        case .mixedKinds: "A focus stack can’t mix RAW photos with other kinds of photo."
-        case .tooFewAligned: "Fewer than two of the photos line up with each other."
+        case .mixedKinds: String(localized: "A focus stack can’t mix RAW photos with other kinds of photo.")
+        case .tooFewAligned: String(localized: "Fewer than two of the photos line up with each other.")
         }
     }
 }

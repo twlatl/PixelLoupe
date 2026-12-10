@@ -152,7 +152,7 @@ struct PhotoEditing {
 
     func setRating(_ rating: Int, for ids: [NSManagedObjectID]) {
         guard !photos(ids).isEmpty else { return }
-        edit(ids, actionName: "Set Rating") { $0.rating = Int16(rating.clamped(to: 0...5)) }
+        edit(ids, actionName: String(localized: "Set Rating")) { $0.rating = Int16(rating.clamped(to: 0...5)) }
         announce(.rating(rating.clamped(to: 0...5)))
     }
 
@@ -161,7 +161,7 @@ struct PhotoEditing {
     func adjustRating(by step: Int, for ids: [NSManagedObjectID]) {
         let current = photos(ids)
         guard let first = current.first else { return }
-        edit(ids, actionName: step > 0 ? "Increase Rating" : "Decrease Rating") {
+        edit(ids, actionName: step > 0 ? String(localized: "Increase Rating") : String(localized: "Decrease Rating")) {
             $0.rating = Int16((Int($0.rating) + step).clamped(to: 0...5))
         }
         announce(.rating(Int(first.rating)))
@@ -169,10 +169,10 @@ struct PhotoEditing {
 
     func apply(_ change: PhotoAdjustments.OrientationChange, to ids: [NSManagedObjectID]) {
         let name = switch change {
-        case .rotateLeft: "Rotate Left"
-        case .rotateRight: "Rotate Right"
-        case .flipHorizontal: "Flip Horizontal"
-        case .flipVertical: "Flip Vertical"
+        case .rotateLeft: String(localized: "Rotate Left")
+        case .rotateRight: String(localized: "Rotate Right")
+        case .flipHorizontal: String(localized: "Flip Horizontal")
+        case .flipVertical: String(localized: "Flip Vertical")
         }
         edit(ids, actionName: name) { photo in
             var adjustments = photo.adjustments
@@ -184,7 +184,7 @@ struct PhotoEditing {
     /// Clears PixelLoupe's rotate/flip. With `rereadMetadata`, also re-reads the camera orientation
     /// and dimensions from the file.
     func resetOrientation(of ids: [NSManagedObjectID], rereadMetadata: Bool) {
-        edit(ids, actionName: rereadMetadata ? "Restore Orientation from Metadata" : "Reset to Camera Orientation") { photo in
+        edit(ids, actionName: rereadMetadata ? String(localized: "Restore Orientation from Metadata") : String(localized: "Reset to Camera Orientation")) { photo in
             var adjustments = photo.adjustments
             adjustments.resetOrientation()
             photo.adjustments = adjustments
@@ -202,7 +202,7 @@ struct PhotoEditing {
         let current = photos(ids)
         guard !current.isEmpty else { return }
         let target = toggling && current.allSatisfy({ $0.label == label }) ? ColorLabel.none : label
-        edit(ids, actionName: target == .none ? "Clear Color Label" : "Set Color Label to \(target.title)") { photo in
+        edit(ids, actionName: target == .none ? String(localized: "Clear Color Label") : String(localized: "Set Color Label to \(target.title)")) { photo in
             photo.label = target
             if target == .none { photo.labelText = nil }
         }
@@ -211,7 +211,7 @@ struct PhotoEditing {
 
     func setFlag(_ flag: PhotoFlag, for ids: [NSManagedObjectID]) {
         guard !photos(ids).isEmpty else { return }
-        edit(ids, actionName: "Set Flag") { $0.photoFlag = flag }
+        edit(ids, actionName: String(localized: "Set Flag")) { $0.photoFlag = flag }
         announce(.flag(flag))
     }
 }

@@ -8,7 +8,7 @@ final class FringePickerView: NSView {
     /// The pointer over the preview while picking.
     let cursor: NSCursor
 
-    init(label: String = "Pick a fringe color on the photo", identifier: String = "fringePicker", cursor: NSCursor = .crosshair) {
+    init(label: String = String(localized: "Pick a fringe color on the photo"), identifier: String = "fringePicker", cursor: NSCursor = .crosshair) {
         self.cursor = cursor
         super.init(frame: .zero)
         setAccessibilityElement(true)

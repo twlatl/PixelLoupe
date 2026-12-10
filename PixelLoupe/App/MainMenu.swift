@@ -183,21 +183,21 @@ enum MainMenu {
     /// away with the last settings, without the preview. HDR Panorama… has no shortcuts, as in Lightroom.
     /// Focus Stack… (⌃F, and ⌃⇧F with the last settings) is PixelLoupe's own: Lightroom has none.
     static func photoMergeItem() -> NSMenuItem {
-        let menu = NSMenu(title: "Photo Merge")
-        menu.addItem(item("HDR…", #selector(PixelLoupeActions.photoMergeHDR(_:)), "h", modifiers: .control))
-        let headlessHDR = item("HDR with Previous Settings", #selector(PixelLoupeActions.photoMergeHDRWithPreviousSettings(_:)),
+        let menu = NSMenu(title: String(localized: "Photo Merge"))
+        menu.addItem(item(String(localized: "HDR…"), #selector(PixelLoupeActions.photoMergeHDR(_:)), "h", modifiers: .control))
+        let headlessHDR = item(String(localized: "HDR with Previous Settings"), #selector(PixelLoupeActions.photoMergeHDRWithPreviousSettings(_:)),
                                "h", modifiers: [.control, .shift])
         headlessHDR.isAlternate = true
         menu.addItem(headlessHDR)
-        menu.addItem(item("Panorama…", #selector(PixelLoupeActions.photoMergePanorama(_:)), "m", modifiers: .control))
-        let headlessPanorama = item("Panorama with Previous Settings", #selector(PixelLoupeActions.photoMergePanoramaWithPreviousSettings(_:)),
+        menu.addItem(item(String(localized: "Panorama…"), #selector(PixelLoupeActions.photoMergePanorama(_:)), "m", modifiers: .control))
+        let headlessPanorama = item(String(localized: "Panorama with Previous Settings"), #selector(PixelLoupeActions.photoMergePanoramaWithPreviousSettings(_:)),
                                     "m", modifiers: [.control, .shift])
         headlessPanorama.isAlternate = true
         menu.addItem(headlessPanorama)
-        menu.addItem(item("HDR Panorama…", #selector(PixelLoupeActions.photoMergeHDRPanorama(_:))))
+        menu.addItem(item(String(localized: "HDR Panorama…"), #selector(PixelLoupeActions.photoMergeHDRPanorama(_:))))
         menu.addItem(.separator())
-        menu.addItem(item("Focus Stack…", #selector(PixelLoupeActions.photoMergeFocusStack(_:)), "f", modifiers: .control))
-        let headlessFocus = item("Focus Stack with Previous Settings", #selector(PixelLoupeActions.photoMergeFocusStackWithPreviousSettings(_:)),
+        menu.addItem(item(String(localized: "Focus Stack…"), #selector(PixelLoupeActions.photoMergeFocusStack(_:)), "f", modifiers: .control))
+        let headlessFocus = item(String(localized: "Focus Stack with Previous Settings"), #selector(PixelLoupeActions.photoMergeFocusStackWithPreviousSettings(_:)),
                                  "f", modifiers: [.control, .shift])
         headlessFocus.isAlternate = true
         menu.addItem(headlessFocus)
@@ -207,7 +207,7 @@ enum MainMenu {
     /// Photo ▸ Edit In, also in the grid's context menu: the editors from Settings ▸ External
     /// Editing, with Lightroom's ⌘E and ⌥⌘E. Rebuilt whenever it opens (see ``EditInMenu``).
     static func editInItem() -> NSMenuItem {
-        let menu = NSMenu(title: "Edit In")
+        let menu = NSMenu(title: String(localized: "Edit In"))
         EditInMenu.shared.menuNeedsUpdate(menu)
         menu.delegate = EditInMenu.shared
         return submenuItem(menu)
@@ -237,108 +237,108 @@ enum MainMenu {
 
     /// Help, which macOS gives its search field. ⌘/ is Lightroom's shortcut for its module shortcuts.
     private static func helpMenu() -> NSMenu {
-        let menu = NSMenu(title: "Help")
-        menu.addItem(item("Keyboard Shortcuts", #selector(PixelLoupeActions.showKeyboardShortcuts(_:)), "/"))
-        menu.addItem(item("Support PixelLoupe", #selector(PixelLoupeActions.openSupportPage(_:))))
+        let menu = NSMenu(title: String(localized: "Help"))
+        menu.addItem(item(String(localized: "Keyboard Shortcuts"), #selector(PixelLoupeActions.showKeyboardShortcuts(_:)), "/"))
+        menu.addItem(item(String(localized: "Support PixelLoupe"), #selector(PixelLoupeActions.openSupportPage(_:))))
         return menu
     }
 
     private static func appMenu() -> NSMenu {
-        let menu = NSMenu(title: "PixelLoupe")
-        menu.addItem(item("About PixelLoupe", #selector(PixelLoupeActions.showAbout(_:))))
-        menu.addItem(item("Check for Updates…", #selector(PixelLoupeActions.checkForUpdates(_:))))
+        let menu = NSMenu(title: String(localized: "PixelLoupe"))
+        menu.addItem(item(String(localized: "About PixelLoupe"), #selector(PixelLoupeActions.showAbout(_:))))
+        menu.addItem(item(String(localized: "Check for Updates…"), #selector(PixelLoupeActions.checkForUpdates(_:))))
         menu.addItem(.separator())
-        menu.addItem(item("Settings…", #selector(PixelLoupeActions.showSettings(_:)), ","))
-        menu.addItem(item("Catalog Settings…", #selector(PixelLoupeActions.showCatalogSettings(_:)), ",", modifiers: [.command, .option]))
-        menu.addItem(item("Edit Watermarks…", #selector(PixelLoupeActions.showWatermarkEditor(_:))))
+        menu.addItem(item(String(localized: "Settings…"), #selector(PixelLoupeActions.showSettings(_:)), ","))
+        menu.addItem(item(String(localized: "Catalog Settings…"), #selector(PixelLoupeActions.showCatalogSettings(_:)), ",", modifiers: [.command, .option]))
+        menu.addItem(item(String(localized: "Edit Watermarks…"), #selector(PixelLoupeActions.showWatermarkEditor(_:))))
         menu.addItem(.separator())
-        let services = NSMenu(title: "Services")
-        let servicesItem = NSMenuItem(title: "Services", action: nil, keyEquivalent: "")
+        let services = NSMenu(title: String(localized: "Services"))
+        let servicesItem = NSMenuItem(title: String(localized: "Services"), action: nil, keyEquivalent: "")
         servicesItem.submenu = services
         NSApp.servicesMenu = services
         menu.addItem(servicesItem)
         menu.addItem(.separator())
-        menu.addItem(item("Hide PixelLoupe", #selector(NSApplication.hide(_:)), "h"))
-        menu.addItem(item("Hide Others", #selector(NSApplication.hideOtherApplications(_:)), "h", modifiers: [.command, .option]))
-        menu.addItem(item("Show All", #selector(NSApplication.unhideAllApplications(_:))))
+        menu.addItem(item(String(localized: "Hide PixelLoupe"), #selector(NSApplication.hide(_:)), "h"))
+        menu.addItem(item(String(localized: "Hide Others"), #selector(NSApplication.hideOtherApplications(_:)), "h", modifiers: [.command, .option]))
+        menu.addItem(item(String(localized: "Show All"), #selector(NSApplication.unhideAllApplications(_:))))
         menu.addItem(.separator())
-        menu.addItem(item("Quit PixelLoupe", #selector(NSApplication.terminate(_:)), "q"))
+        menu.addItem(item(String(localized: "Quit PixelLoupe"), #selector(NSApplication.terminate(_:)), "q"))
         return menu
     }
 
     private static func fileMenu() -> NSMenu {
-        let menu = NSMenu(title: "File")
+        let menu = NSMenu(title: String(localized: "File"))
         // ⌘N is Library ▸ New Collection, as in Lightroom.
-        menu.addItem(item("New Catalog…", #selector(PixelLoupeActions.newCatalog(_:)), "n", modifiers: [.command, .option]))
-        menu.addItem(item("Open Catalog…", #selector(PixelLoupeActions.openCatalogDocument(_:)), "o"))
-        let recent = NSMenuItem(title: "Open Recent", action: nil, keyEquivalent: "")
-        recent.submenu = NSMenu(title: "Open Recent")
+        menu.addItem(item(String(localized: "New Catalog…"), #selector(PixelLoupeActions.newCatalog(_:)), "n", modifiers: [.command, .option]))
+        menu.addItem(item(String(localized: "Open Catalog…"), #selector(PixelLoupeActions.openCatalogDocument(_:)), "o"))
+        let recent = NSMenuItem(title: String(localized: "Open Recent"), action: nil, keyEquivalent: "")
+        recent.submenu = NSMenu(title: String(localized: "Open Recent"))
         recent.submenu?.delegate = RecentCatalogsMenu.fileMenu
         menu.addItem(recent)
         menu.addItem(.separator())
-        menu.addItem(item("Import Photos…", #selector(PixelLoupeActions.importPhotos(_:)), "i", modifiers: [.command, .shift]))
-        menu.addItem(item("Import Lightroom Catalog…", #selector(PixelLoupeActions.importLightroomCatalog(_:))))
+        menu.addItem(item(String(localized: "Import Photos…"), #selector(PixelLoupeActions.importPhotos(_:)), "i", modifiers: [.command, .shift]))
+        menu.addItem(item(String(localized: "Import Lightroom Catalog…"), #selector(PixelLoupeActions.importLightroomCatalog(_:))))
         menu.addItem(.separator())
         // Lightroom's export commands and shortcuts.
-        menu.addItem(item("Export…", #selector(PixelLoupeActions.exportPhotos(_:)), "e", modifiers: [.command, .shift]))
-        menu.addItem(item("Export with Previous", #selector(PixelLoupeActions.exportWithPrevious(_:)), "e", modifiers: [.command, .shift, .option]))
-        let presets = NSMenuItem(title: "Export with Preset", action: nil, keyEquivalent: "")
-        presets.submenu = NSMenu(title: "Export with Preset")
+        menu.addItem(item(String(localized: "Export…"), #selector(PixelLoupeActions.exportPhotos(_:)), "e", modifiers: [.command, .shift]))
+        menu.addItem(item(String(localized: "Export with Previous"), #selector(PixelLoupeActions.exportWithPrevious(_:)), "e", modifiers: [.command, .shift, .option]))
+        let presets = NSMenuItem(title: String(localized: "Export with Preset"), action: nil, keyEquivalent: "")
+        presets.submenu = NSMenu(title: String(localized: "Export with Preset"))
         presets.submenu?.delegate = ExportPresetsMenu.shared
         menu.addItem(presets)
         menu.addItem(.separator())
-        menu.addItem(item("Close", #selector(NSWindow.performClose(_:)), "w"))
+        menu.addItem(item(String(localized: "Close"), #selector(NSWindow.performClose(_:)), "w"))
         return menu
     }
 
     private static func editMenu() -> NSMenu {
-        let menu = NSMenu(title: "Edit")
-        menu.addItem(item("Undo", Selector(("undo:")), "z"))
-        menu.addItem(item("Redo", Selector(("redo:")), "z", modifiers: [.command, .shift]))
+        let menu = NSMenu(title: String(localized: "Edit"))
+        menu.addItem(item(String(localized: "Undo"), Selector(("undo:")), "z"))
+        menu.addItem(item(String(localized: "Redo"), Selector(("redo:")), "z", modifiers: [.command, .shift]))
         menu.addItem(.separator())
-        menu.addItem(item("Cut", #selector(NSText.cut(_:)), "x"))
-        menu.addItem(item("Copy", #selector(NSText.copy(_:)), "c"))
-        menu.addItem(item("Paste", #selector(NSText.paste(_:)), "v"))
-        menu.addItem(item("Select All", #selector(NSResponder.selectAll(_:)), "a"))
+        menu.addItem(item(String(localized: "Cut"), #selector(NSText.cut(_:)), "x"))
+        menu.addItem(item(String(localized: "Copy"), #selector(NSText.copy(_:)), "c"))
+        menu.addItem(item(String(localized: "Paste"), #selector(NSText.paste(_:)), "v"))
+        menu.addItem(item(String(localized: "Select All"), #selector(NSResponder.selectAll(_:)), "a"))
         menu.addItem(.separator())
-        menu.addItem(item("Find", #selector(PixelLoupeActions.focusSearch(_:)), "f"))
+        menu.addItem(item(String(localized: "Find"), #selector(PixelLoupeActions.focusSearch(_:)), "f"))
         return menu
     }
 
     private static func libraryMenu() -> NSMenu {
-        let menu = NSMenu(title: "Library")
-        menu.addItem(item("New Collection…", #selector(PixelLoupeActions.newCollection(_:)), "n"))
-        menu.addItem(item("New Smart Collection…", #selector(PixelLoupeActions.newSmartCollection(_:))))
-        menu.addItem(item("New Collection Set…", #selector(PixelLoupeActions.newCollectionSet(_:))))
+        let menu = NSMenu(title: String(localized: "Library"))
+        menu.addItem(item(String(localized: "New Collection…"), #selector(PixelLoupeActions.newCollection(_:)), "n"))
+        menu.addItem(item(String(localized: "New Smart Collection…"), #selector(PixelLoupeActions.newSmartCollection(_:))))
+        menu.addItem(item(String(localized: "New Collection Set…"), #selector(PixelLoupeActions.newCollectionSet(_:))))
         menu.addItem(.separator())
         // B, as in Lightroom; handled by the window as a single key.
-        menu.addItem(item("Add to Target Collection", #selector(PixelLoupeActions.addToTargetCollection(_:)), "b", modifiers: []))
-        menu.addItem(item("Remove from Collection", #selector(PixelLoupeActions.removeFromCollection(_:))))
+        menu.addItem(item(String(localized: "Add to Target Collection"), #selector(PixelLoupeActions.addToTargetCollection(_:)), "b", modifiers: []))
+        menu.addItem(item(String(localized: "Remove from Collection"), #selector(PixelLoupeActions.removeFromCollection(_:))))
         menu.addItem(.separator())
         // Lightroom's Library ▸ Previews, without shortcuts.
-        let previews = NSMenu(title: "Previews")
-        previews.addItem(item("Build Standard Previews", #selector(PixelLoupeActions.buildStandardPreviews(_:))))
-        previews.addItem(item("Discard Standard Previews…", #selector(PixelLoupeActions.discardStandardPreviews(_:))))
+        let previews = NSMenu(title: String(localized: "Previews"))
+        previews.addItem(item(String(localized: "Build Standard Previews"), #selector(PixelLoupeActions.buildStandardPreviews(_:))))
+        previews.addItem(item(String(localized: "Discard Standard Previews…"), #selector(PixelLoupeActions.discardStandardPreviews(_:))))
         previews.addItem(.separator())
-        previews.addItem(item("Build Smart Previews", #selector(PixelLoupeActions.buildSmartPreviews(_:))))
-        previews.addItem(item("Discard Smart Previews…", #selector(PixelLoupeActions.discardSmartPreviews(_:))))
+        previews.addItem(item(String(localized: "Build Smart Previews"), #selector(PixelLoupeActions.buildSmartPreviews(_:))))
+        previews.addItem(item(String(localized: "Discard Smart Previews…"), #selector(PixelLoupeActions.discardSmartPreviews(_:))))
         menu.addItem(submenuItem(previews))
         menu.addItem(.separator())
-        menu.addItem(item("Lightroom Import Report", #selector(PixelLoupeActions.showLightroomImportReport(_:))))
+        menu.addItem(item(String(localized: "Lightroom Import Report"), #selector(PixelLoupeActions.showLightroomImportReport(_:))))
         return menu
     }
 
     private static func photoMenu() -> NSMenu {
-        let menu = NSMenu(title: "Photo")
+        let menu = NSMenu(title: String(localized: "Photo"))
         // Lightroom's single keys (handled by the window; the items show them): 0–5, [ ], P, U, X.
-        let ratingMenu = NSMenu(title: "Set Rating")
+        let ratingMenu = NSMenu(title: String(localized: "Set Rating"))
         RatingFormatter.ratingItems(target: nil).forEach(ratingMenu.addItem)
         menu.addItem(submenuItem(ratingMenu))
-        let flagMenu = NSMenu(title: "Set Flag")
+        let flagMenu = NSMenu(title: String(localized: "Set Flag"))
         RatingFormatter.flagItems(target: nil).forEach(flagMenu.addItem)
         menu.addItem(submenuItem(flagMenu))
         // Lightroom's color labels. 6–9 are single keys handled by the window, like the ratings.
-        let labelMenu = NSMenu(title: "Set Color Label")
+        let labelMenu = NSMenu(title: String(localized: "Set Color Label"))
         for label in ColorLabel.allCases {
             let title = label.shortcut.map { "\(label.title)  (\($0))" } ?? label.title
             labelMenu.addItem(item(title, #selector(PixelLoupeActions.setColorLabelFromMenu(_:)), tag: Int(label.rawValue)))
@@ -346,126 +346,126 @@ enum MainMenu {
         menu.addItem(submenuItem(labelMenu))
         menu.addItem(.separator())
         // Lightroom's shortcut for Create Virtual Copy is ⌘'.
-        menu.addItem(item("Create Virtual Copy", #selector(PixelLoupeActions.createVirtualCopy(_:)), "'"))
-        menu.addItem(item("Set Copy as Master", #selector(PixelLoupeActions.setCopyAsMaster(_:))))
+        menu.addItem(item(String(localized: "Create Virtual Copy"), #selector(PixelLoupeActions.createVirtualCopy(_:)), "'"))
+        menu.addItem(item(String(localized: "Set Copy as Master"), #selector(PixelLoupeActions.setCopyAsMaster(_:))))
         // Lightroom's stacking commands: ⌘G, ⇧⌘G, and S / ⇧S (handled as single keys by the window).
-        let stacking = NSMenu(title: "Stacking")
-        stacking.addItem(item("Group into Stack", #selector(PixelLoupeActions.groupIntoStack(_:)), "g"))
-        stacking.addItem(item("Unstack", #selector(PixelLoupeActions.unstack(_:)), "g", modifiers: [.command, .shift]))
-        stacking.addItem(item("Collapse Stack", #selector(PixelLoupeActions.toggleStack(_:)), "s", modifiers: []))
-        stacking.addItem(item("Move to Top of Stack", #selector(PixelLoupeActions.moveToTopOfStack(_:)), "s", modifiers: .shift))
-        stacking.addItem(item("Remove from Stack", #selector(PixelLoupeActions.removeFromStack(_:))))
+        let stacking = NSMenu(title: String(localized: "Stacking"))
+        stacking.addItem(item(String(localized: "Group into Stack"), #selector(PixelLoupeActions.groupIntoStack(_:)), "g"))
+        stacking.addItem(item(String(localized: "Unstack"), #selector(PixelLoupeActions.unstack(_:)), "g", modifiers: [.command, .shift]))
+        stacking.addItem(item(String(localized: "Collapse Stack"), #selector(PixelLoupeActions.toggleStack(_:)), "s", modifiers: []))
+        stacking.addItem(item(String(localized: "Move to Top of Stack"), #selector(PixelLoupeActions.moveToTopOfStack(_:)), "s", modifiers: .shift))
+        stacking.addItem(item(String(localized: "Remove from Stack"), #selector(PixelLoupeActions.removeFromStack(_:))))
         stacking.addItem(.separator())
-        stacking.addItem(item("Collapse All Stacks", #selector(PixelLoupeActions.collapseAllStacks(_:))))
-        stacking.addItem(item("Expand All Stacks", #selector(PixelLoupeActions.expandAllStacks(_:))))
+        stacking.addItem(item(String(localized: "Collapse All Stacks"), #selector(PixelLoupeActions.collapseAllStacks(_:))))
+        stacking.addItem(item(String(localized: "Expand All Stacks"), #selector(PixelLoupeActions.expandAllStacks(_:))))
         menu.addItem(submenuItem(stacking))
         menu.addItem(photoMergeItem())
         menu.addItem(editInItem())
         menu.addItem(.separator())
         // Rotate and flip, with Lightroom's shortcuts.
-        menu.addItem(item("Rotate Left (CCW)", #selector(PixelLoupeActions.rotateLeft(_:)), "["))
-        menu.addItem(item("Rotate Right (CW)", #selector(PixelLoupeActions.rotateRight(_:)), "]"))
-        menu.addItem(item("Flip Horizontal", #selector(PixelLoupeActions.flipHorizontal(_:))))
-        menu.addItem(item("Flip Vertical", #selector(PixelLoupeActions.flipVertical(_:))))
-        menu.addItem(item("Reset to Camera Orientation", #selector(PixelLoupeActions.resetToCameraOrientation(_:))))
-        menu.addItem(item("Restore Orientation from Metadata", #selector(PixelLoupeActions.restoreOrientationFromMetadata(_:))))
+        menu.addItem(item(String(localized: "Rotate Left (CCW)"), #selector(PixelLoupeActions.rotateLeft(_:)), "["))
+        menu.addItem(item(String(localized: "Rotate Right (CW)"), #selector(PixelLoupeActions.rotateRight(_:)), "]"))
+        menu.addItem(item(String(localized: "Flip Horizontal"), #selector(PixelLoupeActions.flipHorizontal(_:))))
+        menu.addItem(item(String(localized: "Flip Vertical"), #selector(PixelLoupeActions.flipVertical(_:))))
+        menu.addItem(item(String(localized: "Reset to Camera Orientation"), #selector(PixelLoupeActions.resetToCameraOrientation(_:))))
+        menu.addItem(item(String(localized: "Restore Orientation from Metadata"), #selector(PixelLoupeActions.restoreOrientationFromMetadata(_:))))
         menu.addItem(.separator())
-        menu.addItem(item("Auto Light", #selector(PixelLoupeActions.autoLight(_:)), "u"))
-        menu.addItem(item("Revert to Original", #selector(PixelLoupeActions.revertToOriginal(_:)), "r", modifiers: [.command, .shift]))
+        menu.addItem(item(String(localized: "Auto Light"), #selector(PixelLoupeActions.autoLight(_:)), "u"))
+        menu.addItem(item(String(localized: "Revert to Original"), #selector(PixelLoupeActions.revertToOriginal(_:)), "r", modifiers: [.command, .shift]))
         // Lightroom's Copy Settings / Paste Settings: a photo's settings, or a preset copied in Develop's Presets panel.
-        menu.addItem(item("Copy Settings", #selector(PixelLoupeActions.copySettings(_:)), "c", modifiers: [.command, .shift]))
-        menu.addItem(item("Paste Settings", #selector(PixelLoupeActions.pasteSettings(_:)), "v", modifiers: [.command, .shift]))
+        menu.addItem(item(String(localized: "Copy Settings"), #selector(PixelLoupeActions.copySettings(_:)), "c", modifiers: [.command, .shift]))
+        menu.addItem(item(String(localized: "Paste Settings"), #selector(PixelLoupeActions.pasteSettings(_:)), "v", modifiers: [.command, .shift]))
         menu.addItem(.separator())
-        menu.addItem(item("Show in Finder", #selector(PixelLoupeActions.revealInFinder(_:)), "r"))
-        menu.addItem(item("Add Keywords…", #selector(PixelLoupeActions.addKeywords(_:)), "k"))
-        menu.addItem(item("Locate Missing Photo…", #selector(PixelLoupeActions.locateMissingPhoto(_:))))
+        menu.addItem(item(String(localized: "Show in Finder"), #selector(PixelLoupeActions.revealInFinder(_:)), "r"))
+        menu.addItem(item(String(localized: "Add Keywords…"), #selector(PixelLoupeActions.addKeywords(_:)), "k"))
+        menu.addItem(item(String(localized: "Locate Missing Photo…"), #selector(PixelLoupeActions.locateMissingPhoto(_:))))
         menu.addItem(.separator())
         // Lightroom's shortcuts. Delete alone is handled by the window as a single key; every item
         // is disabled while typing, so the keys reach the text field.
         let delete = String(Character(UnicodeScalar(NSBackspaceCharacter)!))
-        menu.addItem(item("Remove Photo…", #selector(PixelLoupeActions.removePhoto(_:)), delete, modifiers: []))
-        menu.addItem(item("Remove Selected Photo…", #selector(PixelLoupeActions.removeSelectedPhotos(_:)), delete, modifiers: [.shift]))
-        menu.addItem(item("Remove and Trash Photo…", #selector(PixelLoupeActions.removeAndTrashPhotos(_:)), delete, modifiers: [.option, .shift, .command]))
-        menu.addItem(item("Delete Rejected Photos…", #selector(PixelLoupeActions.deleteRejectedPhotos(_:)), delete, modifiers: [.command]))
+        menu.addItem(item(String(localized: "Remove Photo…"), #selector(PixelLoupeActions.removePhoto(_:)), delete, modifiers: []))
+        menu.addItem(item(String(localized: "Remove Selected Photo…"), #selector(PixelLoupeActions.removeSelectedPhotos(_:)), delete, modifiers: [.shift]))
+        menu.addItem(item(String(localized: "Remove and Trash Photo…"), #selector(PixelLoupeActions.removeAndTrashPhotos(_:)), delete, modifiers: [.option, .shift, .command]))
+        menu.addItem(item(String(localized: "Delete Rejected Photos…"), #selector(PixelLoupeActions.deleteRejectedPhotos(_:)), delete, modifiers: [.command]))
         return menu
     }
 
     private static func viewMenu() -> NSMenu {
-        let menu = NSMenu(title: "View")
+        let menu = NSMenu(title: String(localized: "View"))
         // G and D also switch modes; they're handled as single keys by the catalog window so they
         // don't interfere with typing in text fields.
-        menu.addItem(item("Library", #selector(PixelLoupeActions.showLibrary(_:)), "1"))
-        menu.addItem(alternate(item("Library", #selector(PixelLoupeActions.showLibrary(_:)), "1", modifiers: [.command, .option])))
-        menu.addItem(item("Develop", #selector(PixelLoupeActions.showDevelop(_:)), "2"))
-        menu.addItem(alternate(item("Develop", #selector(PixelLoupeActions.showDevelop(_:)), "2", modifiers: [.command, .option])))
+        menu.addItem(item(String(localized: "Library"), #selector(PixelLoupeActions.showLibrary(_:)), "1"))
+        menu.addItem(alternate(item(String(localized: "Library"), #selector(PixelLoupeActions.showLibrary(_:)), "1", modifiers: [.command, .option])))
+        menu.addItem(item(String(localized: "Develop"), #selector(PixelLoupeActions.showDevelop(_:)), "2"))
+        menu.addItem(alternate(item(String(localized: "Develop"), #selector(PixelLoupeActions.showDevelop(_:)), "2", modifiers: [.command, .option])))
         // Lightroom has no single key for Map.
-        menu.addItem(item("Map", #selector(PixelLoupeActions.showMap(_:)), "3"))
-        menu.addItem(alternate(item("Map", #selector(PixelLoupeActions.showMap(_:)), "3", modifiers: [.command, .option])))
+        menu.addItem(item(String(localized: "Map"), #selector(PixelLoupeActions.showMap(_:)), "3"))
+        menu.addItem(alternate(item(String(localized: "Map"), #selector(PixelLoupeActions.showMap(_:)), "3", modifiers: [.command, .option])))
         menu.addItem(.separator())
         // C, as in Lightroom. The window handles the key; the menu item is disabled while typing so
         // the key equivalent never steals a "c" from a text field.
-        menu.addItem(item("Compare", #selector(PixelLoupeActions.compare(_:)), "c", modifiers: []))
+        menu.addItem(item(String(localized: "Compare"), #selector(PixelLoupeActions.compare(_:)), "c", modifiers: []))
         // N, as in Lightroom; handled as a key by the window like C.
-        menu.addItem(item("Survey", #selector(PixelLoupeActions.survey(_:)), "n", modifiers: []))
-        menu.addItem(item("Crop & Straighten", #selector(PixelLoupeActions.cropTool(_:)), "r", modifiers: []))
+        menu.addItem(item(String(localized: "Survey"), #selector(PixelLoupeActions.survey(_:)), "n", modifiers: []))
+        menu.addItem(item(String(localized: "Crop & Straighten"), #selector(PixelLoupeActions.cropTool(_:)), "r", modifiers: []))
         menu.addItem(submenuItem(cropGuideOverlayMenu()))
-        menu.addItem(item("Enlarge Photo", #selector(PixelLoupeActions.enlargePhoto(_:))))
-        menu.addItem(item("View Photo Full Screen", #selector(PixelLoupeActions.viewPhotoFullScreen(_:))))
-        menu.addItem(item("Show Loupe", #selector(PixelLoupeActions.toggleLoupe(_:))))
+        menu.addItem(item(String(localized: "Enlarge Photo"), #selector(PixelLoupeActions.enlargePhoto(_:))))
+        menu.addItem(item(String(localized: "View Photo Full Screen"), #selector(PixelLoupeActions.viewPhotoFullScreen(_:))))
+        menu.addItem(item(String(localized: "Show Loupe"), #selector(PixelLoupeActions.toggleLoupe(_:))))
         // J, as in Lightroom: shadow and highlight clipping on the Develop preview.
-        menu.addItem(item("Show Clipping", #selector(PixelLoupeActions.showClipping(_:)), "j", modifiers: []))
+        menu.addItem(item(String(localized: "Show Clipping"), #selector(PixelLoupeActions.showClipping(_:)), "j", modifiers: []))
         // W, as in Lightroom: the White Balance Selector eyedropper in the Adjust panel.
-        menu.addItem(item("White Balance Selector", #selector(PixelLoupeActions.whiteBalanceSelector(_:)), "w", modifiers: []))
+        menu.addItem(item(String(localized: "White Balance Selector"), #selector(PixelLoupeActions.whiteBalanceSelector(_:)), "w", modifiers: []))
         // Lightroom's masking keys: ⇧W opens Masking, M and ⇧M add a linear or radial gradient, K a brush, O shows the overlay.
-        menu.addItem(item("Masking", #selector(PixelLoupeActions.maskingTool(_:)), "w", modifiers: [.shift]))
+        menu.addItem(item(String(localized: "Masking"), #selector(PixelLoupeActions.maskingTool(_:)), "w", modifiers: [.shift]))
         // Q is Lightroom's Remove; Spot Removal moves to ⇧Q (RAW-260).
-        menu.addItem(item("Remove", #selector(PixelLoupeActions.removeTool(_:)), "q", modifiers: []))
-        menu.addItem(item("Spot Removal", #selector(PixelLoupeActions.spotRemovalTool(_:)), "q", modifiers: [.shift]))
-        menu.addItem(item("Linear Gradient Mask", #selector(PixelLoupeActions.addLinearMask(_:)), "m", modifiers: []))
-        menu.addItem(item("Radial Gradient Mask", #selector(PixelLoupeActions.addRadialMask(_:)), "m", modifiers: [.shift]))
-        menu.addItem(item("Brush Mask", #selector(PixelLoupeActions.addBrushMask(_:)), "k", modifiers: []))
+        menu.addItem(item(String(localized: "Remove"), #selector(PixelLoupeActions.removeTool(_:)), "q", modifiers: []))
+        menu.addItem(item(String(localized: "Spot Removal"), #selector(PixelLoupeActions.spotRemovalTool(_:)), "q", modifiers: [.shift]))
+        menu.addItem(item(String(localized: "Linear Gradient Mask"), #selector(PixelLoupeActions.addLinearMask(_:)), "m", modifiers: []))
+        menu.addItem(item(String(localized: "Radial Gradient Mask"), #selector(PixelLoupeActions.addRadialMask(_:)), "m", modifiers: [.shift]))
+        menu.addItem(item(String(localized: "Brush Mask"), #selector(PixelLoupeActions.addBrushMask(_:)), "k", modifiers: []))
         // Lightroom has no keys for these.
-        menu.addItem(item("Select Subject", #selector(PixelLoupeActions.addSubjectMask(_:))))
-        menu.addItem(item("Select Sky", #selector(PixelLoupeActions.addSkyMask(_:))))
-        menu.addItem(item("Select Background", #selector(PixelLoupeActions.addBackgroundMask(_:))))
-        menu.addItem(item("Show Mask Overlay", #selector(PixelLoupeActions.showMaskOverlay(_:)), "o", modifiers: []))
+        menu.addItem(item(String(localized: "Select Subject"), #selector(PixelLoupeActions.addSubjectMask(_:))))
+        menu.addItem(item(String(localized: "Select Sky"), #selector(PixelLoupeActions.addSkyMask(_:))))
+        menu.addItem(item(String(localized: "Select Background"), #selector(PixelLoupeActions.addBackgroundMask(_:))))
+        menu.addItem(item(String(localized: "Show Mask Overlay"), #selector(PixelLoupeActions.showMaskOverlay(_:)), "o", modifiers: []))
         menu.addItem(submenuItem(beforeAfterMenu()))
         menu.addItem(.separator())
         // = and - (Lightroom's thumbnail size keys) are single-key shortcuts handled by the window.
-        menu.addItem(item("Larger Thumbnails", #selector(PixelLoupeActions.increaseThumbnailSize(_:))))
-        menu.addItem(item("Smaller Thumbnails", #selector(PixelLoupeActions.decreaseThumbnailSize(_:))))
+        menu.addItem(item(String(localized: "Larger Thumbnails"), #selector(PixelLoupeActions.increaseThumbnailSize(_:))))
+        menu.addItem(item(String(localized: "Smaller Thumbnails"), #selector(PixelLoupeActions.decreaseThumbnailSize(_:))))
         menu.addItem(.separator())
-        menu.addItem(item("Toggle Sidebar", #selector(NSSplitViewController.toggleSidebar(_:)), "s", modifiers: [.command, .control]))
+        menu.addItem(item(String(localized: "Toggle Sidebar"), #selector(NSSplitViewController.toggleSidebar(_:)), "s", modifiers: [.command, .control]))
         // \, Lightroom's Library Filter bar key; handled by the window in Library (Develop's Before Only
         // has it there).
-        menu.addItem(item("Hide Filter Bar", #selector(PixelLoupeActions.toggleFilterBar(_:)), "\\", modifiers: []))
+        menu.addItem(item(String(localized: "Hide Filter Bar"), #selector(PixelLoupeActions.toggleFilterBar(_:)), "\\", modifiers: []))
         // F6, Lightroom's filmstrip shortcut.
-        menu.addItem(item("Hide Filmstrip", #selector(PixelLoupeActions.toggleFilmstrip(_:)),
+        menu.addItem(item(String(localized: "Hide Filmstrip"), #selector(PixelLoupeActions.toggleFilmstrip(_:)),
                           String(Character(UnicodeScalar(NSF6FunctionKey)!)), modifiers: []))
         // AppKit retitles this Enter/Exit Full Screen and won't add its own duplicate.
-        menu.addItem(item("Enter Full Screen", #selector(NSWindow.toggleFullScreen(_:)), "f", modifiers: [.command, .control]))
+        menu.addItem(item(String(localized: "Enter Full Screen"), #selector(NSWindow.toggleFullScreen(_:)), "f", modifiers: [.command, .control]))
         return menu
     }
 
     /// Lightroom's Tools ▸ Crop Guide Overlay: the guides (each item's tag is its index in
     /// ``CropGuideOverlay/allCases``) O to cycle them and ⇧O to turn them, handled as a key by the window like C.
     private static func cropGuideOverlayMenu() -> NSMenu {
-        let menu = NSMenu(title: "Crop Guide Overlay")
+        let menu = NSMenu(title: String(localized: "Crop Guide Overlay"))
         for (index, overlay) in CropGuideOverlay.allCases.enumerated() {
             menu.addItem(item(overlay.title, #selector(PixelLoupeActions.chooseCropGuideOverlay(_:)), tag: index))
         }
         menu.addItem(.separator())
-        menu.addItem(item("Cycle Overlay", #selector(PixelLoupeActions.cycleCropGuideOverlay(_:)), "o", modifiers: []))
-        menu.addItem(item("Cycle Orientation", #selector(PixelLoupeActions.cycleCropGuideOrientation(_:)), "o", modifiers: [.shift]))
+        menu.addItem(item(String(localized: "Cycle Overlay"), #selector(PixelLoupeActions.cycleCropGuideOverlay(_:)), "o", modifiers: []))
+        menu.addItem(item(String(localized: "Cycle Orientation"), #selector(PixelLoupeActions.cycleCropGuideOrientation(_:)), "o", modifiers: [.shift]))
         menu.addItem(.separator())
-        menu.addItem(item("Choose Overlays to Cycle…", #selector(PixelLoupeActions.chooseCropGuideOverlays(_:))))
+        menu.addItem(item(String(localized: "Choose Overlays to Cycle…"), #selector(PixelLoupeActions.chooseCropGuideOverlays(_:))))
         return menu
     }
 
     /// Develop's Before/After views with Lightroom's keys (handled by the window like C). Each item's
     /// tag is its ``BeforeAfterView``.
     private static func beforeAfterMenu() -> NSMenu {
-        let menu = NSMenu(title: "Before/After")
+        let menu = NSMenu(title: String(localized: "Before/After"))
         for view in BeforeAfterView.allCases {
             let (key, modifiers): (String, NSEvent.ModifierFlags) = switch view {
             case .leftRight: ("y", [])
@@ -479,20 +479,20 @@ enum MainMenu {
     }
 
     private static func windowMenu() -> NSMenu {
-        let menu = NSMenu(title: "Window")
-        menu.addItem(item("Minimize", #selector(NSWindow.performMiniaturize(_:)), "m"))
-        menu.addItem(item("Zoom", #selector(NSWindow.performZoom(_:))))
+        let menu = NSMenu(title: String(localized: "Window"))
+        menu.addItem(item(String(localized: "Minimize"), #selector(NSWindow.performMiniaturize(_:)), "m"))
+        menu.addItem(item(String(localized: "Zoom"), #selector(NSWindow.performZoom(_:))))
         menu.addItem(.separator())
-        let secondary = NSMenuItem(title: "Secondary Display", action: nil, keyEquivalent: "")
+        let secondary = NSMenuItem(title: String(localized: "Secondary Display"), action: nil, keyEquivalent: "")
         secondary.submenu = SecondaryDisplayMenu.make(header: false)
         menu.addItem(secondary)
         // ⌘Return, Lightroom's Impromptu Slideshow.
-        menu.addItem(item("Impromptu Slideshow", #selector(PixelLoupeActions.impromptuSlideshow(_:)), "\r"))
-        menu.addItem(item("Contact Sheet", #selector(PixelLoupeActions.showContactSheet(_:)), "c", modifiers: [.control, .option, .command]))
-        menu.addItem(item("Web Gallery", #selector(PixelLoupeActions.showWebGallery(_:)), "w", modifiers: [.control, .option, .command]))
-        menu.addItem(item("Publishing Manager…", #selector(PixelLoupeActions.showPublishingManager(_:)), "p", modifiers: [.control, .option, .command]))
+        menu.addItem(item(String(localized: "Impromptu Slideshow"), #selector(PixelLoupeActions.impromptuSlideshow(_:)), "\r"))
+        menu.addItem(item(String(localized: "Contact Sheet"), #selector(PixelLoupeActions.showContactSheet(_:)), "c", modifiers: [.control, .option, .command]))
+        menu.addItem(item(String(localized: "Web Gallery"), #selector(PixelLoupeActions.showWebGallery(_:)), "w", modifiers: [.control, .option, .command]))
+        menu.addItem(item(String(localized: "Publishing Manager…"), #selector(PixelLoupeActions.showPublishingManager(_:)), "p", modifiers: [.control, .option, .command]))
         menu.addItem(.separator())
-        menu.addItem(item("Bring All to Front", #selector(NSApplication.arrangeInFront(_:))))
+        menu.addItem(item(String(localized: "Bring All to Front"), #selector(NSApplication.arrangeInFront(_:))))
         return menu
     }
 }
@@ -503,7 +503,7 @@ enum RatingFormatter {
     }
 
     static func menuTitle(for rating: Int) -> String {
-        rating == 0 ? "None" : String(repeating: "★", count: rating)
+        rating == 0 ? String(localized: "None") : String(repeating: "★", count: rating)
     }
 
     /// The Photo menu's and the grid's right-click menu's rating items: None and ★–★★★★★ with their
@@ -516,8 +516,8 @@ enum RatingFormatter {
             return item
         }
         items.append(.separator())
-        for (title, action, key) in [("Decrease Rating", #selector(PixelLoupeActions.decreaseRating(_:)), "["),
-                                     ("Increase Rating", #selector(PixelLoupeActions.increaseRating(_:)), "]")] {
+        for (title, action, key) in [(String(localized: "Decrease Rating"), #selector(PixelLoupeActions.decreaseRating(_:)), "["),
+                                     (String(localized: "Increase Rating"), #selector(PixelLoupeActions.increaseRating(_:)), "]")] {
             let item = NSMenuItem(title: title, action: action, keyEquivalent: key)
             item.keyEquivalentModifierMask = []
             items.append(item)
@@ -528,7 +528,7 @@ enum RatingFormatter {
 
     /// The flag items, as Lightroom names and keys them: Flagged (P), Unflagged (U), Rejected (X).
     static func flagItems(target: AnyObject?) -> [NSMenuItem] {
-        [(PhotoFlag.picked, "Flagged", "p"), (.unflagged, "Unflagged", "u"), (.rejected, "Rejected", "x")].map { flag, title, key in
+        [(PhotoFlag.picked, String(localized: "Flagged"), "p"), (.unflagged, String(localized: "Unflagged"), "u"), (.rejected, String(localized: "Rejected"), "x")].map { flag, title, key in
             let item = NSMenuItem(title: title, action: #selector(PixelLoupeActions.setFlagFromMenu(_:)), keyEquivalent: key)
             item.keyEquivalentModifierMask = []
             item.tag = Int(flag.rawValue)
@@ -545,7 +545,7 @@ final class ExportPresetsMenu: NSObject, NSMenuDelegate {
     func menuNeedsUpdate(_ menu: NSMenu) {
         menu.removeAllItems()
         let userPresets = ExportPresets.shared.userPresets
-        for (title, presets) in [("PixelLoupe Presets", ExportPresets.builtIn), ("User Presets", userPresets)] where !presets.isEmpty {
+        for (title, presets) in [(String(localized: "PixelLoupe Presets"), ExportPresets.builtIn), (String(localized: "User Presets"), userPresets)] where !presets.isEmpty {
             if menu.numberOfItems > 0 { menu.addItem(.separator()) }
             menu.addItem(.sectionHeader(title: title))
             for preset in presets {
@@ -566,13 +566,13 @@ final class EditInMenu: NSObject, NSMenuDelegate {
         menu.removeAllItems()
         let preferences = ExternalEditingPreferences.shared
         let primary = NSMenuItem(
-            title: "Edit in \(preferences.primary.applicationName ?? "External Editor")…",
+            title: String(localized: "Edit in \(preferences.primary.applicationName ?? String(localized: "External Editor"))…"),
             action: #selector(PixelLoupeActions.editInPrimary(_:)), keyEquivalent: "e"
         )
         primary.keyEquivalentModifierMask = .command
         menu.addItem(primary)
         let additional = NSMenuItem(
-            title: "Edit in \(preferences.additional.applicationName ?? "Additional External Editor")…",
+            title: String(localized: "Edit in \(preferences.additional.applicationName ?? String(localized: "Additional External Editor"))…"),
             action: #selector(PixelLoupeActions.editInAdditional(_:)), keyEquivalent: "e"
         )
         additional.keyEquivalentModifierMask = [.command, .option]
@@ -586,6 +586,6 @@ final class EditInMenu: NSObject, NSMenuDelegate {
             }
         }
         menu.addItem(.separator())
-        menu.addItem(NSMenuItem(title: "Open in Other Application…", action: #selector(PixelLoupeActions.openInOtherApplication(_:)), keyEquivalent: ""))
+        menu.addItem(NSMenuItem(title: String(localized: "Open in Other Application…"), action: #selector(PixelLoupeActions.openInOtherApplication(_:)), keyEquivalent: ""))
     }
 }

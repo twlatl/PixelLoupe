@@ -76,38 +76,38 @@ final class WatermarkEditorWindowController: NSWindowController, NSWindowDelegat
 
     /// The preset pop-up's title: "Custom", the preset's name, or "Name (edited)".
     var presetTitle: String {
-        guard let presetName else { return "Custom" }
-        return isEdited ? "\(presetName) (edited)" : presetName
+        guard let presetName else { return String(localized: "Custom") }
+        return isEdited ? String(localized: "\(presetName) (edited)") : presetName
     }
 
     // MARK: Controls
 
     let presetPopUp = NSPopUpButton(frame: .zero, pullsDown: true)
     let previewStepper = NSSegmentedControl()
-    let textStyleButton = NSButton(radioButtonWithTitle: "Text", target: nil, action: nil)
-    let graphicStyleButton = NSButton(radioButtonWithTitle: "Graphic", target: nil, action: nil)
+    let textStyleButton = NSButton(radioButtonWithTitle: String(localized: "Text"), target: nil, action: nil)
+    let graphicStyleButton = NSButton(radioButtonWithTitle: String(localized: "Graphic"), target: nil, action: nil)
     let previewView = NSImageView()
     let textView = NSTextView()
 
     let imageLabel = NSTextField(wrappingLabelWithString: "")
-    let chooseImageButton = NSButton(title: "Choose…", target: nil, action: nil)
+    let chooseImageButton = NSButton(title: String(localized: "Choose…"), target: nil, action: nil)
     let fontPopUp = NSPopUpButton()
     /// Draws each family in the Font menu in its own typeface, as the Mac's Font menus do.
     let fontMenuStyler = FontMenuStyler()
     let facePopUp = NSPopUpButton()
     let alignmentControl = NSSegmentedControl()
     let colorWell = NSColorWell(style: .minimal)
-    let shadowCheckbox = NSButton(checkboxWithTitle: "Shadow", target: nil, action: nil)
+    let shadowCheckbox = NSButton(checkboxWithTitle: String(localized: "Shadow"), target: nil, action: nil)
     let shadowOpacity = WatermarkValueRow(range: 0...100)
     let shadowOffset = WatermarkValueRow(range: 0...100)
     let shadowRadius = WatermarkValueRow(range: 0...100)
     let shadowAngle = WatermarkValueRow(range: -180...180)
 
     let opacityRow = WatermarkValueRow(range: 0...100)
-    let proportionalButton = NSButton(radioButtonWithTitle: "Proportional", target: nil, action: nil)
+    let proportionalButton = NSButton(radioButtonWithTitle: String(localized: "Proportional"), target: nil, action: nil)
     let proportionalSize = WatermarkValueRow(range: 1...100)
-    let fitButton = NSButton(radioButtonWithTitle: "Fit", target: nil, action: nil)
-    let fillButton = NSButton(radioButtonWithTitle: "Fill", target: nil, action: nil)
+    let fitButton = NSButton(radioButtonWithTitle: String(localized: "Fit"), target: nil, action: nil)
+    let fillButton = NSButton(radioButtonWithTitle: String(localized: "Fill"), target: nil, action: nil)
     let horizontalInset = WatermarkValueRow(range: 0...50)
     let verticalInset = WatermarkValueRow(range: 0...50)
     private(set) var anchorButtons: [WatermarkSettings.Anchor: NSButton] = [:]
@@ -135,7 +135,7 @@ final class WatermarkEditorWindowController: NSWindowController, NSWindowDelegat
             contentRect: NSRect(x: 0, y: 0, width: 840, height: 960),
             styleMask: [.titled, .closable, .resizable], backing: .buffered, defer: true
         )
-        window.title = "Watermark Editor"
+        window.title = String(localized: "Watermark Editor")
         window.contentMinSize = NSSize(width: 760, height: 720)
         window.isReleasedWhenClosed = false
         window.setAccessibilityIdentifier("watermarkEditor")
@@ -175,7 +175,7 @@ final class WatermarkEditorWindowController: NSWindowController, NSWindowDelegat
             finish(rememberingPreset: presetName)
             return
         }
-        askForName(title: "New Preset", defaultName: presetName ?? "Untitled") { [weak self] name in
+        askForName(title: String(localized: "New Preset"), defaultName: presetName ?? "Untitled") { [weak self] name in
             guard let self else { return }
             do {
                 try saveAsNewPreset(named: name)
@@ -218,13 +218,13 @@ final class WatermarkEditorWindowController: NSWindowController, NSWindowDelegat
             item.target = self
             menu.addItem(item)
         }
-        add("Save Current Settings as New Preset…", #selector(saveCurrentAsNewPreset(_:)))
-        add("Restore Default Presets", #selector(restoreDefaultPresets(_:)))
+        add(String(localized: "Save Current Settings as New Preset…"), #selector(saveCurrentAsNewPreset(_:)))
+        add(String(localized: "Restore Default Presets"), #selector(restoreDefaultPresets(_:)))
         if let presetName {
             menu.addItem(.separator())
-            add("Delete preset “\(presetName)”…", #selector(deletePreset(_:)))
-            add("Rename preset “\(presetName)”…", #selector(renamePreset(_:)))
-            add("Update preset “\(presetName)”", #selector(updatePreset(_:)), enabled: isEdited)
+            add(String(localized: "Delete preset “\(presetName)”…"), #selector(deletePreset(_:)))
+            add(String(localized: "Rename preset “\(presetName)”…"), #selector(renamePreset(_:)))
+            add(String(localized: "Update preset “\(presetName)”"), #selector(updatePreset(_:)), enabled: isEdited)
         }
         presetPopUp.menu = menu
     }
@@ -234,7 +234,7 @@ final class WatermarkEditorWindowController: NSWindowController, NSWindowDelegat
     }
 
     @objc private func saveCurrentAsNewPreset(_ sender: Any?) {
-        askForName(title: "New Preset", defaultName: "Untitled") { [weak self] name in
+        askForName(title: String(localized: "New Preset"), defaultName: String(localized: "Untitled")) { [weak self] name in
             do { try self?.saveAsNewPreset(named: name) } catch { self?.presentError(error) }
         }
     }
@@ -247,9 +247,9 @@ final class WatermarkEditorWindowController: NSWindowController, NSWindowDelegat
     @objc private func deletePreset(_ sender: Any?) {
         guard let presetName, let window else { return }
         let alert = NSAlert()
-        alert.messageText = "Delete the watermark preset “\(presetName)”?"
-        alert.addButton(withTitle: "Delete").hasDestructiveAction = true
-        alert.addButton(withTitle: "Cancel")
+        alert.messageText = String(localized: "Delete the watermark preset “\(presetName)”?")
+        alert.addButton(withTitle: String(localized: "Delete")).hasDestructiveAction = true
+        alert.addButton(withTitle: String(localized: "Cancel"))
         alert.beginSheetModal(for: window) { [weak self] response in
             guard let self, response == .alertFirstButtonReturn else { return }
             presets.delete(named: presetName)
@@ -260,7 +260,7 @@ final class WatermarkEditorWindowController: NSWindowController, NSWindowDelegat
 
     @objc private func renamePreset(_ sender: Any?) {
         guard let presetName else { return }
-        askForName(title: "Rename Preset", defaultName: presetName) { [weak self] name in
+        askForName(title: String(localized: "Rename Preset"), defaultName: presetName) { [weak self] name in
             guard let self else { return }
             do {
                 try presets.rename(presetName, to: name)
@@ -282,12 +282,12 @@ final class WatermarkEditorWindowController: NSWindowController, NSWindowDelegat
         guard let window else { return }
         let alert = NSAlert()
         alert.messageText = title
-        alert.informativeText = "Preset Name:"
+        alert.informativeText = String(localized: "Preset Name:")
         let field = NSTextField(string: defaultName)
         field.frame = NSRect(x: 0, y: 0, width: 280, height: 24)
         alert.accessoryView = field
-        alert.addButton(withTitle: "Create")
-        alert.addButton(withTitle: "Cancel")
+        alert.addButton(withTitle: String(localized: "Create"))
+        alert.addButton(withTitle: String(localized: "Cancel"))
         alert.window.initialFirstResponder = field
         alert.beginSheetModal(for: window) { [weak self] response in
             guard let self, response == .alertFirstButtonReturn else { return }
@@ -298,9 +298,9 @@ final class WatermarkEditorWindowController: NSWindowController, NSWindowDelegat
                 return
             }
             let replace = NSAlert()
-            replace.messageText = "A preset named “\(name)” already exists. Replace it?"
-            replace.addButton(withTitle: "Replace")
-            replace.addButton(withTitle: "Cancel")
+            replace.messageText = String(localized: "A preset named “\(name)” already exists. Replace it?")
+            replace.addButton(withTitle: String(localized: "Replace"))
+            replace.addButton(withTitle: String(localized: "Cancel"))
             replace.beginSheetModal(for: window) { response in
                 if response == .alertFirstButtonReturn { completion(name) }
             }
@@ -329,7 +329,7 @@ final class WatermarkEditorWindowController: NSWindowController, NSWindowDelegat
         guard let window else { return }
         let panel = NSOpenPanel()
         panel.allowedContentTypes = [.png, .jpeg]
-        panel.message = "Choose a PNG or JPG image for the watermark."
+        panel.message = String(localized: "Choose a PNG or JPG image for the watermark.")
         panel.beginSheetModal(for: window) { [weak self] response in
             guard let self, response == .OK, let url = panel.url else { return }
             do {
@@ -410,7 +410,7 @@ final class WatermarkEditorWindowController: NSWindowController, NSWindowDelegat
         textView.isEditable = isText
         textView.textColor = isText ? .labelColor : .disabledControlTextColor
         if textView.string != settings.text { textView.string = settings.text }
-        imageLabel.stringValue = settings.imageName == nil ? "Please choose a PNG or JPG image" : "Image chosen"
+        imageLabel.stringValue = settings.imageName == nil ? String(localized: "Please choose a PNG or JPG image") : String(localized: "Image chosen")
 
         if fontPopUp.itemTitles.contains(settings.fontFamily) {
             fontPopUp.selectItem(withTitle: settings.fontFamily)
@@ -519,7 +519,7 @@ final class WatermarkEditorWindowController: NSWindowController, NSWindowDelegat
         textView.delegate = self
         textView.textContainerInset = NSSize(width: 6, height: 6)
         textView.setAccessibilityIdentifier("watermarkText")
-        textView.setAccessibilityLabel("Watermark text")
+        textView.setAccessibilityLabel(String(localized: "Watermark text"))
         let textScroll = NSScrollView()
         textScroll.documentView = textView
         textScroll.hasVerticalScroller = true
@@ -531,8 +531,8 @@ final class WatermarkEditorWindowController: NSWindowController, NSWindowDelegat
         previewStepper.segmentStyle = .separated
         previewStepper.trackingMode = .momentary
         previewStepper.segmentCount = 2
-        previewStepper.setImage(NSImage(systemSymbolName: "chevron.left", accessibilityDescription: "Previous Photo"), forSegment: 0)
-        previewStepper.setImage(NSImage(systemSymbolName: "chevron.right", accessibilityDescription: "Next Photo"), forSegment: 1)
+        previewStepper.setImage(NSImage(systemSymbolName: "chevron.left", accessibilityDescription: String(localized: "Previous Photo")), forSegment: 0)
+        previewStepper.setImage(NSImage(systemSymbolName: "chevron.right", accessibilityDescription: String(localized: "Next Photo")), forSegment: 1)
         previewStepper.target = self
         previewStepper.action = #selector(stepPreview(_:))
         previewStepper.setAccessibilityIdentifier("watermarkPreviewStepper")
@@ -540,14 +540,14 @@ final class WatermarkEditorWindowController: NSWindowController, NSWindowDelegat
             button.target = self
             button.action = #selector(styleChanged(_:))
         }
-        let styleRow = NSStackView(views: [NSTextField(labelWithString: "Watermark Style:"), textStyleButton, graphicStyleButton])
+        let styleRow = NSStackView(views: [NSTextField(labelWithString: String(localized: "Watermark Style:")), textStyleButton, graphicStyleButton])
         styleRow.spacing = 10
         let topRight = NSStackView(views: [previewStepper, spacer(), styleRow])
 
         let sections = NSStackView(views: [
-            InspectorSectionView(title: "Image Options", content: imageOptions(), stateKey: Self.sectionStateKey),
-            InspectorSectionView(title: "Text Options", content: textOptions(), stateKey: Self.sectionStateKey),
-            InspectorSectionView(title: "Watermark Effects", content: effects(), stateKey: Self.sectionStateKey),
+            InspectorSectionView(title: String(localized: "Image Options"), content: imageOptions(), stateKey: Self.sectionStateKey),
+            InspectorSectionView(title: String(localized: "Text Options"), content: textOptions(), stateKey: Self.sectionStateKey),
+            InspectorSectionView(title: String(localized: "Watermark Effects"), content: effects(), stateKey: Self.sectionStateKey),
         ])
         sections.orientation = .vertical
         sections.alignment = .leading
@@ -567,9 +567,9 @@ final class WatermarkEditorWindowController: NSWindowController, NSWindowDelegat
         sections.translatesAutoresizingMaskIntoConstraints = false
 
         // Bottom: Cancel and Save.
-        let cancelButton = NSButton(title: "Cancel", target: self, action: #selector(cancel(_:)))
+        let cancelButton = NSButton(title: String(localized: "Cancel"), target: self, action: #selector(cancel(_:)))
         cancelButton.keyEquivalent = "\u{1b}"
-        let saveButton = NSButton(title: "Save", target: self, action: #selector(save(_:)))
+        let saveButton = NSButton(title: String(localized: "Save"), target: self, action: #selector(save(_:)))
         saveButton.keyEquivalent = "\r"
         saveButton.setAccessibilityIdentifier("watermarkSaveButton")
         let buttons = NSStackView(views: [cancelButton, saveButton])
@@ -641,14 +641,14 @@ final class WatermarkEditorWindowController: NSWindowController, NSWindowDelegat
 
         alignmentControl.segmentCount = 3
         alignmentControl.trackingMode = .selectOne
-        for (index, (symbol, label)) in [("text.alignleft", "Left"), ("text.aligncenter", "Center"), ("text.alignright", "Right")].enumerated() {
+        for (index, (symbol, label)) in [("text.alignleft", String(localized: "Left")), ("text.aligncenter", String(localized: "Center")), ("text.alignright", String(localized: "Right"))].enumerated() {
             alignmentControl.setImage(NSImage(systemSymbolName: symbol, accessibilityDescription: label), forSegment: index)
         }
         alignmentControl.target = self
         alignmentControl.action = #selector(alignmentChanged(_:))
         colorWell.target = self
         colorWell.action = #selector(colorChanged(_:))
-        colorWell.setAccessibilityLabel("Text Color")
+        colorWell.setAccessibilityLabel(String(localized: "Text Color"))
         shadowCheckbox.target = self
         shadowCheckbox.action = #selector(shadowToggled(_:))
         shadowCheckbox.setAccessibilityIdentifier("watermarkShadow")
@@ -659,16 +659,16 @@ final class WatermarkEditorWindowController: NSWindowController, NSWindowDelegat
         bind(shadowAngle) { $0.shadow.angle = $1 }
 
         let grid = NSGridView(views: [
-            [label("Font:"), fontPopUp],
-            [label("Style:"), facePopUp],
-            [label("Align:"), alignmentControl],
-            [label("Color:"), colorWell],
+            [label(String(localized: "Font:")), fontPopUp],
+            [label(String(localized: "Style:")), facePopUp],
+            [label(String(localized: "Align:")), alignmentControl],
+            [label(String(localized: "Color:")), colorWell],
             [separator(), NSGridCell.emptyContentView],
             [NSGridCell.emptyContentView, shadowCheckbox],
-            [label("Opacity:"), shadowOpacity],
-            [label("Offset:"), shadowOffset],
-            [label("Radius:"), shadowRadius],
-            [label("Angle:"), shadowAngle],
+            [label(String(localized: "Opacity:")), shadowOpacity],
+            [label(String(localized: "Offset:")), shadowOffset],
+            [label(String(localized: "Radius:")), shadowRadius],
+            [label(String(localized: "Angle:")), shadowAngle],
         ])
         styleGrid(grid)
         grid.row(at: 4).mergeCells(in: NSRange(location: 0, length: 2))
@@ -698,13 +698,13 @@ final class WatermarkEditorWindowController: NSWindowController, NSWindowDelegat
         for row in WatermarkSettings.Anchor.allCases.chunked(3) {
             anchorGrid.addRow(with: row.map { anchor in
                 let button = NSButton(radioButtonWithTitle: "", target: self, action: #selector(anchorChanged(_:)))
-                button.setAccessibilityLabel("Anchor \(anchor.rawValue)")
+                button.setAccessibilityLabel(String(localized: "Anchor \(anchor.rawValue)"))
                 button.setAccessibilityIdentifier("watermarkAnchor.\(anchor.rawValue)")
                 anchorButtons[anchor] = button
                 return button
             })
         }
-        for (button, symbol, label) in [(rotateRightButton, "rotate.right", "Rotate Clockwise"), (rotateLeftButton, "rotate.left", "Rotate Counterclockwise")] {
+        for (button, symbol, label) in [(rotateRightButton, "rotate.right", String(localized: "Rotate Clockwise")), (rotateLeftButton, "rotate.left", String(localized: "Rotate Counterclockwise"))] {
             button.bezelStyle = .push
             button.image = NSImage(systemSymbolName: symbol, accessibilityDescription: label)
             button.imagePosition = .imageOnly
@@ -712,25 +712,25 @@ final class WatermarkEditorWindowController: NSWindowController, NSWindowDelegat
             button.target = self
             button.action = #selector(rotate(_:))
         }
-        let rotate = NSStackView(views: [label("Rotate:"), rotateRightButton, rotateLeftButton])
+        let rotate = NSStackView(views: [label(String(localized: "Rotate:")), rotateRightButton, rotateLeftButton])
         rotate.spacing = 6
         let anchorAndRotate = NSStackView(views: [anchorGrid, spacer(), rotate])
         anchorAndRotate.alignment = .top
 
-        let insetLabel = NSTextField(labelWithString: "Inset")
+        let insetLabel = NSTextField(labelWithString: String(localized: "Inset"))
         let grid = NSGridView(views: [
-            [label("Opacity:"), opacityRow],
+            [label(String(localized: "Opacity:")), opacityRow],
             [separator(), NSGridCell.emptyContentView],
-            [label("Size:"), proportionalButton],
+            [label(String(localized: "Size:")), proportionalButton],
             [NSGridCell.emptyContentView, proportionalSize],
             [NSGridCell.emptyContentView, fitButton],
             [NSGridCell.emptyContentView, fillButton],
             [separator(), NSGridCell.emptyContentView],
             [NSGridCell.emptyContentView, insetLabel],
-            [label("Horizontal:"), horizontalInset],
-            [label("Vertical:"), verticalInset],
+            [label(String(localized: "Horizontal:")), horizontalInset],
+            [label(String(localized: "Vertical:")), verticalInset],
             [separator(), NSGridCell.emptyContentView],
-            [label("Anchor:"), anchorAndRotate],
+            [label(String(localized: "Anchor:")), anchorAndRotate],
         ])
         styleGrid(grid)
         for row in [1, 6, 10] { grid.row(at: row).mergeCells(in: NSRange(location: 0, length: 2)) }

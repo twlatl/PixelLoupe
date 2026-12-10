@@ -10,12 +10,12 @@ nonisolated struct PublishSettings: Codable, Equatable, Sendable {
 
         var title: String {
             switch self {
-            case .title: "IPTC Title"
-            case .caption: "Caption"
-            case .headline: "Headline"
-            case .filename: "Filename"
-            case .filenameWithoutExtension: "Filename without Extension"
-            case .none: "Leave Blank"
+            case .title: String(localized: "IPTC Title")
+            case .caption: String(localized: "Caption")
+            case .headline: String(localized: "Headline")
+            case .filename: String(localized: "Filename")
+            case .filenameWithoutExtension: String(localized: "Filename without Extension")
+            case .none: String(localized: "Leave Blank")
             }
         }
     }
@@ -24,7 +24,7 @@ nonisolated struct PublishSettings: Codable, Equatable, Sendable {
     enum TitleUpdate: String, Codable, Sendable, CaseIterable {
         case replace, keep
 
-        var title: String { self == .replace ? "Replace Existing Title" : "Leave Existing Title" }
+        var title: String { self == .replace ? String(localized: "Replace Existing Title") : String(localized: "Leave Existing Title") }
     }
 
     enum Safety: String, Codable, Sendable, CaseIterable {

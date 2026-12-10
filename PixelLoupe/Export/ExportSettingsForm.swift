@@ -19,6 +19,23 @@ final class ExportSettingsForm: NSObject, NSTextFieldDelegate {
         case watermarking = "Watermarking"
         case borders = "Borders"
         case postProcessing = "Post-Processing"
+
+        /// The section's heading; the raw value is the stable English name.
+        var title: String {
+            switch self {
+            case .exportLocation: String(localized: "Export Location")
+            case .publishLocation: String(localized: "Publish Location")
+            case .fileNaming: String(localized: "File Naming")
+            case .video: String(localized: "Video")
+            case .fileSettings: String(localized: "File Settings")
+            case .imageSizing: String(localized: "Image Sizing")
+            case .outputSharpening: String(localized: "Output Sharpening")
+            case .metadata: String(localized: "Metadata")
+            case .watermarking: String(localized: "Watermarking")
+            case .borders: String(localized: "Borders")
+            case .postProcessing: String(localized: "Post-Processing")
+            }
+        }
     }
 
     let watermarks: WatermarkPresets
@@ -43,12 +60,12 @@ final class ExportSettingsForm: NSObject, NSTextFieldDelegate {
 
     let destinationPopUp = NSPopUpButton()
     let folderLabel = NSTextField(labelWithString: "")
-    let chooseFolderButton = NSButton(title: "Choose…", target: nil, action: nil)
-    let subfolderCheckbox = NSButton(checkboxWithTitle: "Put in Subfolder:", target: nil, action: nil)
+    let chooseFolderButton = NSButton(title: String(localized: "Choose…"), target: nil, action: nil)
+    let subfolderCheckbox = NSButton(checkboxWithTitle: String(localized: "Put in Subfolder:"), target: nil, action: nil)
     let subfolderField = NSTextField()
     let existingFilesPopUp = NSPopUpButton()
 
-    let renameCheckbox = NSButton(checkboxWithTitle: "Rename To:", target: nil, action: nil)
+    let renameCheckbox = NSButton(checkboxWithTitle: String(localized: "Rename To:"), target: nil, action: nil)
     let templatePopUp = NSPopUpButton()
     let customTextField = NSTextField()
     let startNumberField = NSTextField()
@@ -57,16 +74,16 @@ final class ExportSettingsForm: NSObject, NSTextFieldDelegate {
 
     let formatPopUp = NSPopUpButton()
     let qualityRow = WatermarkValueRow(range: 0...100)
-    let losslessCheckbox = NSButton(checkboxWithTitle: "Lossless", target: nil, action: nil)
-    let limitSizeCheckbox = NSButton(checkboxWithTitle: "Limit File Size To:", target: nil, action: nil)
+    let losslessCheckbox = NSButton(checkboxWithTitle: String(localized: "Lossless"), target: nil, action: nil)
+    let limitSizeCheckbox = NSButton(checkboxWithTitle: String(localized: "Limit File Size To:"), target: nil, action: nil)
     let sizeLimitField = NSTextField()
     let colorSpacePopUp = NSPopUpButton()
     let bitDepthPopUp = NSPopUpButton()
     let compressionPopUp = NSPopUpButton()
 
-    let resizeCheckbox = NSButton(checkboxWithTitle: "Resize to Fit:", target: nil, action: nil)
+    let resizeCheckbox = NSButton(checkboxWithTitle: String(localized: "Resize to Fit:"), target: nil, action: nil)
     let resizeModePopUp = NSPopUpButton()
-    let dontEnlargeCheckbox = NSButton(checkboxWithTitle: "Don’t Enlarge", target: nil, action: nil)
+    let dontEnlargeCheckbox = NSButton(checkboxWithTitle: String(localized: "Don’t Enlarge"), target: nil, action: nil)
     let widthLabel = NSTextField(labelWithString: "W:")
     let widthField = NSTextField()
     let heightLabel = NSTextField(labelWithString: "H:")
@@ -76,28 +93,28 @@ final class ExportSettingsForm: NSObject, NSTextFieldDelegate {
     let resolutionField = NSTextField()
     let resolutionUnitPopUp = NSPopUpButton()
 
-    let sharpenCheckbox = NSButton(checkboxWithTitle: "Sharpen For:", target: nil, action: nil)
+    let sharpenCheckbox = NSButton(checkboxWithTitle: String(localized: "Sharpen For:"), target: nil, action: nil)
     let sharpenMediumPopUp = NSPopUpButton()
     let sharpenAmountPopUp = NSPopUpButton()
 
     let metadataPopUp = NSPopUpButton()
-    let removePersonCheckbox = NSButton(checkboxWithTitle: "Remove Person Info", target: nil, action: nil)
-    let removeLocationCheckbox = NSButton(checkboxWithTitle: "Remove Location Info", target: nil, action: nil)
-    let keywordHierarchyCheckbox = NSButton(checkboxWithTitle: "Write Keywords as PixelLoupe Hierarchy", target: nil, action: nil)
+    let removePersonCheckbox = NSButton(checkboxWithTitle: String(localized: "Remove Person Info"), target: nil, action: nil)
+    let removeLocationCheckbox = NSButton(checkboxWithTitle: String(localized: "Remove Location Info"), target: nil, action: nil)
+    let keywordHierarchyCheckbox = NSButton(checkboxWithTitle: String(localized: "Write Keywords as PixelLoupe Hierarchy"), target: nil, action: nil)
 
-    let watermarkCheckbox = NSButton(checkboxWithTitle: "Watermark:", target: nil, action: nil)
+    let watermarkCheckbox = NSButton(checkboxWithTitle: String(localized: "Watermark:"), target: nil, action: nil)
     let watermarkPopUp = NSPopUpButton()
 
-    let borderCheckbox = NSButton(checkboxWithTitle: "Border:", target: nil, action: nil)
+    let borderCheckbox = NSButton(checkboxWithTitle: String(localized: "Border:"), target: nil, action: nil)
     let borderColorButtons = ExportSettings.BorderColor.allCases.map { NSButton(radioButtonWithTitle: $0.title, target: nil, action: nil) }
-    let borderWidthButton = NSButton(radioButtonWithTitle: "Width:", target: nil, action: nil)
+    let borderWidthButton = NSButton(radioButtonWithTitle: String(localized: "Width:"), target: nil, action: nil)
     let borderWidthRow = WatermarkValueRow(range: ExportSettings.borderWidthRange)
-    let frameButton = NSButton(radioButtonWithTitle: "Frame:", target: nil, action: nil)
+    let frameButton = NSButton(radioButtonWithTitle: String(localized: "Frame:"), target: nil, action: nil)
     let frameSizePopUp = NSPopUpButton()
 
     let afterExportPopUp = NSPopUpButton()
     let applicationLabel = NSTextField(labelWithString: "")
-    let chooseApplicationButton = NSButton(title: "Choose…", target: nil, action: nil)
+    let chooseApplicationButton = NSButton(title: String(localized: "Choose…"), target: nil, action: nil)
 
     init(settings: ExportSettings, watermarks: WatermarkPresets = .shared) {
         self.settings = settings
@@ -126,7 +143,7 @@ final class ExportSettingsForm: NSObject, NSTextFieldDelegate {
         case .postProcessing: postProcessing()
         }
         updateControls()
-        return InspectorSectionView(title: section.rawValue, content: content, stateKey: stateKey)
+        return InspectorSectionView(title: section.title, content: content, stateKey: stateKey)
     }
 
     // MARK: - Changes
@@ -330,7 +347,7 @@ final class ExportSettingsForm: NSObject, NSTextFieldDelegate {
         let usesUnit = ![.megapixels, .percentage].contains(settings.resizeMode)
         sizeUnitPopUp.isHidden = !usesUnit
         sizeSuffixLabel.isHidden = usesUnit
-        sizeSuffixLabel.stringValue = settings.resizeMode == .megapixels ? "megapixels" : "%"
+        sizeSuffixLabel.stringValue = settings.resizeMode == .megapixels ? String(localized: "megapixels") : "%"
         let firstValue: Double = switch settings.resizeMode {
         case .widthHeight, .dimensions: settings.width
         case .longEdge, .shortEdge: settings.edge
@@ -383,7 +400,7 @@ final class ExportSettingsForm: NSObject, NSTextFieldDelegate {
         frameSizePopUp.isEnabled = settings.usesFrame
 
         afterExportPopUp.selectItem(at: ExportSettings.AfterExport.allCases.firstIndex(of: settings.afterExport) ?? 0)
-        applicationLabel.stringValue = settings.applicationPath.map { FileManager.default.displayName(atPath: $0) } ?? "Choose an application…"
+        applicationLabel.stringValue = settings.applicationPath.map { FileManager.default.displayName(atPath: $0) } ?? String(localized: "Choose an application…")
         applicationLabel.textColor = settings.afterExport == .openInApplication ? .labelColor : .disabledControlTextColor
         chooseApplicationButton.isEnabled = settings.afterExport == .openInApplication
     }
@@ -408,7 +425,7 @@ final class ExportSettingsForm: NSObject, NSTextFieldDelegate {
             menu.addItem(item)
         }
         menu.addItem(.separator())
-        let edit = NSMenuItem(title: "Edit Watermarks…", action: #selector(editWatermarks(_:)), keyEquivalent: "")
+        let edit = NSMenuItem(title: String(localized: "Edit Watermarks…"), action: #selector(editWatermarks(_:)), keyEquivalent: "")
         edit.target = self
         menu.addItem(edit)
         watermarkPopUp.menu = menu
@@ -430,17 +447,17 @@ final class ExportSettingsForm: NSObject, NSTextFieldDelegate {
         popUp(existingFilesPopUp, ExportSettings.ExistingFiles.allCases.map(\.title))
         folderRow()
         return grid([
-            [label("Export To:"), destinationPopUp],
-            [label("Folder:"), row(folderLabel, chooseFolderButton)],
+            [label(String(localized: "Export To:")), destinationPopUp],
+            [label(String(localized: "Folder:")), row(folderLabel, chooseFolderButton)],
             [subfolderCheckbox, subfolderField],
-            [label("Existing Files:"), existingFilesPopUp],
+            [label(String(localized: "Existing Files:")), existingFilesPopUp],
         ])
     }
 
     private func publishLocation() -> NSView {
         folderRow()
         return grid([
-            [label("Folder:"), row(folderLabel, chooseFolderButton)],
+            [label(String(localized: "Folder:")), row(folderLabel, chooseFolderButton)],
             [subfolderCheckbox, subfolderField],
         ])
     }
@@ -463,23 +480,23 @@ final class ExportSettingsForm: NSObject, NSTextFieldDelegate {
         exampleLabel.setAccessibilityIdentifier("exportExampleName")
         return grid([
             [renameCheckbox, templatePopUp],
-            [label("Custom Text:"), row(customTextField, label("Start Number:"), startNumberField)],
-            [label("Example:"), row(exampleLabel, spacer(), label("Extensions:"), extensionsPopUp)],
+            [label(String(localized: "Custom Text:")), row(customTextField, label(String(localized: "Start Number:")), startNumberField)],
+            [label(String(localized: "Example:")), row(exampleLabel, spacer(), label(String(localized: "Extensions:")), extensionsPopUp)],
         ])
     }
 
     private func video() -> NSView {
-        let include = NSButton(checkboxWithTitle: "Include Video Files", target: nil, action: nil)
+        let include = NSButton(checkboxWithTitle: String(localized: "Include Video Files"), target: nil, action: nil)
         include.isEnabled = false
         let videoFormat = NSPopUpButton()
         videoFormat.isEnabled = false
         let quality = NSPopUpButton()
         quality.isEnabled = false
-        let note = secondaryLabel("Video files can’t be exported or published yet.")
+        let note = secondaryLabel(String(localized: "Video files can’t be exported or published yet."))
         return grid([
             [NSGridCell.emptyContentView, include],
-            [label("Video Format:"), videoFormat],
-            [label("Quality:"), quality],
+            [label(String(localized: "Video Format:")), videoFormat],
+            [label(String(localized: "Quality:")), quality],
             [NSGridCell.emptyContentView, note],
         ])
     }
@@ -487,7 +504,7 @@ final class ExportSettingsForm: NSObject, NSTextFieldDelegate {
     private func fileSettings() -> NSView {
         popUp(formatPopUp, ExportSettings.Format.allCases.map(\.title), id: "exportFormat")
         popUp(colorSpacePopUp, ExportSettings.ColorSpace.allCases.map(\.title))
-        popUp(bitDepthPopUp, ["8 bits/component", "16 bits/component"])
+        popUp(bitDepthPopUp, [String(localized: "8 bits/component"), String(localized: "16 bits/component")])
         popUp(compressionPopUp, ExportSettings.TIFFCompression.allCases.map(\.title))
         qualityRow.onChange = { [weak self] value in self?.change { $0.quality = value } }
         qualityRow.setAccessibilityIdentifier("exportQuality")
@@ -496,10 +513,10 @@ final class ExportSettingsForm: NSObject, NSTextFieldDelegate {
         control(limitSizeCheckbox)
         field(sizeLimitField, width: 70)
         return grid([
-            [label("Image Format:"), formatPopUp],
-            [label("Quality:"), row(qualityRow, limitSizeCheckbox, sizeLimitField, label("K"))],
-            [label("Color Space:"), row(colorSpacePopUp, label("Bit Depth:"), bitDepthPopUp)],
-            [label("Compression:"), row(compressionPopUp, losslessCheckbox)],
+            [label(String(localized: "Image Format:")), formatPopUp],
+            [label(String(localized: "Quality:")), row(qualityRow, limitSizeCheckbox, sizeLimitField, label(String(localized: "K")))],
+            [label(String(localized: "Color Space:")), row(colorSpacePopUp, label(String(localized: "Bit Depth:")), bitDepthPopUp)],
+            [label(String(localized: "Compression:")), row(compressionPopUp, losslessCheckbox)],
         ])
     }
 
@@ -516,7 +533,7 @@ final class ExportSettingsForm: NSObject, NSTextFieldDelegate {
         return grid([
             [resizeCheckbox, row(resizeModePopUp, dontEnlargeCheckbox)],
             [NSGridCell.emptyContentView, row(widthLabel, widthField, heightLabel, heightField, sizeUnitPopUp, sizeSuffixLabel)],
-            [label("Resolution:"), row(resolutionField, resolutionUnitPopUp)],
+            [label(String(localized: "Resolution:")), row(resolutionField, resolutionUnitPopUp)],
         ])
     }
 
@@ -524,7 +541,7 @@ final class ExportSettingsForm: NSObject, NSTextFieldDelegate {
         control(sharpenCheckbox)
         popUp(sharpenMediumPopUp, ExportSettings.SharpenMedium.allCases.map(\.title))
         popUp(sharpenAmountPopUp, ExportSettings.SharpenAmount.allCases.map(\.title))
-        return grid([[sharpenCheckbox, row(sharpenMediumPopUp, label("Amount:"), sharpenAmountPopUp)]])
+        return grid([[sharpenCheckbox, row(sharpenMediumPopUp, label(String(localized: "Amount:")), sharpenAmountPopUp)]])
     }
 
     private func metadataSection() -> NSView {
@@ -532,10 +549,9 @@ final class ExportSettingsForm: NSObject, NSTextFieldDelegate {
         control(removePersonCheckbox)
         control(removeLocationCheckbox)
         control(keywordHierarchyCheckbox)
-        keywordHierarchyCheckbox.toolTip = "Also writes each keyword with its parents (Places|Ireland|Dublin), "
-            + "which Lightroom and other apps read back as a keyword hierarchy. On Flickr, the tags are these paths."
+        keywordHierarchyCheckbox.toolTip = String(localized: "Also writes each keyword with its parents (Places|Ireland|Dublin), which Lightroom and other apps read back as a keyword hierarchy. On Flickr, the tags are these paths.")
         return grid([
-            [label("Include:"), metadataPopUp],
+            [label(String(localized: "Include:")), metadataPopUp],
             [NSGridCell.emptyContentView, row(removePersonCheckbox, removeLocationCheckbox)],
             [NSGridCell.emptyContentView, keywordHierarchyCheckbox],
         ])
@@ -560,18 +576,18 @@ final class ExportSettingsForm: NSObject, NSTextFieldDelegate {
             button.action = #selector(borderStyleChanged(_:))
         }
         popUp(frameSizePopUp, ExportSettings.FrameSize.allCases.map(\.title), id: "exportFrameSize")
-        frameSizePopUp.setAccessibilityLabel("Frame Size")
+        frameSizePopUp.setAccessibilityLabel(String(localized: "Frame Size"))
         borderWidthRow.onChange = { [weak self] value in self?.change { $0.borderWidth = value.rounded() } }
         borderWidthRow.widthAnchor.constraint(equalToConstant: 260).isActive = true
-        borderWidthRow.slider.setAccessibilityLabel("Border Width")
-        borderWidthRow.field.setAccessibilityLabel("Border Width in Pixels")
+        borderWidthRow.slider.setAccessibilityLabel(String(localized: "Border Width"))
+        borderWidthRow.field.setAccessibilityLabel(String(localized: "Border Width in Pixels"))
         borderWidthRow.setAccessibilityIdentifier("exportBorderWidth")
         borderCheckbox.setAccessibilityIdentifier("exportBorder")
         return grid([
             [borderCheckbox, FormLayout.row(borderColorButtons)],
-            [borderWidthButton, row(borderWidthRow, label("px"))],
+            [borderWidthButton, row(borderWidthRow, label(String(localized: "px")))],
             [frameButton, frameSizePopUp],
-            [NSGridCell.emptyContentView, secondaryLabel("Frames use Image Sizing’s Resolution instead of Resize to Fit.")],
+            [NSGridCell.emptyContentView, secondaryLabel(String(localized: "Frames use Image Sizing’s Resolution instead of Resize to Fit."))],
         ])
     }
 
@@ -582,8 +598,8 @@ final class ExportSettingsForm: NSObject, NSTextFieldDelegate {
         applicationLabel.lineBreakMode = .byTruncatingMiddle
         applicationLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         return grid([
-            [label("After Export:"), afterExportPopUp],
-            [label("Application:"), row(applicationLabel, chooseApplicationButton)],
+            [label(String(localized: "After Export:")), afterExportPopUp],
+            [label(String(localized: "Application:")), row(applicationLabel, chooseApplicationButton)],
         ])
     }
 

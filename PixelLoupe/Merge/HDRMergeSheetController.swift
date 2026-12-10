@@ -17,12 +17,12 @@ final class HDRMergeSheetController: NSWindowController, NSWindowDelegate {
     let previewView = MergePreviewView()
     let spinner = NSProgressIndicator()
     let messageLabel = NSTextField(wrappingLabelWithString: "")
-    let autoAlignCheckbox = NSButton(checkboxWithTitle: "Auto Align", target: nil, action: nil)
-    let autoSettingsCheckbox = NSButton(checkboxWithTitle: "Auto Settings", target: nil, action: nil)
+    let autoAlignCheckbox = NSButton(checkboxWithTitle: String(localized: "Auto Align"), target: nil, action: nil)
+    let autoSettingsCheckbox = NSButton(checkboxWithTitle: String(localized: "Auto Settings"), target: nil, action: nil)
     let deghostSlider = MonochromeSlider()
-    let overlayCheckbox = NSButton(checkboxWithTitle: "Show Deghost Overlay", target: nil, action: nil)
-    let createStackCheckbox = NSButton(checkboxWithTitle: "Create Stack", target: nil, action: nil)
-    let mergeButton = NSButton(title: "Merge", target: nil, action: nil)
+    let overlayCheckbox = NSButton(checkboxWithTitle: String(localized: "Show Deghost Overlay"), target: nil, action: nil)
+    let createStackCheckbox = NSButton(checkboxWithTitle: String(localized: "Create Stack"), target: nil, action: nil)
+    let mergeButton = NSButton(title: String(localized: "Merge"), target: nil, action: nil)
 
     private var previewer: HDRMergePreviewer?
     private var previewTask: Task<Void, Never>?
@@ -39,7 +39,7 @@ final class HDRMergeSheetController: NSWindowController, NSWindowDelegate {
             contentRect: NSRect(x: 0, y: 0, width: 1080, height: 680),
             styleMask: [.titled, .resizable], backing: .buffered, defer: true
         )
-        window.title = "HDR Merge Preview"
+        window.title = String(localized: "HDR Merge Preview")
         window.contentMinSize = NSSize(width: 760, height: 480)
         window.setAccessibilityIdentifier("hdrMergeSheet")
         super.init(window: window)
@@ -115,10 +115,10 @@ final class HDRMergeSheetController: NSWindowController, NSWindowDelegate {
             checkbox.target = self
             checkbox.action = #selector(optionChanged(_:))
         }
-        autoAlignCheckbox.toolTip = "Lines the photos up, for brackets shot without a tripod."
-        autoSettingsCheckbox.toolTip = "Starts the merged photo with automatic light and white balance."
-        overlayCheckbox.toolTip = "Outlines in red where Deghost uses one photo alone."
-        createStackCheckbox.toolTip = "Stacks the merged photo on top of the photos it was made from."
+        autoAlignCheckbox.toolTip = String(localized: "Lines the photos up, for brackets shot without a tripod.")
+        autoSettingsCheckbox.toolTip = String(localized: "Starts the merged photo with automatic light and white balance.")
+        overlayCheckbox.toolTip = String(localized: "Outlines in red where Deghost uses one photo alone.")
+        createStackCheckbox.toolTip = String(localized: "Stacks the merged photo on top of the photos it was made from.")
 
         deghostSlider.minValue = 0
         deghostSlider.maxValue = Double(HDRMergeOptions.Deghost.allCases.count - 1)
@@ -127,8 +127,8 @@ final class HDRMergeSheetController: NSWindowController, NSWindowDelegate {
         deghostSlider.tickMarkPosition = .below
         deghostSlider.target = self
         deghostSlider.action = #selector(optionChanged(_:))
-        deghostSlider.setAccessibilityLabel("Deghost Amount")
-        deghostSlider.toolTip = "Removes things that moved between the photos. Higher finds smaller movements."
+        deghostSlider.setAccessibilityLabel(String(localized: "Deghost Amount"))
+        deghostSlider.toolTip = String(localized: "Removes things that moved between the photos. Higher finds smaller movements.")
 
         let tickLabels = NSStackView(views: HDRMergeOptions.Deghost.allCases.map { amount in
             let label = NSTextField(labelWithString: amount.title)
@@ -138,9 +138,9 @@ final class HDRMergeSheetController: NSWindowController, NSWindowDelegate {
         })
         tickLabels.distribution = .equalSpacing
 
-        let heading = NSTextField(labelWithString: "HDR Options")
+        let heading = NSTextField(labelWithString: String(localized: "HDR Options"))
         heading.font = .boldSystemFont(ofSize: NSFont.systemFontSize)
-        let deghostLabel = NSTextField(labelWithString: "Deghost Amount")
+        let deghostLabel = NSTextField(labelWithString: String(localized: "Deghost Amount"))
         let separator = NSBox()
         separator.boxType = .separator
 
@@ -172,7 +172,7 @@ final class HDRMergeSheetController: NSWindowController, NSWindowDelegate {
         body.spacing = 20
         left.heightAnchor.constraint(equalTo: body.heightAnchor).isActive = true
 
-        let cancelButton = NSButton(title: "Cancel", target: self, action: #selector(cancel(_:)))
+        let cancelButton = NSButton(title: String(localized: "Cancel"), target: self, action: #selector(cancel(_:)))
         cancelButton.keyEquivalent = "\u{1b}"
         mergeButton.target = self
         mergeButton.action = #selector(merge(_:))

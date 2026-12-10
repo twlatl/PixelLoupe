@@ -32,7 +32,7 @@ extension CatalogWindowController {
         )
         let hosting = NSHostingController(rootView: view)
         hosting.sizingOptions = [.preferredContentSize]
-        hosting.title = "Back Up Catalog"
+        hosting.title = String(localized: "Back Up Catalog")
         sheet = hosting
         content.presentAsSheet(hosting)
         return true
@@ -65,8 +65,8 @@ extension CatalogWindowController {
         alert.alertStyle = .critical
         alert.messageText = error?.localizedDescription ?? "The catalog couldn't be backed up."
         alert.informativeText = (error as? LocalizedError)?.failureReason ?? ""
-        alert.addButton(withTitle: "Quit")
-        alert.addButton(withTitle: "Don’t Quit")
+        alert.addButton(withTitle: String(localized: "Quit"))
+        alert.addButton(withTitle: String(localized: "Don’t Quit"))
         return alert.runModal() == .alertFirstButtonReturn
     }
 }

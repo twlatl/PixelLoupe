@@ -204,7 +204,7 @@ nonisolated struct PhotoAdjustments: Codable, Equatable, Sendable {
 
             var title: String {
                 switch self {
-                case .standard: "Default"
+                case .standard: String(localized: "Default")
                 default: rawValue.capitalized
                 }
             }
@@ -353,10 +353,10 @@ nonisolated struct PhotoAdjustments: Codable, Equatable, Sendable {
 
             var title: String {
                 switch self {
-                case .studio: "Studio"
-                case .contour: "Contour"
-                case .stage: "Stage"
-                case .stageMono: "Stage Mono"
+                case .studio: String(localized: "Studio")
+                case .contour: String(localized: "Contour")
+                case .stage: String(localized: "Stage")
+                case .stageMono: String(localized: "Stage Mono")
                 }
             }
 
@@ -409,6 +409,23 @@ nonisolated struct PhotoAdjustments: Codable, Equatable, Sendable {
         /// Pop-up items that aren't light sources.
         static let asShotName = "As Shot", autoName = "Auto", customName = "Custom"
 
+        /// The pop-up's title for a name from `presets` or `asShotName`, `autoName` or `customName`, which stay English
+        /// (they're stored in the photo's settings and matched against Lightroom's).
+        static func title(of name: String) -> String {
+            switch name {
+            case asShotName: String(localized: "As Shot")
+            case autoName: String(localized: "Auto")
+            case customName: String(localized: "Custom")
+            case "Daylight": String(localized: "Daylight")
+            case "Cloudy": String(localized: "Cloudy")
+            case "Shade": String(localized: "Shade")
+            case "Tungsten": String(localized: "Tungsten")
+            case "Fluorescent": String(localized: "Fluorescent")
+            case "Flash": String(localized: "Flash")
+            default: name
+            }
+        }
+
         /// The name the pop-up shows.
         var displayName: String {
             guard isActive else { return Self.asShotName }
@@ -421,10 +438,10 @@ nonisolated struct PhotoAdjustments: Codable, Equatable, Sendable {
 
         var title: String {
             switch self {
-            case .rgb: "RGB"
-            case .red: "Red"
-            case .green: "Green"
-            case .blue: "Blue"
+            case .rgb: String(localized: "RGB")
+            case .red: String(localized: "Red")
+            case .green: String(localized: "Green")
+            case .blue: String(localized: "Blue")
             }
         }
     }
@@ -468,6 +485,9 @@ nonisolated struct PhotoAdjustments: Codable, Equatable, Sendable {
         /// Lightroom's `ToneCurveName2012` for these curves.
         var pointCurveName: String { pointCurvePreset?.rawValue ?? "Custom" }
 
+        /// The name the Point Curve menu shows for these curves.
+        var pointCurveTitle: String { pointCurvePreset?.title ?? String(localized: "Custom") }
+
         /// As choosing a preset in the Point Curve menu: it replaces the point curve and resets red, green and blue.
         mutating func apply(_ preset: PointCurvePreset) {
             rgb = preset.curve
@@ -502,14 +522,14 @@ nonisolated struct PhotoAdjustments: Codable, Equatable, Sendable {
 
         var title: String {
             switch self {
-            case .red: "Red"
-            case .orange: "Orange"
-            case .yellow: "Yellow"
-            case .green: "Green"
-            case .aqua: "Aqua"
-            case .blue: "Blue"
-            case .purple: "Purple"
-            case .magenta: "Magenta"
+            case .red: String(localized: "Red")
+            case .orange: String(localized: "Orange")
+            case .yellow: String(localized: "Yellow")
+            case .green: String(localized: "Green")
+            case .aqua: String(localized: "Aqua")
+            case .blue: String(localized: "Blue")
+            case .purple: String(localized: "Purple")
+            case .magenta: String(localized: "Magenta")
             }
         }
 
@@ -697,9 +717,9 @@ nonisolated struct PhotoAdjustments: Codable, Equatable, Sendable {
 
             var title: String {
                 switch self {
-                case .highlightPriority: "Highlight Priority"
-                case .colorPriority: "Color Priority"
-                case .paintOverlay: "Paint Overlay"
+                case .highlightPriority: String(localized: "Highlight Priority")
+                case .colorPriority: String(localized: "Color Priority")
+                case .paintOverlay: String(localized: "Paint Overlay")
                 }
             }
         }

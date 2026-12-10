@@ -199,7 +199,7 @@ final class SurveyPhotoView: NSView {
             .applying(.init(paletteColors: [.white, NSColor.black.withAlphaComponent(0.6)]))
         removeButton.target = self
         removeButton.action = #selector(removeClicked(_:))
-        removeButton.toolTip = "Remove from Survey"
+        removeButton.toolTip = String(localized: "Remove from Survey")
         removeButton.setAccessibilityIdentifier("surveyRemove")
         removeButton.isHidden = true
         addSubview(removeButton)
@@ -286,7 +286,7 @@ final class SurveyPhotoView: NSView {
     private func updateActiveAppearance() {
         imageLayer.borderWidth = isActive ? 2 : 0
         imageLayer.borderColor = Accent.color.cgColor
-        setAccessibilityValue(isActive ? "active" : "inactive")
+        setAccessibilityValue(isActive ? String(localized: "active") : String(localized: "inactive"))
     }
 
     @objc private func settingsDidChange(_ notification: Notification) {

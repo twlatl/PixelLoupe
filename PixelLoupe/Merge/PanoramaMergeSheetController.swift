@@ -21,20 +21,20 @@ final class PanoramaMergeSheetController: NSWindowController, NSWindowDelegate {
     let previewView = MergePreviewView()
     let spinner = NSProgressIndicator()
     let messageLabel = NSTextField(wrappingLabelWithString: "")
-    let statusLabel = NSTextField(labelWithString: "Merging photos…")
+    let statusLabel = NSTextField(labelWithString: String(localized: "Merging photos…"))
     let sphericalButton = NSButton(radioButtonWithTitle: PanoramaProjection.spherical.title, target: nil, action: nil)
     let cylindricalButton = NSButton(radioButtonWithTitle: PanoramaProjection.cylindrical.title, target: nil, action: nil)
     let perspectiveButton = NSButton(radioButtonWithTitle: PanoramaProjection.perspective.title, target: nil, action: nil)
-    let perspectiveNote = NSTextField(wrappingLabelWithString: "Perspective can’t show photos spanning more than \(Int(PanoramaProjection.perspectiveLimit))°.")
+    let perspectiveNote = NSTextField(wrappingLabelWithString: String(localized: "Perspective can’t show photos spanning more than \(Int(PanoramaProjection.perspectiveLimit))°."))
     let boundaryWarpSlider = MonochromeSlider(value: 0, minValue: 0, maxValue: 100, target: nil, action: nil)
     let boundaryWarpField = NSTextField()
-    let fillEdgesCheckbox = NSButton(checkboxWithTitle: "Fill Edges", target: nil, action: nil)
-    let autoCropCheckbox = NSButton(checkboxWithTitle: "Auto Crop", target: nil, action: nil)
-    let autoSettingsCheckbox = NSButton(checkboxWithTitle: "Auto Settings", target: nil, action: nil)
-    let createStackCheckbox = NSButton(checkboxWithTitle: "Create Stack", target: nil, action: nil)
+    let fillEdgesCheckbox = NSButton(checkboxWithTitle: String(localized: "Fill Edges"), target: nil, action: nil)
+    let autoCropCheckbox = NSButton(checkboxWithTitle: String(localized: "Auto Crop"), target: nil, action: nil)
+    let autoSettingsCheckbox = NSButton(checkboxWithTitle: String(localized: "Auto Settings"), target: nil, action: nil)
+    let createStackCheckbox = NSButton(checkboxWithTitle: String(localized: "Create Stack"), target: nil, action: nil)
     let lensNotice = NSTextField(wrappingLabelWithString: PanoramaMerger.lensNotice)
     let lensNoticeRow = NSStackView()
-    let mergeButton = NSButton(title: "Merge", target: nil, action: nil)
+    let mergeButton = NSButton(title: String(localized: "Merge"), target: nil, action: nil)
 
     private var previewer: PanoramaMergePreviewer?
     private var previewTask: Task<Void, Never>?
@@ -54,7 +54,7 @@ final class PanoramaMergeSheetController: NSWindowController, NSWindowDelegate {
             contentRect: NSRect(x: 0, y: 0, width: 1080, height: 680),
             styleMask: [.titled, .resizable], backing: .buffered, defer: true
         )
-        window.title = brackets == nil ? "Panorama Merge Preview" : "HDR Panorama Merge Preview"
+        window.title = brackets == nil ? String(localized: "Panorama Merge Preview") : String(localized: "HDR Panorama Merge Preview")
         window.contentMinSize = NSSize(width: 760, height: 480)
         window.setAccessibilityIdentifier("panoramaMergeSheet")
         super.init(window: window)
@@ -80,7 +80,7 @@ final class PanoramaMergeSheetController: NSWindowController, NSWindowDelegate {
     // MARK: - Layout
 
     private func buildContent() {
-        previewView.setAccessibilityLabel("Merged panorama preview")
+        previewView.setAccessibilityLabel(String(localized: "Merged panorama preview"))
         previewView.onDetailNeeded = { [weak self] center, pixels in
             self?.refreshDetail(center: center, pixels: pixels)
         }
@@ -127,29 +127,29 @@ final class PanoramaMergeSheetController: NSWindowController, NSWindowDelegate {
         previewWell.widthAnchor.constraint(equalTo: left.widthAnchor).isActive = true
         messageLabel.widthAnchor.constraint(lessThanOrEqualTo: left.widthAnchor).isActive = true
 
-        let heading = NSTextField(labelWithString: "Panorama Options")
+        let heading = NSTextField(labelWithString: String(localized: "Panorama Options"))
         heading.font = .boldSystemFont(ofSize: NSFont.systemFontSize)
         statusLabel.textColor = .secondaryLabelColor
         statusLabel.setAccessibilityIdentifier("panoramaMergeStatus")
 
-        let projectionLabel = NSTextField(labelWithString: "Projection")
+        let projectionLabel = NSTextField(labelWithString: String(localized: "Projection"))
         for (projection, button) in projectionButtons {
             button.target = self
             button.action = #selector(projectionChanged(_:))
             button.setAccessibilityIdentifier("panoramaProjection-\(projection.rawValue)")
         }
-        sphericalButton.toolTip = "As if on the inside of a sphere: for very wide or multi-row panoramas."
-        cylindricalButton.toolTip = "As if on the inside of a cylinder: for wide panoramas, keeping verticals straight."
-        perspectiveButton.toolTip = "As if on a flat surface: keeps straight lines straight, for architecture."
+        sphericalButton.toolTip = String(localized: "As if on the inside of a sphere: for very wide or multi-row panoramas.")
+        cylindricalButton.toolTip = String(localized: "As if on the inside of a cylinder: for wide panoramas, keeping verticals straight.")
+        perspectiveButton.toolTip = String(localized: "As if on a flat surface: keeps straight lines straight, for architecture.")
         perspectiveNote.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
         perspectiveNote.textColor = .secondaryLabelColor
 
-        let warpLabel = NSTextField(labelWithString: "Boundary Warp")
+        let warpLabel = NSTextField(labelWithString: String(localized: "Boundary Warp"))
         boundaryWarpSlider.isContinuous = true
         boundaryWarpSlider.target = self
         boundaryWarpSlider.action = #selector(boundaryWarpSliderChanged(_:))
-        boundaryWarpSlider.setAccessibilityLabel("Boundary Warp")
-        boundaryWarpSlider.toolTip = "Bends the panorama to fill its rectangle, keeping what's near the edges."
+        boundaryWarpSlider.setAccessibilityLabel(String(localized: "Boundary Warp"))
+        boundaryWarpSlider.toolTip = String(localized: "Bends the panorama to fill its rectangle, keeping what's near the edges.")
         let formatter = NumberFormatter()
         formatter.minimum = 0
         formatter.maximum = 100
@@ -158,7 +158,7 @@ final class PanoramaMergeSheetController: NSWindowController, NSWindowDelegate {
         boundaryWarpField.alignment = .right
         boundaryWarpField.target = self
         boundaryWarpField.action = #selector(boundaryWarpFieldChanged(_:))
-        boundaryWarpField.setAccessibilityLabel("Boundary Warp amount")
+        boundaryWarpField.setAccessibilityLabel(String(localized: "Boundary Warp amount"))
         boundaryWarpField.widthAnchor.constraint(equalToConstant: 44).isActive = true
         let warpRow = NSStackView(views: [boundaryWarpSlider, boundaryWarpField])
         warpRow.spacing = 8
@@ -167,12 +167,12 @@ final class PanoramaMergeSheetController: NSWindowController, NSWindowDelegate {
             checkbox.target = self
             checkbox.action = #selector(optionChanged(_:))
         }
-        fillEdgesCheckbox.toolTip = "Fills the edges the photos don't reach with what's around them."
-        autoCropCheckbox.toolTip = "Crops away the edges the photos don't reach. The crop can be changed in Develop."
-        autoSettingsCheckbox.toolTip = "Starts the panorama with automatic tone settings."
-        createStackCheckbox.toolTip = "Stacks the panorama on top of the photos it was made from."
+        fillEdgesCheckbox.toolTip = String(localized: "Fills the edges the photos don't reach with what's around them.")
+        autoCropCheckbox.toolTip = String(localized: "Crops away the edges the photos don't reach. The crop can be changed in Develop.")
+        autoSettingsCheckbox.toolTip = String(localized: "Starts the panorama with automatic tone settings.")
+        createStackCheckbox.toolTip = String(localized: "Stacks the panorama on top of the photos it was made from.")
 
-        let warning = NSImageView(image: NSImage(systemSymbolName: "exclamationmark.circle", accessibilityDescription: "Note") ?? NSImage())
+        let warning = NSImageView(image: NSImage(systemSymbolName: "exclamationmark.circle", accessibilityDescription: String(localized: "Note")) ?? NSImage())
         warning.contentTintColor = .secondaryLabelColor
         warning.setContentHuggingPriority(.required, for: .horizontal)
         lensNotice.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
@@ -222,7 +222,7 @@ final class PanoramaMergeSheetController: NSWindowController, NSWindowDelegate {
         body.spacing = 20
         left.heightAnchor.constraint(equalTo: body.heightAnchor).isActive = true
 
-        let cancelButton = NSButton(title: "Cancel", target: self, action: #selector(cancel(_:)))
+        let cancelButton = NSButton(title: String(localized: "Cancel"), target: self, action: #selector(cancel(_:)))
         cancelButton.keyEquivalent = "\u{1b}"
         mergeButton.target = self
         mergeButton.action = #selector(merge(_:))
@@ -281,10 +281,11 @@ final class PanoramaMergeSheetController: NSWindowController, NSWindowDelegate {
             switch result {
             case .success(let previewer):
                 self.previewer = previewer
-                let things = brackets == nil ? "photos" : "bracket sets"
-                statusLabel.stringValue = previewer.mergedCount == previewer.photoCount
-                    ? "All \(previewer.photoCount) \(things) merged"
-                    : "\(previewer.mergedCount) of \(previewer.photoCount) \(things) merged"
+                let all = previewer.mergedCount == previewer.photoCount
+                let count = previewer.photoCount, merged = previewer.mergedCount
+                statusLabel.stringValue = brackets == nil
+                    ? (all ? String(localized: "All \(count) photos merged") : String(localized: "\(merged) of \(count) photos merged"))
+                    : (all ? String(localized: "All \(count) bracket sets merged") : String(localized: "\(merged) of \(count) bracket sets merged"))
                 lensNoticeRow.isHidden = previewer.lensWarning == nil
                 // Perspective can't show these photos: Spherical instead, as a headless merge does.
                 if options.projection == .perspective, !previewer.allowsPerspective { options.projection = .spherical }
@@ -293,7 +294,7 @@ final class PanoramaMergeSheetController: NSWindowController, NSWindowDelegate {
             case .failure(let error):
                 spinner.stopAnimation(nil)
                 problem = error.localizedDescription
-                statusLabel.stringValue = "The photos can’t be merged."
+                statusLabel.stringValue = String(localized: "The photos can’t be merged.")
                 messageLabel.stringValue = error.localizedDescription
                 updateControls()
             }

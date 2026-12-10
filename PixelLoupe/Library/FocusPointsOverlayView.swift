@@ -62,7 +62,7 @@ final class FocusPointsOverlayView: NSView {
 /// "No focus point recorded", at the top of the photo while Show Focus Points is on and the photo's file names no
 /// focus point (many Nikon DSLR frames leave it empty, for one), so an empty photo doesn't look like a failure.
 final class FocusPointsNoteView: NSVisualEffectView {
-    static let text = "No focus point recorded"
+    static let text = String(localized: "No focus point recorded")
 
     override init(frame: NSRect) {
         super.init(frame: frame)

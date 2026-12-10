@@ -83,7 +83,7 @@ final class ColorGradingWellPopover: NSViewController {
     private let closeButton = NSButton()
     private let swatchRow = NSStackView()
     private let spinner = NSProgressIndicator()
-    private let emptyLabel = NSTextField(labelWithString: "No colors")
+    private let emptyLabel = NSTextField(labelWithString: String(localized: "No colors"))
     private var targets: [ActionTarget] = []
     private var swatchTargets: [ActionTarget] = []
 
@@ -103,12 +103,12 @@ final class ColorGradingWellPopover: NSViewController {
     override func loadView() {
         let title = NSTextField(labelWithString: tab.title)
         title.font = .systemFont(ofSize: NSFont.smallSystemFontSize, weight: .semibold)
-        closeButton.image = NSImage(systemSymbolName: "xmark", accessibilityDescription: "Close")
+        closeButton.image = NSImage(systemSymbolName: "xmark", accessibilityDescription: String(localized: "Close"))
         closeButton.isBordered = false
         closeButton.bezelStyle = .toolbar
         closeButton.imagePosition = .imageOnly
         closeButton.contentTintColor = .secondaryLabelColor
-        closeButton.toolTip = "Close"
+        closeButton.toolTip = String(localized: "Close")
         closeButton.setAccessibilityIdentifier("colorGradingWellClose")
         closeButton.keyEquivalent = "\u{1b}"
         let closeTarget = ActionTarget { [weak self] _ in self?.onClose?() }
@@ -117,16 +117,16 @@ final class ColorGradingWellPopover: NSViewController {
         targets.append(closeTarget)
 
         currentWell.refusesFirstResponder = true
-        currentWell.setAccessibilityLabel("Current \(tab.title.lowercased()) color")
+        currentWell.setAccessibilityLabel(String(localized: "Current \(tab.title.lowercased()) color"))
 
         eyedropper.image = NSImage(systemSymbolName: "eyedropper", accessibilityDescription: nil)
         eyedropper.setButtonType(.pushOnPushOff)
         eyedropper.isBordered = false
         eyedropper.bezelStyle = .toolbar
         eyedropper.imagePosition = .imageOnly
-        eyedropper.toolTip = "Click, then click the photo to pick a color (or drag onto the photo)"
+        eyedropper.toolTip = String(localized: "Click, then click the photo to pick a color (or drag onto the photo)")
         eyedropper.onDrop = { [weak self] point in self?.onEyedropperDrop?(point) }
-        eyedropper.setAccessibilityLabel("Pick a \(tab.title.lowercased()) color from the photo")
+        eyedropper.setAccessibilityLabel(String(localized: "Pick a \(tab.title.lowercased()) color from the photo"))
         eyedropper.setAccessibilityIdentifier("colorGradingEyedropper")
         let eyedropperTarget = ActionTarget { [weak self] _ in
             guard let self else { return }
@@ -137,7 +137,7 @@ final class ColorGradingWellPopover: NSViewController {
         eyedropper.action = #selector(ActionTarget.fire(_:))
         targets.append(eyedropperTarget)
 
-        let label = NSTextField(labelWithString: tab == .global ? "Photo colors:" : "Photo colors in the \(tab.title.lowercased()):")
+        let label = NSTextField(labelWithString: tab == .global ? String(localized: "Photo colors:") : String(localized: "Photo colors in the \(tab.title.lowercased()):"))
         label.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
         label.textColor = .secondaryLabelColor
         emptyLabel.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
@@ -178,10 +178,10 @@ final class ColorGradingWellPopover: NSViewController {
         for (index, color) in swatches.enumerated() {
             let button = ColorGradingWellButton()
             button.color = NSColor(srgbRed: color.x, green: color.y, blue: color.z, alpha: 1)
-            button.setAccessibilityLabel("Photo color \(index + 1)")
+            button.setAccessibilityLabel(String(localized: "Photo color \(index + 1)"))
             button.setAccessibilityIdentifier("colorGradingSwatch.\(index)")
             if let wheel = ColorGradingSwatches.wheel(for: color) {
-                button.toolTip = "Hue \(Int((wheel.hue * 360).rounded())), Saturation \(Int((wheel.amount * 100).rounded()))"
+                button.toolTip = String(localized: "Hue \(Int((wheel.hue * 360).rounded())), Saturation \(Int((wheel.amount * 100).rounded()))")
             }
             let target = ActionTarget { [weak self] _ in self?.onPick?(color) }
             button.target = target

@@ -53,9 +53,9 @@ final class LightroomImportCoordinator {
             return
         }
         let panel = NSOpenPanel()
-        panel.title = "Import Lightroom Catalog"
-        panel.message = "Choose a Lightroom Classic catalog."
-        panel.prompt = "Choose"
+        panel.title = String(localized: "Import Lightroom Catalog")
+        panel.message = String(localized: "Choose a Lightroom Classic catalog.")
+        panel.prompt = String(localized: "Choose")
         panel.allowedContentTypes = [Self.catalogType]
         panel.canChooseDirectories = false
         panel.allowsMultipleSelection = false
@@ -119,13 +119,11 @@ final class LightroomImportCoordinator {
         guard !roots.isEmpty else { return }
         let alert = NSAlert()
         alert.messageText = roots.count == 1
-            ? "Give PixelLoupe access to “\(FileManager.default.displayName(atPath: roots[0]))”?"
-            : "Give PixelLoupe access to the \(roots.count) folders this catalog’s photos are in?"
-        alert.informativeText = "Lightroom keeps the photos in this catalog in folders PixelLoupe hasn’t been given yet. "
-            + "Choose each folder (or a folder that holds them) so the photos can be imported. Photos in folders you skip "
-            + "are imported as missing."
-        alert.addButton(withTitle: "Choose Folders…")
-        alert.addButton(withTitle: "Skip")
+            ? String(localized: "Give PixelLoupe access to “\(FileManager.default.displayName(atPath: roots[0]))”?")
+            : String(localized: "Give PixelLoupe access to the \(roots.count) folders this catalog’s photos are in?")
+        alert.informativeText = String(localized: "Lightroom keeps the photos in this catalog in folders PixelLoupe hasn’t been given yet. Choose each folder (or a folder that holds them) so the photos can be imported. Photos in folders you skip are imported as missing.")
+        alert.addButton(withTitle: String(localized: "Choose Folders…"))
+        alert.addButton(withTitle: String(localized: "Skip"))
         let response: NSApplication.ModalResponse
         if let parentWindow, parentWindow.attachedSheet == nil {
             response = await alert.beginSheetModal(for: parentWindow)
@@ -135,7 +133,7 @@ final class LightroomImportCoordinator {
         guard response == .alertFirstButtonReturn else { return }
         while let root = roots.first {
             let url = URL(filePath: root, directoryHint: .isDirectory)
-            let message = "Choose “\(FileManager.default.displayName(atPath: root))” to import the Lightroom photos in it."
+            let message = String(localized: "Choose “\(FileManager.default.displayName(atPath: root))” to import the Lightroom photos in it.")
             guard let granted = await AccessRequest.folder(url, message: message, in: parentWindow) else { break }
             // Access from the panel lasts while the app runs; the new catalog's folders get their bookmarks as they're saved.
             roots.removeAll { SecurityScopedBookmark.url(URL(filePath: $0), isWithin: granted) }
@@ -144,11 +142,10 @@ final class LightroomImportCoordinator {
 
     private func offerSnapshot(of url: URL) {
         let alert = NSAlert()
-        alert.messageText = "“\(url.lastPathComponent)” is open in Lightroom Classic"
-        alert.informativeText = "Quit Lightroom Classic and try again, or import a snapshot: a copy of the catalog as "
-            + "Lightroom has it right now. Lightroom’s own files are not changed."
-        alert.addButton(withTitle: "Import Snapshot")
-        alert.addButton(withTitle: "Cancel")
+        alert.messageText = String(localized: "“\(url.lastPathComponent)” is open in Lightroom Classic")
+        alert.informativeText = String(localized: "Quit Lightroom Classic and try again, or import a snapshot: a copy of the catalog as Lightroom has it right now. Lightroom’s own files are not changed.")
+        alert.addButton(withTitle: String(localized: "Import Snapshot"))
+        alert.addButton(withTitle: String(localized: "Cancel"))
         let proceed = { [self] (response: NSApplication.ModalResponse) in
             if response == .alertFirstButtonReturn {
                 open(url, access: .snapshot)

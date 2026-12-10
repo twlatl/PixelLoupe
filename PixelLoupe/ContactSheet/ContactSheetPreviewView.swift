@@ -26,7 +26,7 @@ final class ContactSheetPreviewView: NSView {
         super.init(frame: .zero)
         setAccessibilityElement(true)
         setAccessibilityRole(.group)
-        setAccessibilityLabel("Contact Sheet Preview")
+        setAccessibilityLabel(String(localized: "Contact Sheet Preview"))
         setAccessibilityIdentifier("contactSheetPreview")
         updateAccessibilityValue()
     }
@@ -47,7 +47,7 @@ final class ContactSheetPreviewView: NSView {
     }
 
     private func updateAccessibilityValue() {
-        setAccessibilityValue("\(layout.pageCount) page\(layout.pageCount == 1 ? "" : "s")")
+        setAccessibilityValue(String(localized: "\(layout.pageCount) pages"))
     }
 
     // MARK: Geometry

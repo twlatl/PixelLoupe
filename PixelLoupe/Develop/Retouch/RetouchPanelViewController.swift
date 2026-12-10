@@ -7,9 +7,9 @@ final class RetouchPanelViewController: NSViewController, NSTableViewDataSource,
 
         var title: String {
             switch self {
-            case .heal: "Heal"
-            case .clone: "Clone"
-            case .redEye: "Red Eye"
+            case .heal: String(localized: "Heal")
+            case .clone: String(localized: "Clone")
+            case .redEye: String(localized: "Red Eye")
             }
         }
     }
@@ -36,11 +36,11 @@ final class RetouchPanelViewController: NSViewController, NSTableViewDataSource,
     private struct Row { var id: UUID; var title: String }
     private var rows: [Row] {
         spots.enumerated().map { Row(id: $1.id, title: "\($1.kind.title) \($0 + 1)") }
-            + redEyes.enumerated().map { Row(id: $1.id, title: "Red Eye \($0 + 1)") }
+            + redEyes.enumerated().map { Row(id: $1.id, title: String(localized: "Red Eye \($0 + 1)")) }
     }
 
     override func loadView() {
-        let title = NSTextField(labelWithString: "SPOT REMOVAL")
+        let title = NSTextField(labelWithString: String(localized: "SPOT REMOVAL"))
         title.font = .systemFont(ofSize: 13, weight: .semibold)
         title.textColor = .secondaryLabelColor
 
@@ -68,7 +68,7 @@ final class RetouchPanelViewController: NSViewController, NSTableViewDataSource,
         table.rowHeight = 24
         table.dataSource = self
         table.delegate = self
-        table.setAccessibilityLabel("Spots")
+        table.setAccessibilityLabel(String(localized: "Spots"))
         table.setAccessibilityIdentifier("spotList")
         let scroll = NSScrollView()
         scroll.documentView = table
@@ -76,23 +76,23 @@ final class RetouchPanelViewController: NSViewController, NSTableViewDataSource,
         scroll.borderType = .bezelBorder
         scroll.heightAnchor.constraint(equalToConstant: 86).isActive = true
 
-        let size = SliderRow(title: "Size", range: RetouchOverlayView.radiusRange, defaultValue: 0.02, format: { String(format: "%.1f", $0 * 1000) })
-        let feather = SliderRow(title: "Feather", range: 0...1, defaultValue: 0.5, format: { String(format: "%.0f", $0 * 100) })
-        let opacity = SliderRow(title: "Opacity", range: 0...1, defaultValue: 1, format: { String(format: "%.0f", $0 * 100) })
-        for (row, name) in [(size, "Size"), (feather, "Feather"), (opacity, "Opacity")] {
+        let size = SliderRow(title: String(localized: "Size"), range: RetouchOverlayView.radiusRange, defaultValue: 0.02, format: { String(format: "%.1f", $0 * 1000) })
+        let feather = SliderRow(title: String(localized: "Feather"), range: 0...1, defaultValue: 0.5, format: { String(format: "%.0f", $0 * 100) })
+        let opacity = SliderRow(title: String(localized: "Opacity"), range: 0...1, defaultValue: 1, format: { String(format: "%.0f", $0 * 100) })
+        for (row, name) in [(size, String(localized: "Size")), (feather, String(localized: "Feather")), (opacity, String(localized: "Opacity"))] {
             row.setAccessibilityIdentifier("slider.Spot.\(name)")
             row.slider.setAccessibilityIdentifier("slider.Spot.\(name)")
         }
-        size.onChange = { [weak self] value, isFinal in self?.editSelected("Spot Size", isFinal: isFinal, spot: { $0.radius = value }, eye: { $0.radius = value }) }
-        feather.onChange = { [weak self] value, isFinal in self?.editSelected(self?.selectedIsEye == true ? "Red Eye Strength" : "Spot Feather", isFinal: isFinal, spot: { $0.feather = value }, eye: { $0.strength = value }) }
-        opacity.onChange = { [weak self] value, isFinal in self?.editSelected(self?.selectedIsEye == true ? "Red Eye Darken" : "Spot Opacity", isFinal: isFinal, spot: { $0.opacity = value }, eye: { $0.darken = value }) }
+        size.onChange = { [weak self] value, isFinal in self?.editSelected(String(localized: "Spot Size"), isFinal: isFinal, spot: { $0.radius = value }, eye: { $0.radius = value }) }
+        feather.onChange = { [weak self] value, isFinal in self?.editSelected(self?.selectedIsEye == true ? String(localized: "Red Eye Strength") : String(localized: "Spot Feather"), isFinal: isFinal, spot: { $0.feather = value }, eye: { $0.strength = value }) }
+        opacity.onChange = { [weak self] value, isFinal in self?.editSelected(self?.selectedIsEye == true ? String(localized: "Red Eye Darken") : String(localized: "Spot Opacity"), isFinal: isFinal, spot: { $0.opacity = value }, eye: { $0.darken = value }) }
         sizeRow = size; featherRow = feather; opacityRow = opacity
 
-        let delete = NSButton(title: "Delete", target: nil, action: nil)
+        let delete = NSButton(title: String(localized: "Delete"), target: nil, action: nil)
         delete.controlSize = .small
         delete.bezelStyle = .rounded
         delete.setAccessibilityIdentifier("deleteSpot")
-        let clear = NSButton(title: "Clear All", target: nil, action: nil)
+        let clear = NSButton(title: String(localized: "Clear All"), target: nil, action: nil)
         clear.controlSize = .small
         clear.bezelStyle = .rounded
         clear.setAccessibilityIdentifier("clearSpots")
@@ -139,9 +139,9 @@ final class RetouchPanelViewController: NSViewController, NSTableViewDataSource,
 
     private func updateHint() {
         hint.stringValue = switch mode {
-        case .heal: "Click a spot on the photo. Heal copies from nearby and matches the colors around it. Drag the spot or its source; scroll to resize."
-        case .clone: "Click a spot on the photo. Clone copies from nearby as it is. Drag the spot or its source; scroll to resize."
-        case .redEye: "Click an eye. Scroll to resize."
+        case .heal: String(localized: "Click a spot on the photo. Heal copies from nearby and matches the colors around it. Drag the spot or its source; scroll to resize.")
+        case .clone: String(localized: "Click a spot on the photo. Clone copies from nearby as it is. Drag the spot or its source; scroll to resize.")
+        case .redEye: String(localized: "Click an eye. Scroll to resize.")
         }
     }
 
@@ -169,7 +169,7 @@ final class RetouchPanelViewController: NSViewController, NSTableViewDataSource,
         detail.isHidden = selectedID == nil
         if let spot = spots.first(where: { $0.id == selectedID }) {
             sizeRow?.value = spot.radius; featherRow?.value = spot.feather; opacityRow?.value = spot.opacity
-            featherRow?.slider.setAccessibilityLabel("Feather"); opacityRow?.slider.setAccessibilityLabel("Opacity")
+            featherRow?.slider.setAccessibilityLabel(String(localized: "Feather")); opacityRow?.slider.setAccessibilityLabel(String(localized: "Opacity"))
         } else if let eye = redEyes.first(where: { $0.id == selectedID }) {
             sizeRow?.value = eye.radius; featherRow?.value = eye.strength; opacityRow?.value = eye.darken
         }
@@ -204,7 +204,7 @@ final class RetouchPanelViewController: NSViewController, NSTableViewDataSource,
             selectedID = nil
             onSelectionChange?(nil)
         }
-        onChange?(spots, redEyes, true, "Delete Spot")
+        onChange?(spots, redEyes, true, String(localized: "Delete Spot"))
         refresh()
     }
 
@@ -214,7 +214,7 @@ final class RetouchPanelViewController: NSViewController, NSTableViewDataSource,
         redEyes = []
         selectedID = nil
         onSelectionChange?(nil)
-        onChange?(spots, redEyes, true, "Clear Spots")
+        onChange?(spots, redEyes, true, String(localized: "Clear Spots"))
         refresh()
     }
 
@@ -243,11 +243,11 @@ final class RetouchPanelViewController: NSViewController, NSTableViewDataSource,
         label.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
         label.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
 
-        let delete = NSButton(image: NSImage(systemSymbolName: "xmark.circle.fill", accessibilityDescription: "Delete \(item.title)")!,
+        let delete = NSButton(image: NSImage(systemSymbolName: "xmark.circle.fill", accessibilityDescription: String(localized: "Delete \(item.title)"))!,
                               target: nil, action: nil)
         delete.isBordered = false
         delete.symbolConfiguration = NSImage.SymbolConfiguration(paletteColors: [.white, .systemRed])
-        delete.toolTip = "Delete \(item.title)"
+        delete.toolTip = String(localized: "Delete \(item.title)")
         delete.setAccessibilityIdentifier("deleteSpot.\(row)")
         delete.isEnabled = isEditingEnabled
         let id = item.id

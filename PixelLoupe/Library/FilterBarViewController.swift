@@ -108,7 +108,7 @@ final class FilterBarViewController: NSViewController, NSSearchFieldDelegate, NS
 
     /// "Library Filter:  Text | Attribute | Metadata | None", centered.
     private func header() -> NSView {
-        let title = NSTextField(labelWithString: "Library Filter:")
+        let title = NSTextField(labelWithString: String(localized: "Library Filter:"))
         title.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
         title.textColor = .secondaryLabelColor
 
@@ -117,7 +117,7 @@ final class FilterBarViewController: NSViewController, NSSearchFieldDelegate, NS
             state.filter.modes = LibraryFilter.Mode.modes(afterClicking: mode, in: state.filter.modes, extending: extending)
         }
         modeControl.sizingOptions = .intrinsicContentSize
-        modeControl.setAccessibilityLabel("Library filter modes")
+        modeControl.setAccessibilityLabel(String(localized: "Library filter modes"))
         modeControl.setAccessibilityIdentifier("filterModes")
 
         let leading = NSView()
@@ -131,8 +131,8 @@ final class FilterBarViewController: NSViewController, NSSearchFieldDelegate, NS
         presetsPopUp.controlSize = .small
         presetsPopUp.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
         presetsPopUp.menu?.delegate = self
-        presetsPopUp.toolTip = "Filter presets"
-        presetsPopUp.setAccessibilityLabel("Filter presets")
+        presetsPopUp.toolTip = String(localized: "Filter presets")
+        presetsPopUp.setAccessibilityLabel(String(localized: "Filter presets"))
         presetsPopUp.setAccessibilityIdentifier("filterPresets")
         presetsPopUp.translatesAutoresizingMaskIntoConstraints = false
         header.addSubview(presetsPopUp)
@@ -163,8 +163,8 @@ final class FilterBarViewController: NSViewController, NSSearchFieldDelegate, NS
         clear.isBordered = false
         clear.contentTintColor = .tertiaryLabelColor
         clear.tag = LibraryFilter.Mode.allCases.firstIndex(of: mode)!
-        clear.toolTip = "Clear the \(mode.title.lowercased()) filter"
-        clear.setAccessibilityLabel("Clear \(mode.title) filter")
+        clear.toolTip = String(localized: "Clear the \(mode.title.lowercased()) filter")
+        clear.setAccessibilityLabel(String(localized: "Clear \(mode.title) filter"))
         clear.setAccessibilityIdentifier("clearFilter.\(mode.rawValue)")
 
         let row = NSStackView(views: [label(mode.title + ":", emphasized: true)] + content + [spacer, clear])
@@ -180,8 +180,8 @@ final class FilterBarViewController: NSViewController, NSSearchFieldDelegate, NS
     /// Lightroom's Text row: which fields, how the words match, and the words.
     private func textRow() -> [NSView] {
         for (popUp, titles, identifier, label) in [
-            (textFieldPopUp, LibraryFilter.TextSearch.Field.allCases.map(\.title), "textFilterField", "Fields to search"),
-            (textRulePopUp, LibraryFilter.TextSearch.Rule.allCases.map(\.title), "textFilterRule", "How the words match"),
+            (textFieldPopUp, LibraryFilter.TextSearch.Field.allCases.map(\.title), "textFilterField", String(localized: "Fields to search")),
+            (textRulePopUp, LibraryFilter.TextSearch.Rule.allCases.map(\.title), "textFilterRule", String(localized: "How the words match")),
         ] {
             popUp.controlSize = .small
             popUp.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
@@ -191,8 +191,8 @@ final class FilterBarViewController: NSViewController, NSSearchFieldDelegate, NS
             popUp.setAccessibilityLabel(label)
             popUp.setAccessibilityIdentifier(identifier)
         }
-        searchField.placeholderString = "Search"
-        searchField.toolTip = "!word leaves out photos with the word, +word matches the start of a word, word+ the end"
+        searchField.placeholderString = String(localized: "Search")
+        searchField.toolTip = String(localized: "!word leaves out photos with the word, +word matches the start of a word, word+ the end")
         searchField.delegate = self
         searchField.target = self
         searchField.action = #selector(searchChanged(_:))
@@ -209,7 +209,7 @@ final class FilterBarViewController: NSViewController, NSSearchFieldDelegate, NS
     private func attributeRow() -> [NSView] {
         typealias Attributes = LibraryFilter.Attributes
         let edit = AttributeToggleControl(state: state, choices: AttributeToggleControl.choices(
-            Attributes.EditStatus.allCases, \.editStatus, title: { "\($0.title) Photos" },
+            Attributes.EditStatus.allCases, \.editStatus, title: { String(localized: "\($0.title) Photos") },
             symbol: { $0 == .edited ? "slider.horizontal.3" : "photo" },
             identifier: { "editFilter.\($0.rawValue)" }
         ))
@@ -225,19 +225,19 @@ final class FilterBarViewController: NSViewController, NSSearchFieldDelegate, NS
             identifier: { "kindFilter.\($0.rawValue)" }
         ))
         let stack = AttributeToggleControl(state: state, choices: AttributeToggleControl.choices(
-            Attributes.StackStatus.allCases, \.stackStatus, title: { "\($0.title) Photos" },
+            Attributes.StackStatus.allCases, \.stackStatus, title: { String(localized: "\($0.title) Photos") },
             symbol: { $0 == .stacked ? "square.stack.3d.up.fill" : "square" },
             identifier: { "stackFilter.\($0.rawValue)" }
         ))
         let first = NSStackView(views: [
-            label("Flag"), FlagFilterControl(state: state, identifierPrefix: "filterBar."), divider(),
-            label("Edit"), edit, divider(),
-            label("Rating"), RatingFilterControl(state: state),
+            label(String(localized: "Flag")), FlagFilterControl(state: state, identifierPrefix: "filterBar."), divider(),
+            label(String(localized: "Edit")), edit, divider(),
+            label(String(localized: "Rating")), RatingFilterControl(state: state),
         ])
         let second = NSStackView(views: [
-            label("Color"), ColorLabelFilterControl(state: state), divider(),
-            label("Kind"), kind, divider(),
-            label("Stack"), stack,
+            label(String(localized: "Color")), ColorLabelFilterControl(state: state), divider(),
+            label(String(localized: "Kind")), kind, divider(),
+            label(String(localized: "Stack")), stack,
         ])
         for half in [first, second] { half.spacing = 8 }
         attributeHalves.setViews([first, second], in: .leading)
@@ -329,7 +329,7 @@ final class FilterBarViewController: NSViewController, NSSearchFieldDelegate, NS
     // MARK: - Presets
 
     /// The matching preset's name, or Custom Filter.
-    var presetTitle: String { presets.preset(matching: state.filter.criteria)?.name ?? "Custom Filter" }
+    var presetTitle: String { presets.preset(matching: state.filter.criteria)?.name ?? String(localized: "Custom Filter") }
 
     /// The custom preset the filter matches, which Update, Rename and Delete act on.
     private var currentCustomPreset: FilterPreset? {
@@ -365,14 +365,14 @@ final class FilterBarViewController: NSViewController, NSSearchFieldDelegate, NS
             presets.custom.forEach(add)
         }
         menu.addItem(.separator())
-        let save = NSMenuItem(title: "Save Current Settings as New Preset…", action: #selector(saveNewPreset(_:)), keyEquivalent: "")
+        let save = NSMenuItem(title: String(localized: "Save Current Settings as New Preset…"), action: #selector(saveNewPreset(_:)), keyEquivalent: "")
         save.target = self
         menu.addItem(save)
         if let custom = currentCustomPreset {
             for (title, action) in [
-                ("Update Preset \u{201C}\(custom.name)\u{201D}", #selector(updatePreset(_:))),
-                ("Rename Preset \u{201C}\(custom.name)\u{201D}…", #selector(renamePreset(_:))),
-                ("Delete Preset \u{201C}\(custom.name)\u{201D}", #selector(deletePreset(_:))),
+                (String(localized: "Update Preset “\(custom.name)”"), #selector(updatePreset(_:))),
+                (String(localized: "Rename Preset “\(custom.name)”…"), #selector(renamePreset(_:))),
+                (String(localized: "Delete Preset “\(custom.name)”"), #selector(deletePreset(_:))),
             ] {
                 let item = NSMenuItem(title: title, action: action, keyEquivalent: "")
                 item.target = self
@@ -389,7 +389,7 @@ final class FilterBarViewController: NSViewController, NSSearchFieldDelegate, NS
     }
 
     @objc private func saveNewPreset(_ sender: Any?) {
-        askForPresetName(message: "New Preset", button: "Create", initial: "") { [weak self] name in
+        askForPresetName(message: String(localized: "New Preset"), button: String(localized: "Create"), initial: "") { [weak self] name in
             guard let self else { return }
             presets.save(state.filter.criteria, as: name)
         }
@@ -402,7 +402,7 @@ final class FilterBarViewController: NSViewController, NSSearchFieldDelegate, NS
 
     @objc private func renamePreset(_ sender: NSMenuItem) {
         guard let name = sender.representedObject as? String else { return }
-        askForPresetName(message: "Rename Preset", button: "Rename", initial: name) { [weak self] newName in
+        askForPresetName(message: String(localized: "Rename Preset"), button: String(localized: "Rename"), initial: name) { [weak self] newName in
             self?.presets.rename(name, to: newName)
         }
     }
@@ -417,11 +417,11 @@ final class FilterBarViewController: NSViewController, NSSearchFieldDelegate, NS
         guard let window = view.window else { return }
         let alert = NSAlert()
         alert.messageText = message
-        alert.informativeText = "Saves the Library Filter's modes and their settings, for every catalog."
+        alert.informativeText = String(localized: "Saves the Library Filter's modes and their settings, for every catalog.")
         alert.addButton(withTitle: button)
-        alert.addButton(withTitle: "Cancel")
+        alert.addButton(withTitle: String(localized: "Cancel"))
         let field = NSTextField(string: initial)
-        field.placeholderString = "Preset Name"
+        field.placeholderString = String(localized: "Preset Name")
         field.frame = NSRect(x: 0, y: 0, width: 240, height: 24)
         field.setAccessibilityIdentifier("presetName")
         alert.accessoryView = field
@@ -431,8 +431,8 @@ final class FilterBarViewController: NSViewController, NSSearchFieldDelegate, NS
             guard let self, response == .alertFirstButtonReturn, !name.isEmpty else { return }
             guard !presets.isBuiltIn(name) else {
                 let taken = NSAlert()
-                taken.messageText = "\u{201C}\(name)\u{201D} is a built-in preset."
-                taken.informativeText = "Choose another name."
+                taken.messageText = String(localized: "\u{201C}\(name)\u{201D} is a built-in preset.")
+                taken.informativeText = String(localized: "Choose another name.")
                 taken.beginSheetModal(for: window)
                 return
             }
@@ -536,10 +536,10 @@ struct FilterModePicker: View {
         CapsulePicker(
             options: Self.options,
             isSelected: { $0.map(selection.modes.contains) ?? selection.modes.isEmpty },
-            title: { $0?.title ?? "None" },
+            title: { $0?.title ?? String(localized: "None") },
             identifier: { "filterMode.\($0?.rawValue ?? "none")" },
             onSelect: { selection.onClick($0, NSEvent.modifierFlags.contains(.shift)) },
             size: .small,
-            help: { $0.map { "Filter by \($0.title.lowercased()); Shift-click to combine with other modes" } ?? "Turn off the filters" })
+            help: { $0.map { String(localized: "Filter by \($0.title.lowercased()); Shift-click to combine with other modes") } ?? String(localized: "Turn off the filters") })
     }
 }

@@ -7,22 +7,22 @@ nonisolated enum PresetSection: String, CaseIterable, Codable, Sendable {
 
     var title: String {
         switch self {
-        case .whiteBalance: "White Balance"
-        case .basicTone: "Basic Tone"
-        case .presence: "Presence"
-        case .toneCurve: "Tone Curve"
-        case .colorMixer: "Color Mixer"
-        case .colorGrading: "Color Grading"
-        case .blackAndWhite: "Black & White"
-        case .detail: "Detail (Sharpening, Noise Reduction and Denoise)"
-        case .effects: "Effects (Vignette and Grain)"
-        case .lens: "Lens Corrections"
-        case .transform: "Transform"
-        case .calibration: "Calibration"
-        case .profile: "Profile"
-        case .portraitLighting: "Portrait Lighting"
-        case .rimLight: "Rim Light"
-        case .blemishRemoval: "Blemish Removal"
+        case .whiteBalance: String(localized: "White Balance")
+        case .basicTone: String(localized: "Basic Tone")
+        case .presence: String(localized: "Presence")
+        case .toneCurve: String(localized: "Tone Curve")
+        case .colorMixer: String(localized: "Color Mixer")
+        case .colorGrading: String(localized: "Color Grading")
+        case .blackAndWhite: String(localized: "Black & White")
+        case .detail: String(localized: "Detail (Sharpening, Noise Reduction and Denoise)")
+        case .effects: String(localized: "Effects (Vignette and Grain)")
+        case .lens: String(localized: "Lens Corrections")
+        case .transform: String(localized: "Transform")
+        case .calibration: String(localized: "Calibration")
+        case .profile: String(localized: "Profile")
+        case .portraitLighting: String(localized: "Portrait Lighting")
+        case .rimLight: String(localized: "Rim Light")
+        case .blemishRemoval: String(localized: "Blemish Removal")
         }
     }
 
@@ -191,9 +191,9 @@ nonisolated enum PresetWriter {
         }
         if sections.contains(.colorMixer) {
             for range in PhotoAdjustments.SelectiveColorRange.allCases {
-                number("HueAdjustment\(range.title)", a.selectiveColor[range].hue * 100)
-                number("SaturationAdjustment\(range.title)", a.selectiveColor[range].saturation * 100)
-                number("LuminanceAdjustment\(range.title)", a.selectiveColor[range].luminance * 100)
+                number("HueAdjustment\(range.storedName)", a.selectiveColor[range].hue * 100)
+                number("SaturationAdjustment\(range.storedName)", a.selectiveColor[range].saturation * 100)
+                number("LuminanceAdjustment\(range.storedName)", a.selectiveColor[range].luminance * 100)
             }
         }
         if sections.contains(.colorGrading) {
@@ -209,7 +209,7 @@ nonisolated enum PresetWriter {
         }
         if sections.contains(.blackAndWhite) {
             out["ConvertToGrayscale"] = .text(a.blackAndWhite.isEnabled ? "True" : "False")
-            for range in PhotoAdjustments.SelectiveColorRange.allCases { number("GrayMixer\(range.title)", a.blackAndWhite[range] * 100) }
+            for range in PhotoAdjustments.SelectiveColorRange.allCases { number("GrayMixer\(range.storedName)", a.blackAndWhite[range] * 100) }
         }
         if sections.contains(.detail) {
             number("Sharpness", a.sharpen.intensity * 150)
@@ -376,5 +376,22 @@ nonisolated enum PresetWriter {
 
         """
         return Data(text.utf8)
+    }
+}
+
+nonisolated extension PhotoAdjustments.SelectiveColorRange {
+    /// The English color name Lightroom's preset keys are built from (`HueAdjustmentRed`). Never localized; `title` is the
+    /// name shown to the user.
+    var storedName: String {
+        switch self {
+        case .red: "Red"
+        case .orange: "Orange"
+        case .yellow: "Yellow"
+        case .green: "Green"
+        case .aqua: "Aqua"
+        case .blue: "Blue"
+        case .purple: "Purple"
+        case .magenta: "Magenta"
+        }
     }
 }

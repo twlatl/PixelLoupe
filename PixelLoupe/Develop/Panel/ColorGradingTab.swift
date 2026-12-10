@@ -7,11 +7,11 @@ nonisolated enum ColorGradingTab: Int, CaseIterable {
 
     var title: String {
         switch self {
-        case .all: "All"
-        case .shadows: "Shadows"
-        case .midtones: "Midtones"
-        case .highlights: "Highlights"
-        case .global: "Global"
+        case .all: String(localized: "All")
+        case .shadows: String(localized: "Shadows")
+        case .midtones: String(localized: "Midtones")
+        case .highlights: String(localized: "Highlights")
+        case .global: String(localized: "Global")
         }
     }
 

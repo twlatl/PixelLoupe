@@ -74,9 +74,9 @@ extension CatalogWindowController {
         guard let window else { return }
         let alert = NSAlert()
         alert.messageText = Self.bracketSizeAlert
-        alert.informativeText = "Merge To Non-HDR Panorama Instead?"
-        alert.addButton(withTitle: "Yes")
-        alert.addButton(withTitle: "Cancel")
+        alert.informativeText = String(localized: "Merge To Non-HDR Panorama Instead?")
+        alert.addButton(withTitle: String(localized: "Yes"))
+        alert.addButton(withTitle: String(localized: "Cancel"))
         alert.beginSheetModal(for: window) { [weak self] response in
             guard response == .alertFirstButtonReturn else { return }
             // Once the alert has gone: the window still has it as its sheet here.
@@ -84,7 +84,7 @@ extension CatalogWindowController {
         }
     }
 
-    static let bracketSizeAlert = "Unable To Detect HDR Exposure Bracket Size"
+    static let bracketSizeAlert = String(localized: "Unable To Detect HDR Exposure Bracket Size")
 
     /// The Panorama Merge Preview sheet (HDR Panorama's with `brackets`), then the merge.
     private func showPanoramaSheet(_ ids: [NSManagedObjectID], sources: [PhotoMergeSource], brackets: [[PhotoMergeSource]]?) {
@@ -117,7 +117,7 @@ extension CatalogWindowController {
         let ids = selectedMergeIDs()
         if let problem = PhotoMergeSource.problem(merging: editing.photoMergeSources(ids)) {
             let alert = NSAlert()
-            alert.messageText = "The photos can’t be merged."
+            alert.messageText = String(localized: "The photos can’t be merged.")
             alert.informativeText = problem.localizedDescription
             alert.beginSheetModal(for: window, completionHandler: nil)
             return
@@ -160,7 +160,7 @@ extension CatalogWindowController {
     private func showFocusStackProblem(_ sources: [PhotoMergeSource]) -> Bool {
         guard let window, let problem = FocusStackMerger.problem(merging: sources) else { return false }
         let alert = NSAlert()
-        alert.messageText = "The photos can’t be stacked."
+        alert.messageText = String(localized: "The photos can’t be stacked.")
         alert.informativeText = problem.localizedDescription
         alert.beginSheetModal(for: window, completionHandler: nil)
         return true
@@ -177,7 +177,7 @@ extension CatalogWindowController {
             let result = try await FocusStackRunner.run(
                 sources: sources, options: options, destination: destination, thumbnailDirectory: thumbnails, progress: progress
             )
-            let note = result.mergedCount < result.photoCount ? "\(result.mergedCount) of \(result.photoCount) photos merged" : nil
+            let note = result.mergedCount < result.photoCount ? String(localized: "\(result.mergedCount) of \(result.photoCount) photos merged") : nil
             return (result.output, note)
         }
     }
@@ -208,13 +208,14 @@ extension CatalogWindowController {
     private func startPanoramaMerge(_ ids: [NSManagedObjectID], options: PanoramaMergeOptions, brackets: [[PhotoMergeSource]]? = nil) {
         let sources = editing.photoMergeSources(ids)
         let kind: PhotoMergeKind = brackets == nil ? .panorama : .hdrPanorama
-        let things = brackets == nil ? "photos" : "bracket sets"
         startMerge(ids, kind: kind, createsStack: options.createsStack) { destination, thumbnails, progress in
             let result = try await PanoramaMergeRunner.run(
                 sources: sources, brackets: brackets, options: options, destination: destination,
                 thumbnailDirectory: thumbnails, progress: progress
             )
-            let note = result.mergedCount < result.photoCount ? "\(result.mergedCount) of \(result.photoCount) \(things) merged" : nil
+            let note = result.mergedCount < result.photoCount ? (brackets == nil
+                ? String(localized: "\(result.mergedCount) of \(result.photoCount) photos merged")
+                : String(localized: "\(result.mergedCount) of \(result.photoCount) bracket sets merged")) : nil
             return (result.output, note)
         }
     }
@@ -266,7 +267,7 @@ extension CatalogWindowController {
             case .failure(let error):
                 guard let window else { return }
                 let alert = NSAlert()
-                alert.messageText = "The photos couldn’t be merged."
+                alert.messageText = String(localized: "The photos couldn’t be merged.")
                 alert.informativeText = error.localizedDescription
                 alert.beginSheetModal(for: window, completionHandler: nil)
             }

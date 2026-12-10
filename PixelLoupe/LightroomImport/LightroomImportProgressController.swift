@@ -4,15 +4,15 @@ import AppKit
 final class LightroomImportProgressController: NSWindowController {
     var onCancel: (() -> Void)?
 
-    private let titleLabel = NSTextField(labelWithString: "Importing Lightroom catalog…")
+    private let titleLabel = NSTextField(labelWithString: String(localized: "Importing Lightroom catalog…"))
     private let detailLabel = NSTextField(labelWithString: " ")
     private let bar = NSProgressIndicator()
-    private let cancelButton = NSButton(title: "Cancel", target: nil, action: nil)
+    private let cancelButton = NSButton(title: String(localized: "Cancel"), target: nil, action: nil)
     private weak var parentWindow: NSWindow?
 
     init(catalogName: String) {
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 420, height: 130), styleMask: [.titled], backing: .buffered, defer: false)
-        window.title = "Importing “\(catalogName)”"
+        window.title = String(localized: "Importing “\(catalogName)”")
         super.init(window: window)
         window.contentView = makeContentView()
         window.setContentSize(window.contentView!.fittingSize)
@@ -46,9 +46,9 @@ final class LightroomImportProgressController: NSWindowController {
         bar.doubleValue = progress.fraction
         guard progress.phaseIndex < progress.phaseCount else { return }
         titleLabel.stringValue = progress.phaseTitle
-        let phase = "Step \(progress.phaseIndex + 1) of \(progress.phaseCount)"
+        let phase = String(localized: "Step \(progress.phaseIndex + 1) of \(progress.phaseCount)")
         detailLabel.stringValue = progress.total > 0
-            ? "\(phase) · \(progress.completed.formatted()) of \(progress.total.formatted())" : phase
+            ? String(localized: "\(phase) · \(progress.completed.formatted()) of \(progress.total.formatted())") : phase
     }
 
     private func makeContentView() -> NSView {
@@ -59,7 +59,7 @@ final class LightroomImportProgressController: NSWindowController {
         bar.maxValue = 1
         bar.isIndeterminate = true
         bar.startAnimation(nil)
-        bar.setAccessibilityLabel("Import progress")
+        bar.setAccessibilityLabel(String(localized: "Import progress"))
         cancelButton.target = self
         cancelButton.action = #selector(cancel(_:))
         cancelButton.keyEquivalent = "\u{1b}"
@@ -87,8 +87,8 @@ final class LightroomImportProgressController: NSWindowController {
 
     @objc private func cancel(_ sender: Any?) {
         cancelButton.isEnabled = false
-        titleLabel.stringValue = "Cancelling…"
-        detailLabel.stringValue = "The partly imported catalog will be deleted."
+        titleLabel.stringValue = String(localized: "Cancelling…")
+        detailLabel.stringValue = String(localized: "The partly imported catalog will be deleted.")
         onCancel?()
     }
 }

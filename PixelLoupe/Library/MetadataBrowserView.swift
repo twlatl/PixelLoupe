@@ -172,15 +172,15 @@ final class MetadataColumnView: NSView, NSOutlineViewDataSource, NSOutlineViewDe
         }
         menu.addItem(.separator())
         let count = state.filter.metadata.columns.count
-        let add = NSMenuItem(title: "Add Column", action: count < LibraryFilter.MetadataBrowser.columnCountRange.upperBound ? #selector(addColumn(_:)) : nil, keyEquivalent: "")
+        let add = NSMenuItem(title: String(localized: "Add Column"), action: count < LibraryFilter.MetadataBrowser.columnCountRange.upperBound ? #selector(addColumn(_:)) : nil, keyEquivalent: "")
         add.target = self
-        let remove = NSMenuItem(title: "Remove Column", action: count > 1 ? #selector(removeColumn(_:)) : nil, keyEquivalent: "")
+        let remove = NSMenuItem(title: String(localized: "Remove Column"), action: count > 1 ? #selector(removeColumn(_:)) : nil, keyEquivalent: "")
         remove.target = self
         menu.addItem(add)
         menu.addItem(remove)
         header.menu = menu
         header.selectItem(at: MetadataColumn.allCases.firstIndex(of: kind) ?? 0)
-        header.setAccessibilityLabel("Metadata column \(index + 1)")
+        header.setAccessibilityLabel(String(localized: "Metadata column \(index + 1)"))
         header.setAccessibilityIdentifier("metadataColumnHeader.\(index)")
 
         let name = NSTableColumn(identifier: .init("name"))
@@ -245,7 +245,7 @@ final class MetadataColumnView: NSView, NSOutlineViewDataSource, NSOutlineViewDe
     /// The values counted in the background, with "All" on top.
     func show(_ values: [MetadataColumn.Value]) {
         let total = values.reduce(0) { $0 + $1.count }
-        self.values = [MetadataColumn.Value(key: Self.allKey, title: "All", count: total)] + values
+        self.values = [MetadataColumn.Value(key: Self.allKey, title: String(localized: "All"), count: total)] + values
         isApplyingSelection = true
         outline.reloadData()
         applySelection()

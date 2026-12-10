@@ -38,7 +38,7 @@ final class RecentCatalogsMenu: NSObject, NSMenuDelegate {
             menu.addItem(item(for: entry))
         }
         if !entries.isEmpty { menu.addItem(.separator()) }
-        let clear = NSMenuItem(title: "Clear Menu", action: #selector(PixelLoupeActions.clearRecentCatalogs(_:)), keyEquivalent: "")
+        let clear = NSMenuItem(title: String(localized: "Clear Menu"), action: #selector(PixelLoupeActions.clearRecentCatalogs(_:)), keyEquivalent: "")
         clear.isEnabled = !entries.isEmpty
         menu.addItem(clear)
     }

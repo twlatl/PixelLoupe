@@ -54,8 +54,8 @@ final class PresetsPanelViewController: NSViewController, NSOutlineViewDataSourc
     let library: PresetLibrary
     let searchField = ClickToFocusSearchField()
     let outline = NSOutlineView()
-    let applyButton = NSButton(title: "Apply", target: nil, action: nil)
-    let copyButton = NSButton(title: "Copy", target: nil, action: nil)
+    let applyButton = NSButton(title: String(localized: "Apply"), target: nil, action: nil)
+    let copyButton = NSButton(title: String(localized: "Copy"), target: nil, action: nil)
     /// Lightroom's preset Amount, for the preset just applied (when it supports one).
     let amountSlider = AdjustmentSlider(value: 100, minValue: 0, maxValue: 200)
     let amountLabel = NSTextField(labelWithString: "")
@@ -92,26 +92,26 @@ final class PresetsPanelViewController: NSViewController, NSOutlineViewDataSourc
     }
 
     override func loadView() {
-        let heading = NSTextField(labelWithString: "PRESETS")
+        let heading = NSTextField(labelWithString: String(localized: "PRESETS"))
         heading.font = .systemFont(ofSize: 13, weight: .semibold)
         heading.textColor = .secondaryLabelColor
 
-        importButton.image = NSImage(systemSymbolName: "ellipsis.circle", accessibilityDescription: "Preset Options")
+        importButton.image = NSImage(systemSymbolName: "ellipsis.circle", accessibilityDescription: String(localized: "Preset Options"))
         importButton.isBordered = false
-        importButton.toolTip = "Import presets and choose which to show"
+        importButton.toolTip = String(localized: "Import presets and choose which to show")
         importButton.target = self
         importButton.action = #selector(showImportMenu(_:))
         importButton.setAccessibilityIdentifier("importPresetsButton")
-        createButton.image = NSImage(systemSymbolName: "plus", accessibilityDescription: "Create Preset")
+        createButton.image = NSImage(systemSymbolName: "plus", accessibilityDescription: String(localized: "Create Preset"))
         createButton.isBordered = false
-        createButton.toolTip = "Create a preset from this photo’s settings"
+        createButton.toolTip = String(localized: "Create a preset from this photo’s settings")
         createButton.target = self
         createButton.action = #selector(showCreatePreset(_:))
         createButton.setAccessibilityIdentifier("createPresetButton")
         // Embedded, the section's title names the panel.
         let header = NSStackView(views: isEmbedded ? [NSView(), createButton, importButton] : [heading, NSView(), createButton, importButton])
 
-        searchField.placeholderString = "Search presets"
+        searchField.placeholderString = String(localized: "Search presets")
         searchField.controlSize = .small
         searchField.sendsSearchStringImmediately = true
         searchField.delegate = self
@@ -131,7 +131,7 @@ final class PresetsPanelViewController: NSViewController, NSOutlineViewDataSourc
         let rowMenu = NSMenu()
         rowMenu.delegate = self
         outline.menu = rowMenu
-        outline.setAccessibilityLabel("Presets")
+        outline.setAccessibilityLabel(String(localized: "Presets"))
         // Hovering a preset previews it, as in Lightroom.
         outline.addTrackingArea(NSTrackingArea(
             rect: .zero, options: [.mouseMoved, .mouseEnteredAndExited, .activeInKeyWindow, .inVisibleRect], owner: self, userInfo: nil))
@@ -141,8 +141,8 @@ final class PresetsPanelViewController: NSViewController, NSOutlineViewDataSourc
         scroll.borderType = .bezelBorder
 
         for (button, identifier, tip, action) in [
-            (applyButton, "applyPreset", "Apply the preset to this photo (or double-click it)", #selector(applySelected(_:))),
-            (copyButton, "copyPreset", "Copy the preset; Photo ▸ Paste Settings (⇧⌘V) applies it to the selected photos", #selector(copySelected(_:))),
+            (applyButton, "applyPreset", String(localized: "Apply the preset to this photo (or double-click it)"), #selector(applySelected(_:))),
+            (copyButton, "copyPreset", String(localized: "Copy the preset; Photo ▸ Paste Settings (⇧⌘V) applies it to the selected photos"), #selector(copySelected(_:))),
         ] {
             button.controlSize = .small
             button.bezelStyle = .rounded
@@ -164,7 +164,7 @@ final class PresetsPanelViewController: NSViewController, NSOutlineViewDataSourc
         amountSlider.isContinuous = true
         amountSlider.target = self
         amountSlider.action = #selector(amountMoved(_:))
-        amountSlider.setAccessibilityLabel("Preset amount")
+        amountSlider.setAccessibilityLabel(String(localized: "Preset amount"))
         amountSlider.setAccessibilityIdentifier("presetAmount")
         let amountTitle = NSStackView(views: [amountLabel, NSView(), amountValue])
         amountRow.orientation = .vertical
@@ -176,10 +176,10 @@ final class PresetsPanelViewController: NSViewController, NSOutlineViewDataSourc
         amountSlider.widthAnchor.constraint(equalTo: amountRow.widthAnchor).isActive = true
         amountRow.isHidden = true
 
-        let emptyLabel = NSTextField(wrappingLabelWithString: "No presets yet. Import Lightroom presets (.xmp or .lrtemplate files) to use them here.")
+        let emptyLabel = NSTextField(wrappingLabelWithString: String(localized: "No presets yet. Import Lightroom presets (.xmp or .lrtemplate files) to use them here."))
         emptyLabel.textColor = .secondaryLabelColor
         emptyLabel.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
-        let importFiles = NSButton(title: "Import Profiles & Presets…", target: self, action: #selector(importFiles(_:)))
+        let importFiles = NSButton(title: String(localized: "Import Profiles & Presets…"), target: self, action: #selector(importFiles(_:)))
         importFiles.controlSize = .small
         importFiles.setAccessibilityIdentifier("importPresetFiles")
         var emptyViews: [NSView] = [emptyLabel, importFiles]
@@ -297,11 +297,11 @@ final class PresetsPanelViewController: NSViewController, NSOutlineViewDataSourc
         let label = NSTextField(labelWithString: text)
         label.font = isGroup ? .systemFont(ofSize: NSFont.smallSystemFontSize, weight: .semibold) : .systemFont(ofSize: NSFont.smallSystemFontSize)
         label.lineBreakMode = .byTruncatingTail
-        label.toolTip = partialReason.map { "\(text) — partially compatible: \($0)" } ?? text
+        label.toolTip = partialReason.map { String(localized: "\(text) — partially compatible: \($0)") } ?? text
         // Partially compatible presets are dimmed, as in Lightroom.
         if partialReason != nil {
             label.textColor = .tertiaryLabelColor
-            label.setAccessibilityValueDescription("Partially compatible")
+            label.setAccessibilityValueDescription(String(localized: "Partially compatible"))
         }
         let cell = NSTableCellView()
         cell.textField = label
@@ -362,17 +362,17 @@ final class PresetsPanelViewController: NSViewController, NSOutlineViewDataSourc
     @objc func showCreatePreset(_ sender: Any?) {
         guard let settings = currentSettings() else { return }
         let alert = NSAlert()
-        alert.messageText = "New Preset"
-        alert.informativeText = "Saves the chosen settings of this photo as a preset."
-        alert.addButton(withTitle: "Create")
-        alert.addButton(withTitle: "Cancel")
+        alert.messageText = String(localized: "New Preset")
+        alert.informativeText = String(localized: "Saves the chosen settings of this photo as a preset.")
+        alert.addButton(withTitle: String(localized: "Create"))
+        alert.addButton(withTitle: String(localized: "Cancel"))
         let name = NSTextField(string: "")
-        name.placeholderString = "Preset name"
+        name.placeholderString = String(localized: "Preset name")
         name.setAccessibilityIdentifier("newPresetName")
         let group = NSComboBox()
         group.addItems(withObjectValues: Array(Set(library.presets.filter { !library.isBuiltIn($0) }.map(\.group) + ["User Presets"])).sorted())
-        group.stringValue = "User Presets"
-        group.setAccessibilityLabel("Group")
+        group.stringValue = String(localized: "User Presets")
+        group.setAccessibilityLabel(String(localized: "Group"))
         var boxes: [(PresetSection, NSButton)] = []
         let checks = NSStackView()
         checks.orientation = .vertical
@@ -384,7 +384,7 @@ final class PresetsPanelViewController: NSViewController, NSOutlineViewDataSourc
             boxes.append((section, box))
             checks.addArrangedSubview(box)
         }
-        let groupRow = NSStackView(views: [NSTextField(labelWithString: "Group:"), group])
+        let groupRow = NSStackView(views: [NSTextField(labelWithString: String(localized: "Group:")), group])
         let stack = NSStackView(views: [name, groupRow, checks])
         stack.orientation = .vertical
         stack.alignment = .leading
@@ -447,8 +447,8 @@ final class PresetsPanelViewController: NSViewController, NSOutlineViewDataSourc
     private func askName(title: String, initial: String, completion: @escaping (String) -> Void) {
         let alert = NSAlert()
         alert.messageText = title
-        alert.addButton(withTitle: "Rename")
-        alert.addButton(withTitle: "Cancel")
+        alert.addButton(withTitle: String(localized: "Rename"))
+        alert.addButton(withTitle: String(localized: "Cancel"))
         let field = NSTextField(string: initial)
         field.frame = NSRect(x: 0, y: 0, width: 260, height: 24)
         alert.accessoryView = field
@@ -471,28 +471,28 @@ final class PresetsPanelViewController: NSViewController, NSOutlineViewDataSourc
         }
         menuTargets = []
         if let preset = (item as? Item)?.preset {
-            add("Apply") { [weak self] in if self?.isEditingEnabled == true { self?.onApply?(preset) } }
-            add("Copy") { SettingsClipboard.content = .preset(preset) }
+            add(String(localized: "Apply")) { [weak self] in if self?.isEditingEnabled == true { self?.onApply?(preset) } }
+            add(String(localized: "Copy")) { SettingsClipboard.content = .preset(preset) }
             // PixelLoupe's own presets are read-only.
             guard !library.isBuiltIn(preset) else { return }
             menu.addItem(.separator())
-            add("Update with Current Settings") { [weak self] in
+            add(String(localized: "Update with Current Settings")) { [weak self] in
                 guard let self, let settings = currentSettings() else { return }
                 Task { do { try await self.library.update(preset, with: settings) } catch { self.show(error) } }
             }
-            add("Rename…") { [weak self] in
-                self?.askName(title: "Rename Preset", initial: preset.name) { name in
+            add(String(localized: "Rename…")) { [weak self] in
+                self?.askName(title: String(localized: "Rename Preset"), initial: preset.name) { name in
                     Task { do { try await self?.library.rename(preset, to: name) } catch { self?.show(error) } }
                 }
             }
-            add("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([preset.url]) }
+            add(String(localized: "Show in Finder")) { NSWorkspace.shared.activateFileViewerSelecting([preset.url]) }
             menu.addItem(.separator())
-            add("Delete") { [weak self] in
+            add(String(localized: "Delete")) { [weak self] in
                 Task { do { try await self?.library.delete(preset) } catch { self?.show(error) } }
             }
         } else if let group = item as? Group, !group.presets.contains(where: library.isBuiltIn) {
-            add("Rename Group…") { [weak self] in
-                self?.askName(title: "Rename Group", initial: group.name) { name in
+            add(String(localized: "Rename Group…")) { [weak self] in
+                self?.askName(title: String(localized: "Rename Group"), initial: group.name) { name in
                     Task { do { try await self?.library.renameGroup(group.name, to: name) } catch { self?.show(error) } }
                 }
             }
@@ -507,7 +507,7 @@ final class PresetsPanelViewController: NSViewController, NSOutlineViewDataSourc
     func showAmount(for name: String?, amount: Double = 1) {
         amountRow.isHidden = name == nil
         guard let name else { return }
-        amountLabel.stringValue = "Amount: \(name)"
+        amountLabel.stringValue = String(localized: "Amount: \(name)")
         amountSlider.doubleValue = amount * 100
         amountValue.stringValue = "\(Int((amount * 100).rounded()))"
     }
@@ -537,14 +537,14 @@ final class PresetsPanelViewController: NSViewController, NSOutlineViewDataSourc
 
     @objc private func showImportMenu(_ sender: NSButton) {
         let menu = NSMenu()
-        menu.addItem(withTitle: "Import Profiles & Presets…", action: #selector(importFiles(_:)), keyEquivalent: "").target = self
+        menu.addItem(withTitle: String(localized: "Import Profiles & Presets…"), action: #selector(importFiles(_:)), keyEquivalent: "").target = self
         if let title = Self.importLightroomTitle {
             menu.addItem(withTitle: title, action: #selector(importLightroom(_:)), keyEquivalent: "").target = self
         }
         menu.addItem(.separator())
-        menu.addItem(withTitle: "Show Presets Folder", action: #selector(showFolder(_:)), keyEquivalent: "").target = self
+        menu.addItem(withTitle: String(localized: "Show Presets Folder"), action: #selector(showFolder(_:)), keyEquivalent: "").target = self
         menu.addItem(.separator())
-        let partial = NSMenuItem(title: "Show Partially Compatible Presets", action: #selector(togglePartiallyCompatible(_:)), keyEquivalent: "")
+        let partial = NSMenuItem(title: String(localized: "Show Partially Compatible Presets"), action: #selector(togglePartiallyCompatible(_:)), keyEquivalent: "")
         partial.target = self
         partial.state = showsPartiallyCompatible ? .on : .off
         menu.addItem(partial)
@@ -557,9 +557,9 @@ final class PresetsPanelViewController: NSViewController, NSOutlineViewDataSourc
 
     @objc func importFiles(_ sender: Any?) {
         let panel = NSOpenPanel()
-        panel.title = "Import Profiles & Presets"
-        panel.message = "Choose Lightroom presets (.xmp or .lrtemplate), profiles (.xmp or .dcp), or folders of them."
-        panel.prompt = "Import"
+        panel.title = String(localized: "Import Profiles & Presets")
+        panel.message = String(localized: "Choose Lightroom presets (.xmp or .lrtemplate), profiles (.xmp or .dcp), or folders of them.")
+        panel.prompt = String(localized: "Import")
         panel.allowedContentTypes = ["xmp", "dcp", LegacyPreset.fileExtension].map { UTType(filenameExtension: $0) ?? .data }
         panel.canChooseDirectories = true
         panel.allowsMultipleSelection = true
@@ -570,8 +570,8 @@ final class PresetsPanelViewController: NSViewController, NSOutlineViewDataSourc
     /// Import Lightroom's Presets, when it's offered: outside the sandbox only when Lightroom's folders are there, read
     /// straight away; in the App Sandbox always, with "…", since it asks for the folders (RAW-334).
     static var importLightroomTitle: String? {
-        if FolderAccess.isSandboxed { return "Import Lightroom’s Presets…" }
-        return PresetLibrary.lightroomSources.isEmpty ? nil : "Import Lightroom’s Presets"
+        if FolderAccess.isSandboxed { return String(localized: "Import Lightroom’s Presets…") }
+        return PresetLibrary.lightroomSources.isEmpty ? nil : String(localized: "Import Lightroom’s Presets")
     }
 
     @objc func importLightroom(_ sender: Any?) {
@@ -587,10 +587,9 @@ final class PresetsPanelViewController: NSViewController, NSOutlineViewDataSourc
     /// Adobe's folders until it's given them (RAW-334). The panel opens where Lightroom keeps them.
     private func chooseLightroomFolders() {
         let panel = NSOpenPanel()
-        panel.title = "Import Lightroom’s Presets"
-        panel.message = "Choose Lightroom’s Settings folder, and its CameraProfiles folder to bring camera profiles too "
-            + "(⌘-click to choose both)."
-        panel.prompt = "Import"
+        panel.title = String(localized: "Import Lightroom’s Presets")
+        panel.message = String(localized: "Choose Lightroom’s Settings folder, and its CameraProfiles folder to bring camera profiles too (⌘-click to choose both).")
+        panel.prompt = String(localized: "Import")
         panel.canChooseFiles = false
         panel.canChooseDirectories = true
         panel.allowsMultipleSelection = true
@@ -610,8 +609,8 @@ final class PresetsPanelViewController: NSViewController, NSOutlineViewDataSourc
             let result = await library.importPresets(from: sources, cameraProfilesForTheirCameraOnly: cameraProfilesForTheirCameraOnly)
             guard result == .init(), let window = view.window else { return }
             let alert = NSAlert()
-            alert.messageText = "No profiles or presets were imported"
-            alert.informativeText = "The files chosen aren’t Lightroom presets or profiles."
+            alert.messageText = String(localized: "No profiles or presets were imported")
+            alert.informativeText = String(localized: "The files chosen aren’t Lightroom presets or profiles.")
             alert.beginSheetModal(for: window, completionHandler: nil)
         }
     }

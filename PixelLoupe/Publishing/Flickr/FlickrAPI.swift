@@ -22,10 +22,10 @@ nonisolated struct FlickrAPI: Sendable {
 
         var errorDescription: String? {
             switch self {
-            case .notAuthorized: "Flickr no longer accepts PixelLoupe’s sign-in. Authorize again in the Publishing Manager."
-            case .photoNotFound: "The photo isn’t on Flickr any more."
-            case .failed(_, let message): "Flickr: \(message)"
-            case .unexpectedResponse: "Flickr sent an unexpected response."
+            case .notAuthorized: String(localized: "Flickr no longer accepts PixelLoupe’s sign-in. Authorize again in the Publishing Manager.")
+            case .photoNotFound: String(localized: "The photo isn’t on Flickr any more.")
+            case .failed(_, let message): String(localized: "Flickr: \(message)")
+            case .unexpectedResponse: String(localized: "Flickr sent an unexpected response.")
             }
         }
 
@@ -73,7 +73,7 @@ nonisolated struct FlickrAPI: Sendable {
         }
         guard let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { throw APIError.unexpectedResponse }
         guard json["stat"] as? String == "ok" else {
-            throw APIError(code: json["code"] as? Int ?? 0, message: json["message"] as? String ?? "Unknown error")
+            throw APIError(code: json["code"] as? Int ?? 0, message: json["message"] as? String ?? String(localized: "Unknown error"))
         }
         return json
     }
@@ -138,11 +138,11 @@ nonisolated struct FlickrAPI: Sendable {
                 let status = (response as? HTTPURLResponse)?.statusCode ?? 0
                 if status == 401 || status == 403 { throw APIError.notAuthorized }
                 guard status == 429 || status >= 500 else {
-                    guard (200..<300).contains(status) else { throw APIError.failed(code: status, message: "HTTP \(status)") }
+                    guard (200..<300).contains(status) else { throw APIError.failed(code: status, message: String(localized: "HTTP \(status)")) }
                     return data
                 }
                 let retryAfter = (response as? HTTPURLResponse)?.value(forHTTPHeaderField: "Retry-After").flatMap(Double.init)
-                guard let delay = delays.next() else { throw APIError.failed(code: status, message: "Flickr is busy (HTTP \(status)). Try again later.") }
+                guard let delay = delays.next() else { throw APIError.failed(code: status, message: String(localized: "Flickr is busy (HTTP \(status)). Try again later.")) }
                 try await sleep(max(delay, retryAfter ?? 0))
             } catch let error as URLError where [.timedOut, .networkConnectionLost, .cannotConnectToHost].contains(error.code) {
                 guard let delay = delays.next() else { throw error }

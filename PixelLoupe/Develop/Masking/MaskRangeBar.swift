@@ -207,7 +207,7 @@ final class MaskRangeBar: NSControl {
     var upperLabel: String { String(format: "%.0f/%.0f", range.normalized.upperFull * 100, range.normalized.upper * 100) }
 
     private func updateAccessibilityValue() {
-        setAccessibilityValueDescription("\(lowerLabel) to \(upperLabel)")
-        setAccessibilityValue("\(lowerLabel) to \(upperLabel)")
+        setAccessibilityValueDescription(String(localized: "\(lowerLabel) to \(upperLabel)"))
+        setAccessibilityValue(String(localized: "\(lowerLabel) to \(upperLabel)"))
     }
 }

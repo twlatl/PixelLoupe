@@ -60,11 +60,11 @@ nonisolated enum VectorscopeColorSpace: String, CaseIterable, Codable, Sendable 
 
     var title: String {
         switch self {
-        case .sRGB: "sRGB"
-        case .adobeRGB: "Adobe RGB (1998)"
-        case .displayP3: "Display P3"
-        case .rec2020: "Rec. 2020"
-        case .proPhoto: "ProPhoto"
+        case .sRGB: String(localized: "sRGB")
+        case .adobeRGB: String(localized: "Adobe RGB (1998)")
+        case .displayP3: String(localized: "Display P3")
+        case .rec2020: String(localized: "Rec. 2020")
+        case .proPhoto: String(localized: "ProPhoto")
         }
     }
 

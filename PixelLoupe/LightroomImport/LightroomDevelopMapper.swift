@@ -36,15 +36,15 @@ nonisolated enum LightroomDevelopMapper {
         var reportOnly = false
     }
 
-    static let autoWhiteBalance = Difference(key: "white-balance-auto", title: "Auto white balance imported as As Shot")
-    static let whiteBalanceRange = Difference(key: "white-balance-range", title: "White balance outside PixelLoupe’s range was limited")
-    static let olderProcess = Difference(key: "older-process-version", title: "Older process version — approximated")
-    static let curvePoints = Difference(key: "curve-points", title: "Tone curve with more than 16 points was simplified")
-    static let sharpeningOff = Difference(key: "sharpening-default", title: "Sharpening turned off in Lightroom: PixelLoupe keeps its default RAW sharpening")
-    static let cropApproximated = Difference(key: "crop-approximated", title: "Crop imported without the photo’s size, so a straightened crop may be off")
-    static let lensProfileUnmatched = Difference(key: "lens-profile-unmatched", title: "Lens profile not found in LensFun: the camera’s own correction is used where it has one")
-    static let uprightNotApplied = Difference(key: "upright", title: "Upright not applied: Lightroom’s stored transform isn’t used yet; manual sliders are")
-    static let unknownSettings = Difference(key: "unknown-settings", title: "Settings from a newer version of Lightroom not imported")
+    static let autoWhiteBalance = Difference(key: "white-balance-auto", title: String(localized: "Auto white balance imported as As Shot"))
+    static let whiteBalanceRange = Difference(key: "white-balance-range", title: String(localized: "White balance outside PixelLoupe’s range was limited"))
+    static let olderProcess = Difference(key: "older-process-version", title: String(localized: "Older process version — approximated"))
+    static let curvePoints = Difference(key: "curve-points", title: String(localized: "Tone curve with more than 16 points was simplified"))
+    static let sharpeningOff = Difference(key: "sharpening-default", title: String(localized: "Sharpening turned off in Lightroom: PixelLoupe keeps its default RAW sharpening"))
+    static let cropApproximated = Difference(key: "crop-approximated", title: String(localized: "Crop imported without the photo’s size, so a straightened crop may be off"))
+    static let lensProfileUnmatched = Difference(key: "lens-profile-unmatched", title: String(localized: "Lens profile not found in LensFun: the camera’s own correction is used where it has one"))
+    static let uprightNotApplied = Difference(key: "upright", title: String(localized: "Upright not applied: Lightroom’s stored transform isn’t used yet; manual sliders are"))
+    static let unknownSettings = Difference(key: "unknown-settings", title: String(localized: "Settings from a newer version of Lightroom not imported"))
 
     /// Maps `input` into `adjustments` (which keeps what earlier steps set, such as orientation).
     static func apply(_ input: Input, to adjustments: inout PhotoAdjustments) -> [Difference] {
@@ -152,7 +152,7 @@ nonisolated enum LightroomDevelopMapper {
         func value(_ key: String) -> Double? { settings[key].flatMap(number) }
 
         for range in PhotoAdjustments.SelectiveColorRange.allCases {
-            let name = range.title
+            let name = range.storedName
             if let hue = value("HueAdjustment\(name)"), hue != 0 { adjustments.selectiveColor[range].hue = LightroomScales.percent(hue) }
             if let saturation = value("SaturationAdjustment\(name)"), saturation != 0 {
                 adjustments.selectiveColor[range].saturation = LightroomScales.percent(saturation)
@@ -265,11 +265,11 @@ nonisolated enum LightroomDevelopMapper {
 
     // MARK: - Masks
 
-    static let brushMasks = Difference(key: "masks-brush", title: "Brush masks not imported")
-    static let aiMasks = Difference(key: "masks-ai", title: "AI masks (subject, sky, background, people…) not imported")
-    static let rangeMasks = Difference(key: "masks-range", title: "Range masks not imported")
-    static let otherMasks = Difference(key: "masks-other", title: "Masks of an unknown type not imported")
-    static let localSettings = Difference(key: "masks-local-settings", title: "Local sharpening, noise, moiré, defringe and toning not imported")
+    static let brushMasks = Difference(key: "masks-brush", title: String(localized: "Brush masks not imported"))
+    static let aiMasks = Difference(key: "masks-ai", title: String(localized: "AI masks (subject, sky, background, people…) not imported"))
+    static let rangeMasks = Difference(key: "masks-range", title: String(localized: "Range masks not imported"))
+    static let otherMasks = Difference(key: "masks-other", title: String(localized: "Masks of an unknown type not imported"))
+    static let localSettings = Difference(key: "masks-local-settings", title: String(localized: "Local sharpening, noise, moiré, defringe and toning not imported"))
 
     /// The local sliders a mask carries that PixelLoupe has nothing for.
     private static let unsupportedLocalKeys = [
@@ -380,7 +380,7 @@ nonisolated enum LightroomDevelopMapper {
 
     // MARK: - Spot removal and red eye
 
-    static let aiRemove = Difference(key: "retouch-ai", title: "Generative or AI removal, and spot types PixelLoupe doesn’t know, not imported")
+    static let aiRemove = Difference(key: "retouch-ai", title: String(localized: "Generative or AI removal, and spot types PixelLoupe doesn’t know, not imported"))
 
     /// A spot's source when Lightroom picked it itself: beside the spot, on the side with room.
     static func automaticSource(for center: PhotoAdjustments.UnitPoint, radius: Double, imageSize: CGSize) -> PhotoAdjustments.UnitPoint {
@@ -464,7 +464,7 @@ nonisolated enum LightroomDevelopMapper {
 
     /// Imported as Default: Adobe's standard-rendering profiles, which nearly every photo has.
     static let defaultProfileNote = Difference(
-        key: "profile-default", title: "photos use an Adobe Color or Standard profile: imported as PixelLoupe’s Default, which is close but not identical",
+        key: "profile-default", title: String(localized: "photos use an Adobe Color or Standard profile: imported as PixelLoupe’s Default, which is close but not identical"),
         reportOnly: true)
 
     /// What PixelLoupe makes of a Lightroom profile name.
@@ -543,15 +543,15 @@ nonisolated enum LightroomDevelopMapper {
             return [defaultProfileNote]
         case .look(let kind):
             adjustments.profile = .init(kind: kind, amount: amount.clamped(to: 0...2), importedName: name)
-            return [Difference(key: "profile-approximated", title: "Lightroom profile replaced by PixelLoupe’s own look")]
+            return [Difference(key: "profile-approximated", title: String(localized: "Lightroom profile replaced by PixelLoupe’s own look"))]
         case .blackAndWhite:
             adjustments.blackAndWhite.isEnabled = true
             adjustments.blackAndWhite.intensity = 1
             adjustments.profile = .init(kind: .standard, amount: amount.clamped(to: 0...2), importedName: name)
-            return [Difference(key: "profile-black-and-white", title: "Lightroom B&W profile replaced by PixelLoupe’s black and white")]
+            return [Difference(key: "profile-black-and-white", title: String(localized: "Lightroom B&W profile replaced by PixelLoupe’s black and white"))]
         case .unknown:
             // The look's name for one of the lens-profile style entries is no profile either.
-            return [Difference(key: profileKey(for: name), title: "Profile “\(name)” isn’t available: imported as Default")]
+            return [Difference(key: profileKey(for: name), title: String(localized: "Profile “\(name)” isn’t available: imported as Default"))]
         }
     }
 

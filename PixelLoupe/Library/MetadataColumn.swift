@@ -12,24 +12,24 @@ nonisolated enum MetadataColumn: String, CaseIterable, Codable, Sendable {
 
     var title: String {
         switch self {
-        case .date: "Date"
-        case .fileType: "File Type"
-        case .keyword: "Keyword"
-        case .label: "Label"
-        case .flag: "Flag"
-        case .rating: "Rating"
-        case .camera: "Camera"
-        case .lens: "Lens"
-        case .focalLength: "Focal Length"
-        case .shutterSpeed: "Shutter Speed"
-        case .aperture: "Aperture"
-        case .iso: "ISO Speed"
-        case .gps: "GPS Data"
-        case .treatment: "Treatment"
-        case .aspectRatio: "Aspect Ratio"
-        case .creator: "Creator"
-        case .copyright: "Copyright"
-        case .folder: "Folder"
+        case .date: String(localized: "Date")
+        case .fileType: String(localized: "File Type")
+        case .keyword: String(localized: "Keyword")
+        case .label: String(localized: "Label")
+        case .flag: String(localized: "Flag")
+        case .rating: String(localized: "Rating")
+        case .camera: String(localized: "Camera")
+        case .lens: String(localized: "Lens")
+        case .focalLength: String(localized: "Focal Length")
+        case .shutterSpeed: String(localized: "Shutter Speed")
+        case .aperture: String(localized: "Aperture")
+        case .iso: String(localized: "ISO Speed")
+        case .gps: String(localized: "GPS Data")
+        case .treatment: String(localized: "Treatment")
+        case .aspectRatio: String(localized: "Aspect Ratio")
+        case .creator: String(localized: "Creator")
+        case .copyright: String(localized: "Copyright")
+        case .folder: String(localized: "Folder")
         }
     }
 
@@ -160,7 +160,7 @@ nonisolated enum MetadataColumn: String, CaseIterable, Codable, Sendable {
         switch self {
         case .date:
             let parts = key.split(separator: "-").compactMap { Int($0) }
-            guard let range = Self.dateRange(forKey: key) else { return "Unknown Date" }
+            guard let range = Self.dateRange(forKey: key) else { return String(localized: "Unknown Date") }
             return switch parts.count {
             case 1: String(parts[0])
             case 2: range.lowerBound.formatted(.dateTime.month(.wide))
@@ -171,45 +171,45 @@ nonisolated enum MetadataColumn: String, CaseIterable, Codable, Sendable {
         case .label:
             if key.hasPrefix("text:") { return String(key.dropFirst(5)) }
             let label = ColorLabel(rawValue: Int16(key) ?? 0) ?? .none
-            return label == .none ? "No Label" : label.title
+            return label == .none ? String(localized: "No Label") : label.title
         case .flag:
-            return PhotoFlag(rawValue: Int16(key) ?? 0)?.title ?? "Unflagged"
+            return PhotoFlag(rawValue: Int16(key) ?? 0)?.title ?? String(localized: "Unflagged")
         case .rating:
             let rating = Int(key) ?? 0
-            return rating == 0 ? "Unrated" : String(repeating: "★", count: rating)
+            return rating == 0 ? String(localized: "Unrated") : String(repeating: "★", count: rating)
         case .focalLength:
             let value = Double(key) ?? 0
-            return value > 0 ? "\(value.formatted(.number.precision(.fractionLength(0...1)))) mm" : "Unknown Focal Length"
+            return value > 0 ? "\(value.formatted(.number.precision(.fractionLength(0...1)))) mm" : String(localized: "Unknown Focal Length")
         case .shutterSpeed:
             let value = Double(key) ?? 0
-            guard value > 0 else { return "Unknown Shutter Speed" }
+            guard value > 0 else { return String(localized: "Unknown Shutter Speed") }
             return value >= 1 ? "\(value.formatted(.number.precision(.fractionLength(0...1)))) sec" : "1/\(Int((1 / value).rounded())) sec"
         case .aperture:
             let value = Double(key) ?? 0
-            return value > 0 ? "f / \(value.formatted(.number.precision(.fractionLength(1))))" : "Unknown Aperture"
+            return value > 0 ? "f / \(value.formatted(.number.precision(.fractionLength(1))))" : String(localized: "Unknown Aperture")
         case .iso:
             let value = Int(key) ?? 0
-            return value > 0 ? "ISO \(value)" : "Unknown ISO"
+            return value > 0 ? String(localized: "ISO \(value)") : String(localized: "Unknown ISO")
         case .gps:
-            return key == "1" ? "Has GPS" : "No GPS"
+            return key == "1" ? String(localized: "Has GPS") : String(localized: "No GPS")
         case .treatment:
-            return key == "1" ? "Black & White" : "Color"
+            return key == "1" ? String(localized: "Black & White") : String(localized: "Color")
         case .aspectRatio:
             return switch key {
-            case "landscape": "Landscape"
-            case "portrait": "Portrait"
-            default: "Square"
+            case "landscape": String(localized: "Landscape")
+            case "portrait": String(localized: "Portrait")
+            default: String(localized: "Square")
             }
         case .folder:
-            return key.isEmpty ? "No Folder" : (key as NSString).lastPathComponent
+            return key.isEmpty ? String(localized: "No Folder") : (key as NSString).lastPathComponent
         case .fileType, .camera, .lens, .creator, .copyright:
             guard key.isEmpty else { return key }
             return switch self {
-            case .fileType: "Unknown Type"
-            case .camera: "Unknown Camera"
-            case .lens: "Unknown Lens"
-            case .creator: "No Creator"
-            default: "No Copyright"
+            case .fileType: String(localized: "Unknown Type")
+            case .camera: String(localized: "Unknown Camera")
+            case .lens: String(localized: "Unknown Lens")
+            case .creator: String(localized: "No Creator")
+            default: String(localized: "No Copyright")
             }
         }
     }
@@ -317,7 +317,7 @@ nonisolated enum MetadataColumn: String, CaseIterable, Codable, Sendable {
             }
             return Value(key: String(year), title: String(year), count: months.reduce(0) { $0 + $1.count }, children: months)
         }
-        if unknown > 0 { years.append(Value(key: "", title: "Unknown Date", count: unknown)) }
+        if unknown > 0 { years.append(Value(key: "", title: String(localized: "Unknown Date"), count: unknown)) }
         return years
     }
 

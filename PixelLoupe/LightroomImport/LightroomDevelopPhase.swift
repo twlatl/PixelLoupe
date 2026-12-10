@@ -8,7 +8,7 @@ import Foundation
 /// happens here on the import task, before the batch touches Core Data; a batch then fetches its
 /// photos with one query.
 nonisolated final class LightroomDevelopPhase: LightroomImportPhase {
-    let title = "Importing develop settings"
+    let title = String(localized: "Importing develop settings")
 
     private static let batchSize = 500
 
@@ -114,12 +114,12 @@ nonisolated final class LightroomDevelopPhase: LightroomImportPhase {
     }
 
     func finish(_ context: LightroomImportContext) async throws {
-        if withAdjustments > 0 { context.report.addImported("Photos with develop settings", count: withAdjustments) }
+        if withAdjustments > 0 { context.report.addImported(String(localized: "Photos with develop settings"), count: withAdjustments) }
         for (_, note) in notes.sorted(by: { $0.key < $1.key }) {
             context.report.addWarning("\(note.count.formatted()) \(note.title)")
         }
         if unreadable > 0 {
-            context.report.addWarning("\(unreadable.formatted()) photo\(unreadable == 1 ? "’s" : "s’") develop settings could not be read, so those photos have no adjustments.")
+            context.report.addWarning(String(localized: "\(unreadable) photos’ develop settings could not be read, so those photos have no adjustments."))
         }
     }
 }

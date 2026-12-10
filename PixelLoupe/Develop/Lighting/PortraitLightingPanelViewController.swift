@@ -19,41 +19,41 @@ final class PortraitLightingPanelViewController: NSViewController {
     private let enableSwitch = NSSwitch()
     private let statusLabel = NSTextField(wrappingLabelWithString: "")
     private let effectPopUp = NSPopUpButton()
-    private lazy var intensityRow = SliderRow(title: "Intensity", range: 0...1, defaultValue: PortraitLighting().intensity,
+    private lazy var intensityRow = SliderRow(title: String(localized: "Intensity"), range: 0...1, defaultValue: PortraitLighting().intensity,
                                               format: RimLightPanelViewController.percent)
 
     override func loadView() {
-        let title = NSTextField(labelWithString: "Portrait Lighting")
+        let title = NSTextField(labelWithString: String(localized: "Portrait Lighting"))
         title.font = .systemFont(ofSize: NSFont.systemFontSize, weight: .semibold)
         enableSwitch.controlSize = .small
         enableSwitch.target = self
         enableSwitch.action = #selector(enableChanged(_:))
-        enableSwitch.setAccessibilityLabel("Portrait Lighting")
+        enableSwitch.setAccessibilityLabel(String(localized: "Portrait Lighting"))
         enableSwitch.setAccessibilityIdentifier("portraitLightingEnabled")
         let titleRow = NSStackView(views: [title, NSView(), enableSwitch])
         titleRow.distribution = .fill
 
-        let note = NSTextField(wrappingLabelWithString: "Studio lighting on the people in the photo.")
+        let note = NSTextField(wrappingLabelWithString: String(localized: "Studio lighting on the people in the photo."))
         note.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
         note.textColor = .secondaryLabelColor
         statusLabel.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
         statusLabel.textColor = .secondaryLabelColor
         statusLabel.setAccessibilityIdentifier("portraitLightingStatus")
 
-        let effectLabel = NSTextField(labelWithString: "Effect")
+        let effectLabel = NSTextField(labelWithString: String(localized: "Effect"))
         effectPopUp.controlSize = .small
         effectPopUp.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
         effectPopUp.addItems(withTitles: PortraitLighting.Effect.allCases.map(\.title))
         effectPopUp.target = self
         effectPopUp.action = #selector(effectChanged(_:))
-        effectPopUp.setAccessibilityLabel("Portrait Lighting effect")
+        effectPopUp.setAccessibilityLabel(String(localized: "Portrait Lighting effect"))
         effectPopUp.setAccessibilityIdentifier("portraitLightingEffect")
         let effectRow = NSStackView(views: [effectLabel, NSView(), effectPopUp])
         effectRow.distribution = .fill
 
-        intensityRow.toolTip = "How strong the effect is; for Stage, how dark the background goes"
+        intensityRow.toolTip = String(localized: "How strong the effect is; for Stage, how dark the background goes")
         intensityRow.slider.setAccessibilityIdentifier("slider.PortraitLighting.Intensity")
-        intensityRow.onChange = { [weak self] value, isFinal in self?.change(isFinal: isFinal, "Intensity") { $0.intensity = value } }
+        intensityRow.onChange = { [weak self] value, isFinal in self?.change(isFinal: isFinal, String(localized: "Intensity")) { $0.intensity = value } }
 
         let stack = NSStackView(views: [titleRow, note, statusLabel, effectRow, intensityRow])
         stack.orientation = .vertical
@@ -89,8 +89,8 @@ final class PortraitLightingPanelViewController: NSViewController {
 
     private func updateStatus() {
         let text: String = switch peopleStatus {
-        case .finding? where portraitLighting.isActive: "Finding people…"
-        case .noSubject? where portraitLighting.isEnabled: "No person detected in this photo, so there's nothing to light."
+        case .finding? where portraitLighting.isActive: String(localized: "Finding people…")
+        case .noSubject? where portraitLighting.isEnabled: String(localized: "No person detected in this photo, so there's nothing to light.")
         default: ""
         }
         statusLabel.stringValue = text
@@ -110,7 +110,7 @@ final class PortraitLightingPanelViewController: NSViewController {
 
     @objc private func enableChanged(_ sender: NSSwitch) {
         let on = sender.state == .on
-        change(isFinal: true, on ? "Portrait Lighting On" : "Portrait Lighting Off") { $0.isEnabled = on }
+        change(isFinal: true, on ? String(localized: "Portrait Lighting On") : String(localized: "Portrait Lighting Off")) { $0.isEnabled = on }
         update()
     }
 
@@ -119,7 +119,7 @@ final class PortraitLightingPanelViewController: NSViewController {
         guard effects.indices.contains(sender.indexOfSelectedItem) else { return }
         let effect = effects[sender.indexOfSelectedItem]
         guard effect != portraitLighting.effect else { return }
-        change(isFinal: true, "Portrait Lighting Effect") { $0.effect = effect }
+        change(isFinal: true, String(localized: "Portrait Lighting Effect")) { $0.effect = effect }
         update()
     }
 }

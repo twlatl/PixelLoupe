@@ -53,10 +53,10 @@ nonisolated struct ShootingInfo: Equatable, Sendable {
         return ShootingInfo(properties: properties)
     }
 
-    var isoText: String? { iso.map { "ISO \($0)" } }
+    var isoText: String? { iso.map { String(localized: "ISO \($0)") } }
 
     var focalLengthText: String? {
-        focalLength.map { "\(Self.number($0)) mm" }
+        focalLength.map { String(localized: "\(Self.number($0)) mm") }
     }
 
     var apertureText: String? {
@@ -66,9 +66,9 @@ nonisolated struct ShootingInfo: Equatable, Sendable {
     var exposureTimeText: String? {
         guard let exposureTime, exposureTime > 0 else { return nil }
         if exposureTime < 0.4 {
-            return "1/\(Int((1 / exposureTime).rounded())) sec"
+            return String(localized: "1/\(Int((1 / exposureTime).rounded())) sec")
         }
-        return "\(Self.number(exposureTime)) sec"
+        return String(localized: "\(Self.number(exposureTime)) sec")
     }
 
     /// Up to one decimal place, without a trailing ".0".

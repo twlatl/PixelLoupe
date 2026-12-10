@@ -8,7 +8,7 @@ import QuartzCore
 /// the credits roll up from the bottom like a film's, at twice the speed for as long as ⌥⌘ stay held (see
 /// ``CreditsRoll``).
 final class AboutWindowController: NSWindowController, NSWindowDelegate {
-    static let secretPhotoDescription = "A loupe on a strip of color negative film, magnifying a portrait"
+    static let secretPhotoDescription = String(localized: "A loupe on a strip of color negative film, magnifying a portrait")
 
     let photoView = WelcomePhotoView()
     /// The version under the icon ("Version 1.1"), or the build number ("Build 67") opened with ⌥⌘.
@@ -23,7 +23,7 @@ final class AboutWindowController: NSWindowController, NSWindowDelegate {
     private var lastFrameTime: CFTimeInterval?
 
     init() {
-        let window = WelcomeWindowController.makeWindow(title: "About PixelLoupe", identifier: "aboutWindow")
+        let window = WelcomeWindowController.makeWindow(title: String(localized: "About PixelLoupe"), identifier: "aboutWindow")
         // Open over a full-screen catalog window, rather than in a separate space.
         window.collectionBehavior = [.fullScreenAuxiliary, .moveToActiveSpace]
         super.init(window: window)
@@ -155,7 +155,7 @@ final class AboutWindowController: NSWindowController, NSWindowDelegate {
         let version = WelcomeWindowController.makeVersionLabel(WelcomeWindowController.shortVersionString(), identifier: "aboutVersion")
         versionLabel = version
 
-        let title = NSTextField(labelWithString: "PixelLoupe")
+        let title = NSTextField(labelWithString: String(localized: "PixelLoupe"))
         title.font = .systemFont(ofSize: 26, weight: .bold)
 
         let header = NSStackView(views: [icon, version, title])
@@ -177,7 +177,7 @@ final class AboutWindowController: NSWindowController, NSWindowDelegate {
         text.drawsBackground = false
         text.textContainerInset = .zero
         text.textStorage?.setAttributedString(Self.credits())
-        text.setAccessibilityLabel("Credits")
+        text.setAccessibilityLabel(String(localized: "Credits"))
         text.setAccessibilityIdentifier("aboutCredits")
         creditsScrollView = scroll
         creditsView = text

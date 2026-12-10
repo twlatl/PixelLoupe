@@ -22,23 +22,23 @@ final class DevelopSettingsDialogModel {
 
     var title: String {
         switch purpose {
-        case .copy: "Copy Settings"
-        case .sync: "Synchronize Settings"
+        case .copy: String(localized: "Copy Settings")
+        case .sync: String(localized: "Synchronize Settings")
         }
     }
 
     var actionTitle: String {
         switch purpose {
-        case .copy: "Copy"
-        case .sync: "Synchronize"
+        case .copy: String(localized: "Copy")
+        case .sync: String(localized: "Synchronize")
         }
     }
 
     var message: String {
         switch purpose {
-        case .copy: "Choose the settings to copy. Paste Settings applies them to other photos."
+        case .copy: String(localized: "Choose the settings to copy. Paste Settings applies them to other photos.")
         case .sync(let count):
-            "Choose the settings to copy from the active photo to the \(count.formatted()) other selected photo\(count == 1 ? "" : "s")."
+            String(localized: "Choose the settings to copy from the active photo to the \(count) other selected photos.")
         }
     }
 
@@ -64,7 +64,7 @@ struct DevelopSettingsDialogView: View {
 
     /// The groups in two columns, split where the second column starts (Black & White).
     private var columns: [[DevelopSetting.Group]] {
-        let split = DevelopSetting.groups.firstIndex { $0.title == "Black & White" } ?? DevelopSetting.groups.count / 2
+        let split = DevelopSetting.groups.firstIndex { $0.title == String(localized: "Black & White") } ?? DevelopSetting.groups.count / 2
         return [Array(DevelopSetting.groups[..<split]), Array(DevelopSetting.groups[split...])]
     }
 

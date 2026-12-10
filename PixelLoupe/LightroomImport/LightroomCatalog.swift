@@ -17,25 +17,24 @@ extension LightroomCatalogError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .notFound(let url):
-            "The Lightroom catalog “\(url.lastPathComponent)” could not be found."
+            String(localized: "The Lightroom catalog “\(url.lastPathComponent)” could not be found.")
         case .notACatalog(let url):
-            "“\(url.lastPathComponent)” is not a Lightroom Classic catalog."
+            String(localized: "“\(url.lastPathComponent)” is not a Lightroom Classic catalog.")
         case .openInLightroom:
-            "This catalog is open in Lightroom Classic."
+            String(localized: "This catalog is open in Lightroom Classic.")
         case .unsupportedVersion(let dbVersion, _):
-            "This catalog was saved by Lightroom Classic \(dbVersion / LightroomCatalog.versionUnit) or earlier. "
-                + "Open it in Lightroom Classic 13 or later and upgrade it, then try again."
+            String(localized: "This catalog was saved by Lightroom Classic \(dbVersion / LightroomCatalog.versionUnit) or earlier. Open it in Lightroom Classic 13 or later and upgrade it, then try again.")
         case .snapshotFailed(let reason):
-            "A copy of the catalog could not be made: \(reason)"
+            String(localized: "A copy of the catalog could not be made: \(reason)")
         case .readFailed(let reason):
-            "The catalog could not be read: \(reason)"
+            String(localized: "The catalog could not be read: \(reason)")
         }
     }
 
     var recoverySuggestion: String? {
         switch self {
         case .openInLightroom:
-            "Quit Lightroom Classic and try again, or import a snapshot copy of the catalog as it is now."
+            String(localized: "Quit Lightroom Classic and try again, or import a snapshot copy of the catalog as it is now.")
         default: nil
         }
     }

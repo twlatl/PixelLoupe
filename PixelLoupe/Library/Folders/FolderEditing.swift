@@ -11,17 +11,17 @@ struct FolderEditing {
 
         var errorDescription: String? {
             switch self {
-            case .invalidName(let name): "“\(name)” can’t be used as a folder name."
-            case .alreadyExists(let name): "A folder named “\(name)” already exists there."
-            case .folderMissing(let name): "The folder “\(name)” can’t be found on disk."
+            case .invalidName(let name): String(localized: "“\(name)” can’t be used as a folder name.")
+            case .alreadyExists(let name): String(localized: "A folder named “\(name)” already exists there.")
+            case .folderMissing(let name): String(localized: "The folder “\(name)” can’t be found on disk.")
             }
         }
 
         var recoverySuggestion: String? {
             switch self {
-            case .invalidName: "Folder names can’t be empty, start with a period or contain a slash or colon."
-            case .alreadyExists: "Choose a different name."
-            case .folderMissing: "Use Find Missing Folder… to tell PixelLoupe where it is."
+            case .invalidName: String(localized: "Folder names can’t be empty, start with a period or contain a slash or colon.")
+            case .alreadyExists: String(localized: "Choose a different name.")
+            case .folderMissing: String(localized: "Use Find Missing Folder… to tell PixelLoupe where it is.")
             }
         }
     }
@@ -104,7 +104,7 @@ struct FolderEditing {
         undoManager?.registerUndo(withTarget: store) { store in
             FolderEditing(store: store).undoCreateFolder(at: path, inside: parentPath)
         }
-        undoManager?.setActionName("Create Folder")
+        undoManager?.setActionName(String(localized: "Create Folder"))
         return path
     }
 
@@ -149,7 +149,7 @@ struct FolderEditing {
         undoManager?.registerUndo(withTarget: store) { store in
             _ = try? FolderEditing(store: store).rename(newPath, to: oldName)
         }
-        undoManager?.setActionName("Rename Folder")
+        undoManager?.setActionName(String(localized: "Rename Folder"))
         return newPath
     }
 
@@ -161,7 +161,7 @@ struct FolderEditing {
         for photo in photos(in: path) { context.delete(photo) }
         // Subfolders go with it (the relationship cascades).
         context.delete(folder)
-        commit("Remove Folder")
+        commit(String(localized: "Remove Folder"))
     }
 
     // MARK: - Favorites and labels
@@ -169,13 +169,13 @@ struct FolderEditing {
     func setFavorite(_ isFavorite: Bool, at path: String) {
         guard let folder = folder(at: path), folder.isFavorite != isFavorite else { return }
         folder.isFavorite = isFavorite
-        commit(isFavorite ? "Add to Favorites" : "Remove from Favorites")
+        commit(isFavorite ? String(localized: "Add to Favorites") : String(localized: "Remove from Favorites"))
     }
 
     func setLabel(_ label: ColorLabel, at path: String) {
         guard let folder = folder(at: path), folder.label != label else { return }
         folder.label = label
-        commit("Folder Color Label")
+        commit(String(localized: "Folder Color Label"))
     }
 
     // MARK: - Hide This Parent / Show Parent Folder
@@ -191,7 +191,7 @@ struct FolderEditing {
         guard canHideParent(path), let folder = folder(at: path) else { return }
         for child in folder.children { child.parent = nil }
         context.delete(folder)
-        commit("Hide This Parent")
+        commit(String(localized: "Hide This Parent"))
     }
 
     /// Show Parent Folder: a top-level folder that isn't at the top of the disk.
@@ -218,7 +218,7 @@ struct FolderEditing {
         for root in (try? context.fetch(request)) ?? [] where (root.path as NSString).deletingLastPathComponent == parentPath {
             root.parent = parent
         }
-        commit("Show Parent Folder")
+        commit(String(localized: "Show Parent Folder"))
         return parentPath
     }
 
@@ -250,7 +250,7 @@ struct FolderEditing {
             return set
         }
         let set = mirror(folder, in: nil, asSet: true)
-        commit("New Collection Set")
+        commit(String(localized: "New Collection Set"))
         return set
     }
 }

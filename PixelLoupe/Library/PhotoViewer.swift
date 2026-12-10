@@ -129,7 +129,7 @@ final class PhotoViewer: NSView {
         missingBanner.wantsLayer = true
         missingBanner.layer?.cornerRadius = 8
         missingBanner.isHidden = true
-        let button = NSButton(title: "Locate…", target: nil, action: #selector(PixelLoupeActions.locateMissingPhoto(_:)))
+        let button = NSButton(title: String(localized: "Locate…"), target: nil, action: #selector(PixelLoupeActions.locateMissingPhoto(_:)))
         button.setAccessibilityIdentifier("viewerLocateButton")
         let stack = NSStackView(views: [missingLabel, button])
         stack.spacing = 12
@@ -155,7 +155,7 @@ final class PhotoViewer: NSView {
             missingBanner.isHidden = true
             return
         }
-        missingLabel.stringValue = "The file “\(photo.fileName)” could not be found."
+        missingLabel.stringValue = String(localized: "The file “\(photo.fileName)” could not be found.")
         missingBanner.isHidden = false
     }
 
@@ -580,7 +580,7 @@ final class LoupeViewController: NSViewController {
             infoLabel.stringValue = ""
             return
         }
-        let position = state.photoOrder.firstIndex(of: photo.objectID).map { "\($0 + 1) of \(state.photoOrder.count)" }
+        let position = state.photoOrder.firstIndex(of: photo.objectID).map { String(localized: "\($0 + 1) of \(state.photoOrder.count)") }
         infoLabel.stringValue = [
             photo.fileName,
             photo.rating > 0 ? String(repeating: "★", count: Int(photo.rating)) : nil,

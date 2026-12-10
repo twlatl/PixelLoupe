@@ -18,9 +18,9 @@ final class LibraryInspectorViewController: NSViewController {
 
     let histogram = HistogramView()
     let keywordField = KeywordField()
-    private lazy var keywordsSection = InspectorSectionView(title: "Keywords", content: keywordField)
+    private lazy var keywordsSection = InspectorSectionView(title: String(localized: "Keywords"), content: keywordField)
     private(set) lazy var keywordList = KeywordListView(store: store)
-    private lazy var keywordListSection = InspectorSectionView(title: "Keyword List", content: keywordList)
+    private lazy var keywordListSection = InspectorSectionView(title: String(localized: "Keyword List"), content: keywordList)
     let metadataPanel = MetadataPanelView()
     let locationPanel = LocationPanelView()
     let cullingPanel = CullingPanelView()
@@ -30,7 +30,7 @@ final class LibraryInspectorViewController: NSViewController {
     var confirmReplacingCameraLocations: @MainActor (_ count: Int) -> Bool = LibraryInspectorViewController.confirmReplacing
     let setPopUp = NSPopUpButton()
     let presetPopUp = NSPopUpButton()
-    let targetControl = NSSegmentedControl(labels: ["Target Photo", "Selected Photos"], trackingMode: .selectOne, target: nil, action: nil)
+    let targetControl = NSSegmentedControl(labels: [String(localized: "Target Photo"), String(localized: "Selected Photos")], trackingMode: .selectOne, target: nil, action: nil)
 
     private static let setKey = "LibraryMetadataSet"
     private static let targetKey = "LibraryMetadataTarget"
@@ -68,25 +68,28 @@ final class LibraryInspectorViewController: NSViewController {
         keywordList.onShowPhotos = { [weak self] pathKey in self?.showPhotos(withKeyword: pathKey) }
         keywordList.onCommand = { [weak self] command, id in self?.perform(command, on: id) }
 
-        for set in MetadataSet.all { setPopUp.addItem(withTitle: set.title) }
+        for set in MetadataSet.all {
+            setPopUp.addItem(withTitle: set.title)
+            setPopUp.lastItem?.representedObject = set.id
+        }
         setPopUp.controlSize = .small
         setPopUp.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
-        setPopUp.selectItem(withTitle: Defaults.store.string(forKey: Self.setKey) ?? "Default")
+        setPopUp.selectItem(at: MetadataSet.all.firstIndex { $0.id == Defaults.store.string(forKey: Self.setKey) } ?? -1)
         if setPopUp.indexOfSelectedItem < 0 { setPopUp.selectItem(at: 0) }
         setPopUp.target = self
         setPopUp.action = #selector(setChanged(_:))
-        setPopUp.setAccessibilityLabel("Metadata set")
+        setPopUp.setAccessibilityLabel(String(localized: "Metadata set"))
         setPopUp.setAccessibilityIdentifier("metadataSet")
 
         presetPopUp.controlSize = .small
         presetPopUp.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
         presetPopUp.target = self
         presetPopUp.action = #selector(presetChosen(_:))
-        presetPopUp.setAccessibilityLabel("Metadata preset")
+        presetPopUp.setAccessibilityLabel(String(localized: "Metadata preset"))
         presetPopUp.setAccessibilityIdentifier("metadataPreset")
         presetPopUp.setContentHuggingPriority(.defaultLow, for: .horizontal)
         buildPresetMenu()
-        let presetTitle = NSTextField(labelWithString: "Preset")
+        let presetTitle = NSTextField(labelWithString: String(localized: "Preset"))
         presetTitle.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
         presetTitle.textColor = .secondaryLabelColor
         let presetRow = NSStackView(views: [presetTitle, presetPopUp])
@@ -99,7 +102,7 @@ final class LibraryInspectorViewController: NSViewController {
 
         metadataPanel.onEdit = { [weak self] id, value in self?.edit(id, value) }
         metadataPanel.onAction = { [weak self] action in self?.perform(action) }
-        metadataPanel.show(MetadataSet.named(setPopUp.titleOfSelectedItem ?? "Default"))
+        metadataPanel.show(MetadataSet.named(setPopUp.selectedItem?.representedObject as? String ?? "Default"))
         locationPanel.onApply = { [weak self] location, replace in self?.setLocation(location, replacing: replace) }
         locationPanel.onRemove = { [weak self] in self?.removeLocation() }
         cullingPanel.criteria = cullingCriteria
@@ -119,13 +122,13 @@ final class LibraryInspectorViewController: NSViewController {
         }
 
         let sections = [
-            InspectorSectionView(title: "Histogram", content: histogram),
-            InspectorSectionView(title: "Assisted Culling", accessory: cullingPanel.actionButton, content: cullingPanel),
-            InspectorSectionView(title: "Assisted Culling Info", content: cullingInfoPanel),
+            InspectorSectionView(title: String(localized: "Histogram"), content: histogram),
+            InspectorSectionView(title: String(localized: "Assisted Culling"), accessory: cullingPanel.actionButton, content: cullingPanel),
+            InspectorSectionView(title: String(localized: "Assisted Culling Info"), content: cullingInfoPanel),
             keywordsSection,
             keywordListSection,
-            InspectorSectionView(title: "Metadata", accessory: setPopUp, content: metadataContent),
-            InspectorSectionView(title: "Location", content: locationPanel),
+            InspectorSectionView(title: String(localized: "Metadata"), accessory: setPopUp, content: metadataContent),
+            InspectorSectionView(title: String(localized: "Location"), content: locationPanel),
         ]
         let stack = NSStackView(views: sections)
         stack.orientation = .vertical
@@ -316,8 +319,8 @@ final class LibraryInspectorViewController: NSViewController {
     /// Chooses among keywords that share a name, when a typed name could mean any of them. Replaced
     /// in tests; by default a pop-up menu of the paths (or `nil` if dismissed).
     var chooseKeyword: ([Tag]) -> Tag? = { options in
-        let menu = NSMenu(title: "Choose Keyword")
-        menu.addItem(withTitle: "“\(options[0].name)” is in several places:", action: nil, keyEquivalent: "").isEnabled = false
+        let menu = NSMenu(title: String(localized: "Choose Keyword"))
+        menu.addItem(withTitle: String(localized: "“\(options[0].name)” is in several places:"), action: nil, keyEquivalent: "").isEnabled = false
         for (index, tag) in options.enumerated() {
             let item = NSMenuItem(title: tag.displayPath, action: nil, keyEquivalent: "")
             item.tag = index
@@ -341,7 +344,7 @@ final class LibraryInspectorViewController: NSViewController {
             }
         }
         guard !tags.isEmpty else { return }
-        editing.edit(state.selectedPhotoIDs, actionName: tags.count == 1 ? "Add Keyword" : "Add Keywords") { photo in
+        editing.edit(state.selectedPhotoIDs, actionName: tags.count == 1 ? String(localized: "Add Keyword") : String(localized: "Add Keywords")) { photo in
             for tag in tags { photo.tags.insert(tag) }
         }
         updateKeywords()
@@ -349,7 +352,7 @@ final class LibraryInspectorViewController: NSViewController {
 
     /// Removes a keyword (by its path, or its name when that's unambiguous) from the selected photos.
     func removeKeyword(_ path: String) {
-        editing.edit(state.selectedPhotoIDs, actionName: "Remove Keyword") { photo in
+        editing.edit(state.selectedPhotoIDs, actionName: String(localized: "Remove Keyword")) { photo in
             for tag in photo.tags where tag.displayPath.caseInsensitiveCompare(path) == .orderedSame { photo.tags.remove(tag) }
         }
         updateKeywords()
@@ -360,7 +363,7 @@ final class LibraryInspectorViewController: NSViewController {
     /// A checkbox in the Keyword List: puts the keyword on, or takes it off, the selected photos.
     func assignKeyword(_ id: NSManagedObjectID, on: Bool) {
         guard let tag = try? store.viewContext.existingObject(with: id) as? Tag else { return }
-        editing.edit(state.selectedPhotoIDs, actionName: on ? "Add Keyword" : "Remove Keyword") { photo in
+        editing.edit(state.selectedPhotoIDs, actionName: on ? String(localized: "Add Keyword") : String(localized: "Remove Keyword")) { photo in
             if on { photo.tags.insert(tag) } else { photo.tags.remove(tag) }
         }
         updateKeywords()
@@ -386,20 +389,22 @@ final class LibraryInspectorViewController: NSViewController {
         }
         switch command {
         case .create:
-            guard let name = promptForName(title: tag.map { "Create Keyword Inside “\($0.name)”" } ?? "Create Keyword", value: "", button: "Create") else { return }
+            guard let name = promptForName(title: tag.map { String(localized: "Create Keyword Inside “\($0.name)”") } ?? String(localized: "Create Keyword"), value: "", button: String(localized: "Create")) else { return }
             do { try keywords.create(named: name, in: tag) } catch { report(error) }
         case .rename:
-            guard let tag, let name = promptForName(title: "Rename Keyword", value: tag.name, button: "Rename") else { return }
+            guard let tag, let name = promptForName(title: String(localized: "Rename Keyword"), value: tag.name, button: String(localized: "Rename")) else { return }
             do { try keywords.rename(tag, to: name) } catch { report(error) }
         case .delete:
             guard let tag else { return }
             let alert = NSAlert()
-            alert.messageText = "Delete the keyword “\(tag.name)”?"
+            alert.messageText = String(localized: "Delete the keyword “\(tag.name)”?")
             let inside = tag.children.count
-            alert.informativeText = (inside > 0 ? "The \(inside) keyword\(inside == 1 ? "" : "s") inside it will be deleted too. " : "")
-                + "Photos keep their other keywords. You can undo this."
-            alert.addButton(withTitle: "Delete")
-            alert.addButton(withTitle: "Cancel")
+            let keepNote = String(localized: "Photos keep their other keywords. You can undo this.")
+            alert.informativeText = inside > 0
+                ? String(localized: "The \(inside) keywords inside it will be deleted too.") + " " + keepNote
+                : keepNote
+            alert.addButton(withTitle: String(localized: "Delete"))
+            alert.addButton(withTitle: String(localized: "Cancel"))
             alert.buttons[0].hasDestructiveAction = true
             guard alert.runModal() == .alertFirstButtonReturn else { return }
             keywords.delete(tag)
@@ -414,10 +419,10 @@ final class LibraryInspectorViewController: NSViewController {
         alert.messageText = title
         let field = NSTextField(string: value)
         field.frame = NSRect(x: 0, y: 0, width: 260, height: 24)
-        field.setAccessibilityLabel("Keyword name")
+        field.setAccessibilityLabel(String(localized: "Keyword name"))
         alert.accessoryView = field
         alert.addButton(withTitle: button)
-        alert.addButton(withTitle: "Cancel")
+        alert.addButton(withTitle: String(localized: "Cancel"))
         alert.window.initialFirstResponder = field
         guard alert.runModal() == .alertFirstButtonReturn else { return nil }
         return field.stringValue
@@ -426,8 +431,8 @@ final class LibraryInspectorViewController: NSViewController {
     /// Synonyms and export options, like Lightroom's Edit Keyword Tag dialog.
     private func editKeyword(_ tag: Tag, using keywords: KeywordEditing) {
         let alert = NSAlert()
-        alert.messageText = "Edit Keyword “\(tag.name)”"
-        let synonymsLabel = NSTextField(labelWithString: "Synonyms (one per line)")
+        alert.messageText = String(localized: "Edit Keyword “\(tag.name)”")
+        let synonymsLabel = NSTextField(labelWithString: String(localized: "Synonyms (one per line)"))
         let text = NSTextView(frame: NSRect(x: 0, y: 0, width: 260, height: 70))
         text.string = tag.synonyms.joined(separator: "\n")
         text.isRichText = false
@@ -436,10 +441,10 @@ final class LibraryInspectorViewController: NSViewController {
         scroll.documentView = text
         scroll.hasVerticalScroller = true
         scroll.borderType = .bezelBorder
-        let onExport = NSButton(checkboxWithTitle: "Include on Export", target: nil, action: nil)
-        let parents = NSButton(checkboxWithTitle: "Export Containing Keywords", target: nil, action: nil)
-        let synonyms = NSButton(checkboxWithTitle: "Export Synonyms", target: nil, action: nil)
-        let person = NSButton(checkboxWithTitle: "This keyword is a person", target: nil, action: nil)
+        let onExport = NSButton(checkboxWithTitle: String(localized: "Include on Export"), target: nil, action: nil)
+        let parents = NSButton(checkboxWithTitle: String(localized: "Export Containing Keywords"), target: nil, action: nil)
+        let synonyms = NSButton(checkboxWithTitle: String(localized: "Export Synonyms"), target: nil, action: nil)
+        let person = NSButton(checkboxWithTitle: String(localized: "This keyword is a person"), target: nil, action: nil)
         for (box, on) in [(onExport, tag.includeOnExport), (parents, tag.includeParents), (synonyms, tag.includeSynonyms), (person, tag.isPerson)] {
             box.state = on ? .on : .off
         }
@@ -449,8 +454,8 @@ final class LibraryInspectorViewController: NSViewController {
         stack.spacing = 6
         stack.frame = NSRect(x: 0, y: 0, width: 260, height: 190)
         alert.accessoryView = stack
-        alert.addButton(withTitle: "Save")
-        alert.addButton(withTitle: "Cancel")
+        alert.addButton(withTitle: String(localized: "Save"))
+        alert.addButton(withTitle: String(localized: "Cancel"))
         guard alert.runModal() == .alertFirstButtonReturn else { return }
         keywords.update(
             tag, synonyms: text.string.split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty },
@@ -534,7 +539,7 @@ final class LibraryInspectorViewController: NSViewController {
             let fromCamera = changing.filter { $0.locationKind == .file && hasLocation($0) }.count
             guard fromCamera == 0 || confirmReplacingCameraLocations(fromCamera) else { return }
         }
-        editing.edit(changing.map(\.objectID), actionName: "Set Location") { $0.setLocationOverride(.set, location) }
+        editing.edit(changing.map(\.objectID), actionName: String(localized: "Set Location")) { $0.setLocationOverride(.set, location) }
         updateMetadata()
     }
 
@@ -542,18 +547,18 @@ final class LibraryInspectorViewController: NSViewController {
     func removeLocation() {
         let changing = editing.photos(locationTargets).filter { $0.locationKind != .cleared }
         guard !changing.isEmpty else { return }
-        editing.edit(changing.map(\.objectID), actionName: "Remove Location") { $0.setLocationOverride(.cleared) }
+        editing.edit(changing.map(\.objectID), actionName: String(localized: "Remove Location")) { $0.setLocationOverride(.cleared) }
         updateMetadata()
     }
 
     private static func confirmReplacing(_ count: Int) -> Bool {
         let alert = NSAlert()
         alert.messageText = count == 1
-            ? "Replace the location the camera recorded?"
-            : "Replace the locations the camera recorded for \(count.formatted()) photos?"
-        alert.informativeText = "Only the catalog changes; the original files keep theirs. Undo puts the camera's location back."
-        alert.addButton(withTitle: "Replace")
-        alert.addButton(withTitle: "Cancel")
+            ? String(localized: "Replace the location the camera recorded?")
+            : String(localized: "Replace the locations the camera recorded for \(count) photos?")
+        alert.informativeText = String(localized: "Only the catalog changes; the original files keep theirs. Undo puts the camera's location back.")
+        alert.addButton(withTitle: String(localized: "Replace"))
+        alert.addButton(withTitle: String(localized: "Cancel"))
         return alert.runModal() == .alertFirstButtonReturn
     }
 
@@ -575,7 +580,7 @@ final class LibraryInspectorViewController: NSViewController {
             MetadataValues(info: .init(photo: photo), file: fileMetadata[photo.objectID] ?? FileMetadata()).value(id) != value
         }
         guard !changing.isEmpty else { return }
-        editing.edit(changing.map(\.objectID), actionName: "Edit \(MetadataField.field(id).label)") { photo in
+        editing.edit(changing.map(\.objectID), actionName: String(localized: "Edit \(MetadataField.field(id).label)")) { photo in
             var metadata = photo.metadata
             metadata[id] = value
             photo.metadata = metadata
@@ -584,9 +589,9 @@ final class LibraryInspectorViewController: NSViewController {
     }
 
     @objc private func setChanged(_ sender: NSPopUpButton) {
-        guard let title = sender.titleOfSelectedItem else { return }
-        Defaults.store.set(title, forKey: Self.setKey)
-        metadataPanel.show(MetadataSet.named(title))
+        guard let id = sender.selectedItem?.representedObject as? String else { return }
+        Defaults.store.set(id, forKey: Self.setKey)
+        metadataPanel.show(MetadataSet.named(id))
         updateMetadata()
     }
 
@@ -705,7 +710,7 @@ final class LibraryInspectorViewController: NSViewController {
         let selects = Set(((try? context.fetch(sourceRequest(unflagged, cullingCriteria.selectPredicate))) ?? []).map(\.objectID))
         let rejects = ((try? context.fetch(sourceRequest(unflagged, cullingCriteria.rejectPredicate))) ?? []).map(\.objectID)
         guard !selects.isEmpty || !rejects.isEmpty else { NSSound.beep(); return }
-        editing.edit(Array(selects) + rejects, actionName: "Apply Assisted Culling") { photo in
+        editing.edit(Array(selects) + rejects, actionName: String(localized: "Apply Assisted Culling")) { photo in
             photo.photoFlag = selects.contains(photo.objectID) ? .picked : .rejected
         }
     }
@@ -733,8 +738,8 @@ final class LibraryInspectorViewController: NSViewController {
         let (photos, isSelection) = autoStackPhotos()
         guard photos.count >= 2 else {
             let alert = NSAlert()
-            alert.messageText = "There are no photos to stack."
-            alert.informativeText = "Auto Stack needs two or more photos that aren't in a stack already."
+            alert.messageText = String(localized: "There are no photos to stack.")
+            alert.informativeText = String(localized: "Auto Stack needs two or more photos that aren't in a stack already.")
             if let window = view.window { alert.beginSheetModal(for: window) } else { alert.runModal() }
             return
         }
@@ -775,23 +780,23 @@ final class LibraryInspectorViewController: NSViewController {
 
     private func buildPresetMenu() {
         presetPopUp.removeAllItems()
-        presetPopUp.addItem(withTitle: "None")
+        presetPopUp.addItem(withTitle: String(localized: "None"))
         let presets = Self.presets
         for preset in presets {
             presetPopUp.addItem(withTitle: preset.name)
             presetPopUp.lastItem?.representedObject = preset.id
         }
         presetPopUp.menu?.addItem(.separator())
-        presetPopUp.addItem(withTitle: "Save Current Settings as New Preset…")
+        presetPopUp.addItem(withTitle: String(localized: "Save Current Settings as New Preset…"))
         presetPopUp.lastItem?.tag = 1
         if !presets.isEmpty {
-            let delete = NSMenu(title: "Delete Preset")
+            let delete = NSMenu(title: String(localized: "Delete Preset"))
             for preset in presets {
                 let item = delete.addItem(withTitle: preset.name, action: #selector(deletePreset(_:)), keyEquivalent: "")
                 item.target = self
                 item.representedObject = preset.id
             }
-            let deleteItem = NSMenuItem(title: "Delete Preset", action: nil, keyEquivalent: "")
+            let deleteItem = NSMenuItem(title: String(localized: "Delete Preset"), action: nil, keyEquivalent: "")
             deleteItem.submenu = delete
             presetPopUp.menu?.addItem(deleteItem)
         }
@@ -810,7 +815,7 @@ final class LibraryInspectorViewController: NSViewController {
     /// Sets the preset's checked fields on the photos edits go to.
     func applyPreset(id: UUID) {
         guard let preset = Self.presets.first(where: { $0.id == id }), !preset.fields.isEmpty else { return }
-        editing.edit(editTargets, actionName: "Apply Metadata Preset") { photo in
+        editing.edit(editTargets, actionName: String(localized: "Apply Metadata Preset")) { photo in
             preset.apply(to: photo)
         }
         updateMetadata()
@@ -833,19 +838,19 @@ final class LibraryInspectorViewController: NSViewController {
         let values = currentPresetValues()
         guard !values.isEmpty else {
             let alert = NSAlert()
-            alert.messageText = "There’s no metadata to save."
-            alert.informativeText = "Fill in fields such as Title, Caption or Copyright first."
+            alert.messageText = String(localized: "There’s no metadata to save.")
+            alert.informativeText = String(localized: "Fill in fields such as Title, Caption or Copyright first.")
             alert.beginSheetModal(for: window)
             return
         }
         let alert = NSAlert()
-        alert.messageText = "New Metadata Preset"
-        alert.informativeText = "Saves the \(values.count) filled-in field\(values.count == 1 ? "" : "s") of the target photo."
+        alert.messageText = String(localized: "New Metadata Preset")
+        alert.informativeText = String(localized: "Saves the \(values.count) filled-in fields of the target photo.")
         let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 240, height: 24))
-        field.placeholderString = "Preset name"
+        field.placeholderString = String(localized: "Preset name")
         alert.accessoryView = field
-        alert.addButton(withTitle: "Create")
-        alert.addButton(withTitle: "Cancel")
+        alert.addButton(withTitle: String(localized: "Create"))
+        alert.addButton(withTitle: String(localized: "Cancel"))
         alert.window.initialFirstResponder = field
         alert.beginSheetModal(for: window) { [weak self] response in
             let name = field.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)

@@ -21,11 +21,11 @@ final class FilmstripViewController: NSViewController, NSCollectionViewDelegate 
     private var isApplyingSelection = false
     /// Draws the camera's focus points over the photo on show (RAW-308).
     private lazy var focusPointsCheckbox: NSButton = {
-        let checkbox = NSButton(checkboxWithTitle: "Show Focus Points", target: self, action: #selector(toggleFocusPoints(_:)))
+        let checkbox = NSButton(checkboxWithTitle: String(localized: "Show Focus Points"), target: self, action: #selector(toggleFocusPoints(_:)))
         checkbox.controlSize = .small
         checkbox.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
         checkbox.state = state.showsFocusPoints ? .on : .off
-        checkbox.toolTip = "Draw where the camera focused, from the RAW file, in red over the photo"
+        checkbox.toolTip = String(localized: "Draw where the camera focused, from the RAW file, in red over the photo")
         checkbox.setAccessibilityIdentifier("filmstripShowFocusPoints")
         return checkbox
     }()
@@ -52,12 +52,12 @@ final class FilmstripViewController: NSViewController, NSCollectionViewDelegate 
         filteredButton.contentTintColor = Accent.color
         filteredButton.target = self
         filteredButton.action = #selector(showFilterBar(_:))
-        filteredButton.toolTip = "Photos are filtered; click to show the Library Filter bar"
-        filteredButton.setAccessibilityLabel("Show Library Filter")
+        filteredButton.toolTip = String(localized: "Photos are filtered; click to show the Library Filter bar")
+        filteredButton.setAccessibilityLabel(String(localized: "Show Library Filter"))
         filteredButton.setAccessibilityIdentifier("filmstripFiltered")
         filteredButton.isHidden = true
 
-        let filterLabel = NSTextField(labelWithString: "Filter:")
+        let filterLabel = NSTextField(labelWithString: String(localized: "Filter:"))
         filterLabel.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
         filterLabel.textColor = .secondaryLabelColor
         let divider = Self.verticalDivider()
@@ -267,24 +267,24 @@ final class FilmstripViewController: NSViewController, NSCollectionViewDelegate 
     /// while the filter bar leaves some out (even with the bar hidden).
     private func updateInfo() {
         let scope = switch state.filter.scope {
-        case .allPhotos: "All Photographs"
-        case .previousImport: "Previous Import"
-        case .duplicates: "Duplicates"
-        case .folder(let path): "Folder: \((path as NSString).lastPathComponent)"
-        case .collection(let id, _): "Collection: \(PhotoCollection.with(id: id, in: store.viewContext)?.name ?? "")"
-        case .importDifference(let reason): "Lightroom import: \(LightroomImportReport.title(forReason: reason))"
-        case .publishService(let id): "Publish Service: \(PublishService.with(id: id, in: store.viewContext)?.displayName ?? "")"
-        case .publishAlbum(let id, _, _): "Album: \(PublishAlbum.with(id: id, in: store.viewContext)?.name ?? "")"
+        case .allPhotos: String(localized: "All Photographs")
+        case .previousImport: String(localized: "Previous Import")
+        case .duplicates: String(localized: "Duplicates")
+        case .folder(let path): String(localized: "Folder: \((path as NSString).lastPathComponent)")
+        case .collection(let id, _): String(localized: "Collection: \(PhotoCollection.with(id: id, in: store.viewContext)?.name ?? "")")
+        case .importDifference(let reason): String(localized: "Lightroom import: \(LightroomImportReport.title(forReason: reason))")
+        case .publishService(let id): String(localized: "Publish Service: \(PublishService.with(id: id, in: store.viewContext)?.displayName ?? "")")
+        case .publishAlbum(let id, _, _): String(localized: "Album: \(PublishAlbum.with(id: id, in: store.viewContext)?.name ?? "")")
         }
         let filtered = state.filter.isFiltering
         let count = filtered
-            ? "\(state.photoCount.formatted()) of \(state.scopePhotoCount.formatted()) photo\(state.scopePhotoCount == 1 ? "" : "s")"
-            : "\(state.photoCount.formatted()) photo\(state.photoCount == 1 ? "" : "s")"
+            ? String(localized: "\(state.photoCount.formatted()) of \(String(localized: "\(state.scopePhotoCount) photos"))")
+            : String(localized: "\(state.photoCount) photos")
         filteredButton.isHidden = !filtered
         var parts = [scope, count]
         let selected = state.selectedPhotoIDs
         if !selected.isEmpty {
-            parts[1] += " / \(selected.count.formatted()) selected"
+            parts[1] += String(localized: " / \(selected.count.formatted()) selected")
             if let photo = try? store.viewContext.existingObject(with: selected[0]) as? Photo {
                 parts.append((photo.filePath as NSString).abbreviatingWithTildeInPath)
             }

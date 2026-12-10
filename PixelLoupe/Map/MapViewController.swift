@@ -16,9 +16,9 @@ final class MapViewController: NSViewController, MKMapViewDelegate, NSPopoverDel
     private var mapBelowFilterBar: NSLayoutConstraint!
     private var mapAtTop: NSLayoutConstraint!
     let zoomSlider = MonochromeSlider(value: 0, minValue: 0, maxValue: 1, target: nil, action: nil)
-    let styleControl = NSSegmentedControl(labels: ["Standard", "Satellite", "Hybrid"], trackingMode: .selectOne, target: nil, action: nil)
+    let styleControl = NSSegmentedControl(labels: [String(localized: "Standard"), String(localized: "Satellite"), String(localized: "Hybrid")], trackingMode: .selectOne, target: nil, action: nil)
     let countLabel = NSTextField(labelWithString: "")
-    let emptyLabel = NSTextField(labelWithString: "No photos in this source have a location")
+    let emptyLabel = NSTextField(labelWithString: String(localized: "No photos in this source have a location"))
     /// A pin's photos (see `showPeek`), and whether a click opened it rather than the pointer.
     private let peekPopover = NSPopover()
     private var isPeekPinned = false
@@ -67,7 +67,7 @@ final class MapViewController: NSViewController, MKMapViewDelegate, NSPopoverDel
         mapView.showsScale = true
         mapView.register(PhotoMarkerView.self, forAnnotationViewWithReuseIdentifier: PhotoMarkerView.reuseIdentifier)
         mapView.register(PhotoClusterView.self, forAnnotationViewWithReuseIdentifier: MKMapViewDefaultClusterAnnotationViewReuseIdentifier)
-        mapView.setAccessibilityLabel("Map of photos")
+        mapView.setAccessibilityLabel(String(localized: "Map of photos"))
         mapView.setAccessibilityIdentifier("photoMap")
 
         zoomSlider.target = self
@@ -75,7 +75,7 @@ final class MapViewController: NSViewController, MKMapViewDelegate, NSPopoverDel
         zoomSlider.isContinuous = true
         zoomSlider.controlSize = .small
         zoomSlider.numberOfTickMarks = 0
-        zoomSlider.setAccessibilityLabel("Zoom")
+        zoomSlider.setAccessibilityLabel(String(localized: "Zoom"))
         zoomSlider.setAccessibilityIdentifier("mapZoom")
         zoomSlider.widthAnchor.constraint(equalToConstant: 160).isActive = true
 
@@ -83,7 +83,7 @@ final class MapViewController: NSViewController, MKMapViewDelegate, NSPopoverDel
         styleControl.selectedSegment = (Defaults.store.object(forKey: Self.styleKey) as? Int ?? 0).clamped(to: 0...2)
         styleControl.target = self
         styleControl.action = #selector(styleChanged(_:))
-        styleControl.setAccessibilityLabel("Map style")
+        styleControl.setAccessibilityLabel(String(localized: "Map style"))
         styleControl.setAccessibilityIdentifier("mapStyle")
         applyStyle()
 
@@ -97,7 +97,7 @@ final class MapViewController: NSViewController, MKMapViewDelegate, NSPopoverDel
             return view
         }
         let controls = NSStackView(views: [
-            styleControl, countLabel, icon("minus.magnifyingglass", "Zoomed out"), zoomSlider, icon("plus.magnifyingglass", "Zoomed in"),
+            styleControl, countLabel, icon("minus.magnifyingglass", String(localized: "Zoomed out")), zoomSlider, icon("plus.magnifyingglass", String(localized: "Zoomed in")),
         ])
         controls.spacing = 10
         controls.setCustomSpacing(18, after: styleControl)
@@ -235,7 +235,7 @@ final class MapViewController: NSViewController, MKMapViewDelegate, NSPopoverDel
         mapView.addAnnotations(added)
         pinOrder = pins.map(\.objectID)
 
-        countLabel.stringValue = pins.count == 1 ? "1 photo with a location" : "\(pins.count.formatted()) photos with a location"
+        countLabel.stringValue = String(localized: "\(pins.count) photos with a location")
         emptyLabel.isHidden = !pins.isEmpty
         if scope != shownScope {
             // A source shown before goes back to where it was left; a new one is fitted to its pins.
@@ -469,7 +469,7 @@ final class PhotoClusterView: PinView {
         didSet {
             let count = (annotation as? MKClusterAnnotation)?.memberAnnotations.count ?? 0
             content = .count(count)
-            setAccessibilityLabel("\(count) photos")
+            setAccessibilityLabel(String(localized: "\(count) photos"))
         }
     }
 }

@@ -46,7 +46,7 @@ final class KeywordListView: NSView, NSOutlineViewDataSource, NSOutlineViewDeleg
     private let outline = NSOutlineView()
     private let filterField = ClickToFocusSearchField()
     private let scroll = NSScrollView()
-    private let emptyLabel = NSTextField(labelWithString: "No keywords yet.")
+    private let emptyLabel = NSTextField(labelWithString: String(localized: "No keywords yet."))
 
     /// The top-level keywords, as of the last reload.
     private(set) var roots: [Node] = []
@@ -71,7 +71,7 @@ final class KeywordListView: NSView, NSOutlineViewDataSource, NSOutlineViewDeleg
         self.store = store
         super.init(frame: .zero)
 
-        filterField.placeholderString = "Filter keywords"
+        filterField.placeholderString = String(localized: "Filter keywords")
         filterField.controlSize = .small
         filterField.delegate = self
         filterField.setAccessibilityIdentifier("keywordListFilter")
@@ -88,7 +88,7 @@ final class KeywordListView: NSView, NSOutlineViewDataSource, NSOutlineViewDeleg
         outline.dataSource = self
         outline.delegate = self
         outline.allowsMultipleSelection = false
-        outline.setAccessibilityLabel("Keyword List")
+        outline.setAccessibilityLabel(String(localized: "Keyword List"))
         outline.setAccessibilityIdentifier("keywordList")
         let menu = NSMenu()
         menu.delegate = self
@@ -173,7 +173,7 @@ final class KeywordListView: NSView, NSOutlineViewDataSource, NSOutlineViewDeleg
         applyFilter()
     }
 
-    static let peopleGroupName = "People"
+    static let peopleGroupName = String(localized: "People")
 
     /// Photos per keyword (by `pathKey`, which is unique), in one query.
     static func photoCounts(in context: NSManagedObjectContext) -> [String: Int] {
@@ -224,7 +224,7 @@ final class KeywordListView: NSView, NSOutlineViewDataSource, NSOutlineViewDeleg
         }
         outline.reloadData()
         if !text.isEmpty { outline.expandItem(nil, expandChildren: true) }
-        emptyLabel.stringValue = roots.isEmpty ? "No keywords yet." : "No matching keywords."
+        emptyLabel.stringValue = roots.isEmpty ? String(localized: "No keywords yet.") : String(localized: "No matching keywords.")
         emptyLabel.isHidden = !visibleRoots.isEmpty
         updateHeight()
     }
@@ -284,14 +284,14 @@ final class KeywordListView: NSView, NSOutlineViewDataSource, NSOutlineViewDeleg
             menu.addItem(item)
         }
         if let node, !node.isGroup {
-            add("Create Keyword Inside “\(node.name)”…", .create)
+            add(String(localized: "Create Keyword Inside “\(node.name)”…"), .create)
             menu.addItem(.separator())
-            add("Rename…", .rename)
-            add("Edit Keyword…", .edit)
+            add(String(localized: "Rename…"), .rename)
+            add(String(localized: "Edit Keyword…"), .edit)
             menu.addItem(.separator())
-            add("Delete…", .delete)
+            add(String(localized: "Delete…"), .delete)
         } else {
-            add("Create Keyword…", .create)
+            add(String(localized: "Create Keyword…"), .create)
         }
     }
 
@@ -358,7 +358,7 @@ final class KeywordListCell: NSTableCellView {
         arrow.isBordered = false
         arrow.imagePosition = .imageOnly
         arrow.contentTintColor = .tertiaryLabelColor
-        arrow.toolTip = "Show photos with this keyword"
+        arrow.toolTip = String(localized: "Show photos with this keyword")
         arrow.target = self
         arrow.action = #selector(showPhotos(_:))
         arrow.setContentHuggingPriority(.required, for: .horizontal)
@@ -383,11 +383,11 @@ final class KeywordListCell: NSTableCellView {
         textField?.font = .systemFont(ofSize: NSFont.smallSystemFontSize, weight: node.isGroup ? .semibold : .regular)
         checkbox.isHidden = node.isGroup
         arrow.isHidden = node.isGroup
-        toolTip = node.isGroup ? "Keywords that name a person" : node.displayPath
+        toolTip = node.isGroup ? String(localized: "Keywords that name a person") : node.displayPath
         countLabel.stringValue = node.count.formatted()
         setAccessibilityLabel(node.displayPath)
         setAccessibilityIdentifier("keywordRow.\(node.displayPath)")
-        checkbox.setAccessibilityLabel("Assign keyword \(node.displayPath)")
+        checkbox.setAccessibilityLabel(String(localized: "Assign keyword \(node.displayPath)"))
         configure(membership: membership, enabled: enabled)
     }
 

@@ -56,7 +56,7 @@ final class CropOverlayView: NSView {
         super.init(frame: frameRect)
         setAccessibilityElement(true)
         setAccessibilityRole(.group)
-        setAccessibilityLabel("Crop")
+        setAccessibilityLabel(String(localized: "Crop"))
         setAccessibilityIdentifier("cropOverlay")
     }
 
@@ -258,7 +258,7 @@ final class CropOverlayView: NSView {
         guard cells != gridCells else { return }
         gridCells = cells
         onGridCellsChange(cells)
-        flashGuideName("Grid: \(cells) across")
+        flashGuideName(String(localized: "Grid: \(cells) across"))
     }
 
     private static let scrollPointsPerCell = 8.0

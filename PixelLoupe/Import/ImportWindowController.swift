@@ -56,8 +56,8 @@ final class ImportWindowController: NSWindowController, NSWindowDelegate, NSTool
 
     private let sources = ImportSourceList()
     private let panes = NSSplitViewController()
-    private let includeSubfolders = NSButton(checkboxWithTitle: "Include Subfolders", target: nil, action: nil)
-    private let ejectAfterImport = NSButton(checkboxWithTitle: "Eject After Import", target: nil, action: nil)
+    private let includeSubfolders = NSButton(checkboxWithTitle: String(localized: "Include Subfolders"), target: nil, action: nil)
+    private let ejectAfterImport = NSButton(checkboxWithTitle: String(localized: "Eject After Import"), target: nil, action: nil)
     // Top bar
     private let fromIcon = NSImageView()
     private let fromPopUp = NSPopUpButton(frame: .zero, pullsDown: true)
@@ -85,7 +85,7 @@ final class ImportWindowController: NSWindowController, NSWindowDelegate, NSTool
     private let presetPopUp = NSPopUpButton(frame: .zero, pullsDown: false)
     /// The Import Preset chosen in the footer, if any.
     private var chosenPresetID: UUID?
-    private let importButton = ProminentButton(label: "Import", target: nil, action: nil)
+    private let importButton = ProminentButton(label: String(localized: "Import"), target: nil, action: nil)
 
     init(service: ImportService, catalogURL: URL, info: CatalogInfo, source: Source? = nil) {
         self.service = service
@@ -95,7 +95,7 @@ final class ImportWindowController: NSWindowController, NSWindowDelegate, NSTool
             contentRect: NSRect(x: 0, y: 0, width: 1240, height: 800),
             styleMask: [.titled, .closable, .miniaturizable, .resizable],
             backing: .buffered, defer: false)
-        window.title = "Import Photos"
+        window.title = String(localized: "Import Photos")
         window.titleVisibility = .hidden
         window.identifier = NSUserInterfaceItemIdentifier("importWindow")
         window.isReleasedWhenClosed = false
@@ -148,7 +148,7 @@ final class ImportWindowController: NSWindowController, NSWindowDelegate, NSTool
         } else if let recent = RecentImportSources.folders().first {
             sources.select(Source(urls: [recent]))
         } else {
-            showMessage("Choose a volume or folder to see its photos.")
+            showMessage(String(localized: "Choose a volume or folder to see its photos."))
         }
     }
 
@@ -243,7 +243,7 @@ final class ImportWindowController: NSWindowController, NSWindowDelegate, NSTool
         options.addUnavailableReason = nil
         ejectAfterImport.isEnabled = false
         updateTopBar()
-        showMessage("“\(name)” is no longer connected. Choose another source.")
+        showMessage(String(localized: "“\(name)” is no longer connected. Choose another source."))
     }
 
     func windowWillClose(_ notification: Notification) {
@@ -343,7 +343,7 @@ final class ImportWindowController: NSWindowController, NSWindowDelegate, NSTool
         ejectAfterImport.target = self
         ejectAfterImport.action = #selector(ejectAfterImportChanged(_:))
         ejectAfterImport.isEnabled = false
-        ejectAfterImport.toolTip = "Ejects the memory card once its photos are imported"
+        ejectAfterImport.toolTip = String(localized: "Ejects the memory card once its photos are imported")
         ejectAfterImport.setAccessibilityIdentifier("importEjectAfterImport")
         let footer = NSStackView(views: [includeSubfolders, ejectAfterImport])
         footer.orientation = .vertical
@@ -370,7 +370,7 @@ final class ImportWindowController: NSWindowController, NSWindowDelegate, NSTool
         filterControl.selectedSegment = ImportSelection.Filter.all.rawValue
         filterControl.target = self
         filterControl.action = #selector(filterChanged(_:))
-        filterControl.setAccessibilityLabel("Show")
+        filterControl.setAccessibilityLabel(String(localized: "Show"))
         filterControl.setAccessibilityIdentifier("importFilter")
         for sort in ImportSelection.Sort.allCases {
             sortPopUp.addItem(withTitle: sort.title)
@@ -381,7 +381,7 @@ final class ImportWindowController: NSWindowController, NSWindowDelegate, NSTool
         selection.setSort(storedSort)
         sortPopUp.target = self
         sortPopUp.action = #selector(sortChanged(_:))
-        sortPopUp.setAccessibilityLabel("Sort")
+        sortPopUp.setAccessibilityLabel(String(localized: "Sort"))
         selection.setAscending(Defaults.store.object(forKey: Self.sortAscendingKey) as? Bool ?? true)
         sortDirectionButton.bezelStyle = .toolbar
         sortDirectionButton.isBordered = false
@@ -390,9 +390,9 @@ final class ImportWindowController: NSWindowController, NSWindowDelegate, NSTool
         sortDirectionButton.action = #selector(toggleSortDirection(_:))
         sortDirectionButton.setAccessibilityIdentifier("importSortDirection")
         updateSortDirectionButton()
-        fileTypePopUp.setAccessibilityLabel("Filter By")
+        fileTypePopUp.setAccessibilityLabel(String(localized: "Filter By"))
         fileTypePopUp.setAccessibilityIdentifier("importFileTypes")
-        fileTypePopUp.toolTip = "Show only files of the types you choose"
+        fileTypePopUp.toolTip = String(localized: "Show only files of the types you choose")
         updateFileTypeMenu()
         let header = bar([selectedLabel, flexible(), filterControl, flexible(), fileTypePopUp, sortDirectionButton, sortPopUp])
         // When the pane is narrow, the count goes rather than the bar forcing the pane wider than the
@@ -450,15 +450,15 @@ final class ImportWindowController: NSWindowController, NSWindowDelegate, NSTool
         // Bottom: grid or loupe, check all or none, thumbnail size.
         viewControl.segmentCount = 2
         viewControl.trackingMode = .selectOne
-        viewControl.setImage(NSImage(systemSymbolName: "square.grid.2x2", accessibilityDescription: "Grid"), forSegment: 0)
-        viewControl.setImage(NSImage(systemSymbolName: "square", accessibilityDescription: "Loupe"), forSegment: 1)
-        viewControl.setToolTip("Grid", forSegment: 0)
-        viewControl.setToolTip("Loupe: the selected photo enlarged", forSegment: 1)
+        viewControl.setImage(NSImage(systemSymbolName: "square.grid.2x2", accessibilityDescription: String(localized: "Grid")), forSegment: 0)
+        viewControl.setImage(NSImage(systemSymbolName: "square", accessibilityDescription: String(localized: "Loupe")), forSegment: 1)
+        viewControl.setToolTip(String(localized: "Grid"), forSegment: 0)
+        viewControl.setToolTip(String(localized: "Loupe: the selected photo enlarged"), forSegment: 1)
         viewControl.selectedSegment = 0
         viewControl.target = self
         viewControl.action = #selector(viewChanged(_:))
-        let checkAll = NSButton(title: "Check All", target: self, action: #selector(checkAll(_:)))
-        let uncheckAll = NSButton(title: "Uncheck All", target: self, action: #selector(uncheckAll(_:)))
+        let checkAll = NSButton(title: String(localized: "Check All"), target: self, action: #selector(checkAll(_:)))
+        let uncheckAll = NSButton(title: String(localized: "Uncheck All"), target: self, action: #selector(uncheckAll(_:)))
         sizeSlider.minValue = Self.thumbnailSizeRange.lowerBound
         sizeSlider.maxValue = Self.thumbnailSizeRange.upperBound
         sizeSlider.doubleValue = min(max(size, Self.thumbnailSizeRange.lowerBound), Self.thumbnailSizeRange.upperBound)
@@ -466,7 +466,7 @@ final class ImportWindowController: NSWindowController, NSWindowDelegate, NSTool
         sizeSlider.numberOfTickMarks = 0
         sizeSlider.target = self
         sizeSlider.action = #selector(thumbnailSizeChanged(_:))
-        sizeSlider.setAccessibilityLabel("Thumbnail size")
+        sizeSlider.setAccessibilityLabel(String(localized: "Thumbnail size"))
         // The slider shrinks before anything else in the bar is squeezed.
         let sliderWidth = sizeSlider.widthAnchor.constraint(equalToConstant: 150)
         sliderWidth.priority = .init(400)
@@ -502,15 +502,15 @@ final class ImportWindowController: NSWindowController, NSWindowDelegate, NSTool
     private func makeFooter() -> NSView {
         summaryLabel.textColor = .secondaryLabelColor
         summaryLabel.setAccessibilityIdentifier("importSummary")
-        let cancel = NSButton(title: "Cancel", target: self, action: #selector(cancel(_:)))
+        let cancel = NSButton(title: String(localized: "Cancel"), target: self, action: #selector(cancel(_:)))
         cancel.keyEquivalent = "\u{1b}"
         cancel.controlSize = .large
         importButton.target = self
         importButton.action = #selector(importChecked(_:))
         importButton.setAccessibilityIdentifier("importButton")
-        let presetLabel = NSTextField(labelWithString: "Import Preset")
+        let presetLabel = NSTextField(labelWithString: String(localized: "Import Preset"))
         presetLabel.textColor = .secondaryLabelColor
-        presetPopUp.setAccessibilityLabel("Import Preset")
+        presetPopUp.setAccessibilityLabel(String(localized: "Import Preset"))
         presetPopUp.setAccessibilityIdentifier("importPreset")
         presetPopUp.widthAnchor.constraint(greaterThanOrEqualToConstant: 200).isActive = true
         chosenPresetID = ImportPreset.chosen(for: catalogURL)
@@ -521,7 +521,7 @@ final class ImportWindowController: NSWindowController, NSWindowDelegate, NSTool
         progressBar.style = .bar
         progressBar.isIndeterminate = false
         progressBar.isHidden = true
-        progressBar.setAccessibilityLabel("Import progress")
+        progressBar.setAccessibilityLabel(String(localized: "Import progress"))
         progressBar.setAccessibilityIdentifier("importProgress")
         progressBar.widthAnchor.constraint(equalToConstant: 180).isActive = true
         let footer = bar([summaryLabel, left, presetLabel, presetPopUp, right, progressBar, cancel, importButton])
@@ -571,13 +571,13 @@ final class ImportWindowController: NSWindowController, NSWindowDelegate, NSTool
         item.isBordered = false
         switch identifier {
         case Self.fromItem:
-            item.label = "From"
+            item.label = String(localized: "From")
             item.view = makeFromView()
         case Self.transferItem:
-            item.label = "Copy or Add"
+            item.label = String(localized: "Copy or Add")
             item.view = makeTransferView()
         case Self.toItem:
-            item.label = "To"
+            item.label = String(localized: "To")
             item.view = makeToView()
         default:
             return nil
@@ -605,11 +605,11 @@ final class ImportWindowController: NSWindowController, NSWindowDelegate, NSTool
 
     private func makeFromView() -> NSView {
         configure(fromPopUp, path: fromPath)
-        fromPopUp.setAccessibilityLabel("Import from")
+        fromPopUp.setAccessibilityLabel(String(localized: "Import from"))
         fromPopUp.setAccessibilityIdentifier("importFrom")
         fromIcon.symbolConfiguration = .init(pointSize: 18, weight: .regular)
         fromIcon.contentTintColor = .secondaryLabelColor
-        let title = NSStackView(views: [caption("FROM"), fromPopUp])
+        let title = NSStackView(views: [caption(String(localized: "FROM")), fromPopUp])
         title.spacing = 4
         let text = NSStackView(views: [title, fromPath])
         text.orientation = .vertical
@@ -629,11 +629,11 @@ final class ImportWindowController: NSWindowController, NSWindowDelegate, NSTool
     private func makeToView() -> NSView {
         configure(toPopUp, path: toPath)
         toPath.alignment = .right
-        toPopUp.setAccessibilityLabel("Import to")
+        toPopUp.setAccessibilityLabel(String(localized: "Import to"))
         toPopUp.setAccessibilityIdentifier("importTo")
         toIcon.symbolConfiguration = .init(pointSize: 18, weight: .regular)
         toIcon.contentTintColor = .secondaryLabelColor
-        let title = NSStackView(views: [caption("TO"), toPopUp])
+        let title = NSStackView(views: [caption(String(localized: "TO")), toPopUp])
         title.spacing = 4
         let text = NSStackView(views: [title, toPath])
         text.orientation = .vertical
@@ -647,7 +647,7 @@ final class ImportWindowController: NSWindowController, NSWindowDelegate, NSTool
     private func updateTopBar() {
         // FROM: the source, with the places it could be instead.
         let fromMenu = NSMenu()
-        fromMenu.addItem(withTitle: currentSource?.title ?? "Choose a Source", action: nil, keyEquivalent: "")
+        fromMenu.addItem(withTitle: currentSource?.title ?? String(localized: "Choose a Source"), action: nil, keyEquivalent: "")
         for root in sources.roots {
             fromMenu.addItem(.separator())
             for node in root.children ?? [] {
@@ -664,7 +664,7 @@ final class ImportWindowController: NSWindowController, NSWindowDelegate, NSTool
             }
         }
         fromPopUp.menu = fromMenu
-        fromPath.stringValue = currentSource?.breadcrumb ?? "No source chosen"
+        fromPath.stringValue = currentSource?.breadcrumb ?? String(localized: "No source chosen")
         fromIcon.image = NSImage(systemSymbolName: currentSource?.symbol ?? "folder", accessibilityDescription: nil)
 
         let transfer = options.effectiveTransfer
@@ -682,7 +682,7 @@ final class ImportWindowController: NSWindowController, NSWindowDelegate, NSTool
             item.state = url.standardizedFileURL == destination.root.standardizedFileURL ? .on : .off
         }
         toMenu.addItem(.separator())
-        let other = toMenu.addItem(withTitle: "Choose Folder…", action: #selector(chooseDestinationFromMenu(_:)), keyEquivalent: "")
+        let other = toMenu.addItem(withTitle: String(localized: "Choose Folder…"), action: #selector(chooseDestinationFromMenu(_:)), keyEquivalent: "")
         other.target = self
         toPopUp.menu = toMenu
         toPopUp.isEnabled = transfer == .copy
@@ -696,7 +696,7 @@ final class ImportWindowController: NSWindowController, NSWindowDelegate, NSTool
             toPath.stringValue = ImportWindowSource.breadcrumb(for: folder)
             toIcon.image = NSImage(systemSymbolName: ImportWindowSource(urls: [destination.root]).symbol == "externaldrive" ? "externaldrive" : "internaldrive", accessibilityDescription: nil)
         } else {
-            toPath.stringValue = "Photos stay where they are"
+            toPath.stringValue = String(localized: "Photos stay where they are")
             toIcon.image = NSImage(systemSymbolName: "arrow.down.to.line", accessibilityDescription: nil)
         }
         applyAccent()
@@ -719,8 +719,8 @@ final class ImportWindowController: NSWindowController, NSWindowDelegate, NSTool
     private func chooseSecondCopy() {
         guard let window else { return }
         let panel = NSOpenPanel()
-        panel.message = "Choose the folder for second copies. Each import goes in an “Imported on” folder in it."
-        panel.prompt = "Choose"
+        panel.message = String(localized: "Choose the folder for second copies. Each import goes in an “Imported on” folder in it.")
+        panel.prompt = String(localized: "Choose")
         panel.canChooseFiles = false
         panel.canChooseDirectories = true
         panel.canCreateDirectories = true
@@ -734,8 +734,8 @@ final class ImportWindowController: NSWindowController, NSWindowDelegate, NSTool
     private func chooseDestination() {
         guard let window else { return }
         let panel = NSOpenPanel()
-        panel.message = "Choose the folder to copy photos into."
-        panel.prompt = "Choose"
+        panel.message = String(localized: "Choose the folder to copy photos into.")
+        panel.prompt = String(localized: "Choose")
         panel.canChooseFiles = false
         panel.canChooseDirectories = true
         panel.canCreateDirectories = true
@@ -766,17 +766,17 @@ final class ImportWindowController: NSWindowController, NSWindowDelegate, NSTool
             item.isEnabled = enabled
             return item
         }
-        let none = add("None", #selector(choosePreset(_:)))
+        let none = add(String(localized: "None"), #selector(choosePreset(_:)))
         for preset in presets {
-            let item = add(preset.id == chosenPresetID && isEdited ? "\(preset.name) (edited)" : preset.name, #selector(choosePreset(_:)))
+            let item = add(preset.id == chosenPresetID && isEdited ? String(localized: "\(preset.name) (edited)") : preset.name, #selector(choosePreset(_:)))
             item.representedObject = preset.id
         }
         menu.addItem(.separator())
-        _ = add("Save Current Settings as New Preset…", #selector(savePreset(_:)))
+        _ = add(String(localized: "Save Current Settings as New Preset…"), #selector(savePreset(_:)))
         if let chosen {
-            _ = add("Update Preset “\(chosen.name)”", #selector(updatePreset(_:)), enabled: isEdited)
-            _ = add("Rename Preset “\(chosen.name)”…", #selector(renamePreset(_:)))
-            _ = add("Delete Preset “\(chosen.name)”…", #selector(deletePreset(_:)))
+            _ = add(String(localized: "Update Preset “\(chosen.name)”"), #selector(updatePreset(_:)), enabled: isEdited)
+            _ = add(String(localized: "Rename Preset “\(chosen.name)”…"), #selector(renamePreset(_:)))
+            _ = add(String(localized: "Delete Preset “\(chosen.name)”…"), #selector(deletePreset(_:)))
         }
         menu.autoenablesItems = false
         presetPopUp.menu = menu
@@ -791,8 +791,8 @@ final class ImportWindowController: NSWindowController, NSWindowDelegate, NSTool
     }
 
     @objc private func savePreset(_ sender: Any?) {
-        askForName(title: "New Import Preset", message: "Saves Copy or Add, the right panel's choices and the destination (not keywords).",
-                   initial: "", confirm: "Save") { [weak self] name in
+        askForName(title: String(localized: "New Import Preset"), message: String(localized: "Saves Copy or Add, the right panel's choices and the destination (not keywords)."),
+                   initial: "", confirm: String(localized: "Save")) { [weak self] name in
             guard let self else { return }
             let preset = ImportPreset(name: name, settings: options.settings)
             ImportPreset.save(ImportPreset.all() + [preset])
@@ -811,7 +811,7 @@ final class ImportWindowController: NSWindowController, NSWindowDelegate, NSTool
 
     @objc private func renamePreset(_ sender: Any?) {
         guard let chosen = chosenPreset else { return }
-        askForName(title: "Rename Import Preset", message: nil, initial: chosen.name, confirm: "Rename") { [weak self] name in
+        askForName(title: String(localized: "Rename Import Preset"), message: nil, initial: chosen.name, confirm: "Rename") { [weak self] name in
             ImportPreset.save(ImportPreset.all().map { $0.id == chosen.id ? ImportPreset(id: $0.id, name: name, settings: $0.settings) : $0 })
             self?.updatePresetMenu()
         }
@@ -821,10 +821,10 @@ final class ImportWindowController: NSWindowController, NSWindowDelegate, NSTool
     @objc private func deletePreset(_ sender: Any?) {
         guard let chosen = chosenPreset, let window else { return }
         let alert = NSAlert()
-        alert.messageText = "Delete the import preset “\(chosen.name)”?"
-        alert.informativeText = "The window's current choices stay as they are."
-        alert.addButton(withTitle: "Delete").hasDestructiveAction = true
-        alert.addButton(withTitle: "Cancel")
+        alert.messageText = String(localized: "Delete the import preset “\(chosen.name)”?")
+        alert.informativeText = String(localized: "The window's current choices stay as they are.")
+        alert.addButton(withTitle: String(localized: "Delete")).hasDestructiveAction = true
+        alert.addButton(withTitle: String(localized: "Cancel"))
         alert.beginSheetModal(for: window) { [weak self] response in
             guard response == .alertFirstButtonReturn, let self else { return }
             ImportPreset.save(ImportPreset.all().filter { $0.id != chosen.id })
@@ -841,11 +841,11 @@ final class ImportWindowController: NSWindowController, NSWindowDelegate, NSTool
         alert.messageText = title
         alert.informativeText = message ?? ""
         let field = NSTextField(string: initial)
-        field.placeholderString = "Preset name"
+        field.placeholderString = String(localized: "Preset name")
         field.frame = NSRect(x: 0, y: 0, width: 260, height: 24)
         alert.accessoryView = field
         alert.addButton(withTitle: confirm)
-        alert.addButton(withTitle: "Cancel")
+        alert.addButton(withTitle: String(localized: "Cancel"))
         alert.window.initialFirstResponder = field
         alert.beginSheetModal(for: window) { response in
             let name = field.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -893,7 +893,7 @@ final class ImportWindowController: NSWindowController, NSWindowDelegate, NSTool
         let volume = VolumeAccess.volume(containing: url)
         let target = volume ?? url
         let name = FileManager.default.displayName(atPath: target.path(percentEncoded: false))
-        showMessage("PixelLoupe needs permission to read “\(name)”.")
+        showMessage(String(localized: "PixelLoupe needs permission to read “\(name)”."))
         Task { [weak self] in
             guard let self else { return }
             let message = volume == nil
@@ -924,7 +924,7 @@ final class ImportWindowController: NSWindowController, NSWindowDelegate, NSTool
         showGrid()
         replaceSelection(with: [])
         updateTopBar()
-        showMessage("Reading photos…", busy: true)
+        showMessage(String(localized: "Reading photos…"), busy: true)
         let includeSubfolders = includeSubfolders.state == .on
         scanTask = Task { [weak self, service] in
             do {
@@ -959,7 +959,7 @@ final class ImportWindowController: NSWindowController, NSWindowDelegate, NSTool
         setScanProgress(part.total > 0 && part.read < part.total ? (part.read, part.total) : nil)
         guard !part.result.files.isEmpty else {
             if selection.files.isEmpty, part.total > 0 {
-                showMessage("Reading \(part.total.formatted()) photos…", busy: true)
+                showMessage(String(localized: "Reading \(part.total) photos…"), busy: true)
             }
             return
         }
@@ -982,7 +982,7 @@ final class ImportWindowController: NSWindowController, NSWindowDelegate, NSTool
     private func scanDidFinish(unreadable: Int) {
         setScanProgress(nil)
         if selection.files.isEmpty {
-            showMessage(unreadable == 0 ? "No photos or videos were found." : "None of the files could be read.")
+            showMessage(unreadable == 0 ? String(localized: "No photos or videos were found.") : String(localized: "None of the files could be read."))
         }
     }
 
@@ -995,7 +995,7 @@ final class ImportWindowController: NSWindowController, NSWindowDelegate, NSTool
         guard !isImporting else { return }
         progressBar.isHidden = progress == nil
         if let progress {
-            progressBar.setAccessibilityLabel("Reading progress")
+            progressBar.setAccessibilityLabel(String(localized: "Reading progress"))
             progressBar.maxValue = Double(max(progress.total, 1))
             progressBar.doubleValue = Double(progress.read)
         }
@@ -1027,7 +1027,7 @@ final class ImportWindowController: NSWindowController, NSWindowDelegate, NSTool
         sources.setCount(result.files.count, for: source)
         updateTopBar()
         if result.files.isEmpty {
-            showMessage(result.unreadable.isEmpty ? "No photos or videos were found." : "None of the files could be read.")
+            showMessage(result.unreadable.isEmpty ? String(localized: "No photos or videos were found.") : String(localized: "None of the files could be read."))
         } else {
             showMessage(nil)
             if !selection.sections.isEmpty {
@@ -1045,8 +1045,8 @@ final class ImportWindowController: NSWindowController, NSWindowDelegate, NSTool
     @objc private func chooseFolder(_ sender: Any? = nil) {
         guard let window else { return }
         let panel = NSOpenPanel()
-        panel.message = "Choose a folder of photos to import."
-        panel.prompt = "Choose"
+        panel.message = String(localized: "Choose a folder of photos to import.")
+        panel.prompt = String(localized: "Choose")
         panel.canChooseFiles = false
         panel.canChooseDirectories = true
         panel.allowsMultipleSelection = false
@@ -1084,12 +1084,12 @@ final class ImportWindowController: NSWindowController, NSWindowDelegate, NSTool
         let chosen = selection.fileTypes
         let available = selection.availableFileTypes
         let title: String = switch chosen.count {
-        case 0: "All File Types"
+        case 0: String(localized: "All File Types")
         case 1, 2: chosen.sorted { $0.localizedStandardCompare($1) == .orderedAscending }.joined(separator: ", ")
-        default: "\(chosen.count) File Types"
+        default: String(localized: "\(chosen.count) File Types")
         }
-        menu.addItem(withTitle: "Filter By: \(title)", action: nil, keyEquivalent: "")
-        let all = menu.addItem(withTitle: "All File Types", action: #selector(fileTypeChosen(_:)), keyEquivalent: "")
+        menu.addItem(withTitle: String(localized: "Filter By: \(title)"), action: nil, keyEquivalent: "")
+        let all = menu.addItem(withTitle: String(localized: "All File Types"), action: #selector(fileTypeChosen(_:)), keyEquivalent: "")
         all.target = self
         all.state = chosen.isEmpty ? .on : .off
         if !available.isEmpty { menu.addItem(.separator()) }
@@ -1144,12 +1144,12 @@ final class ImportWindowController: NSWindowController, NSWindowDelegate, NSTool
     /// The button keeps one symbol either way; descending tints it with the accent color. With no "Sort"
     /// label beside it, the symbol is drawn 6pt larger than text-sized so it reads on its own.
     private func updateSortDirectionButton() {
-        let title = selection.ascending ? "Ascending" : "Descending"
+        let title = selection.ascending ? String(localized: "Ascending") : String(localized: "Descending")
         sortDirectionButton.image = NSImage(systemSymbolName: "arrow.up.arrow.down.circle.fill", accessibilityDescription: title)?
             .withSymbolConfiguration(NSImage.SymbolConfiguration(pointSize: NSFont.systemFontSize + 6, weight: .regular))
         sortDirectionButton.contentTintColor = selection.ascending ? .secondaryLabelColor : Accent.color
-        sortDirectionButton.toolTip = selection.ascending ? "Ascending — click for descending" : "Descending — click for ascending"
-        sortDirectionButton.setAccessibilityLabel("Sort Direction")
+        sortDirectionButton.toolTip = selection.ascending ? String(localized: "Ascending — click for descending") : String(localized: "Descending — click for ascending")
+        sortDirectionButton.setAccessibilityLabel(String(localized: "Sort Direction"))
         sortDirectionButton.setAccessibilityValue(title)
     }
 
@@ -1171,16 +1171,16 @@ final class ImportWindowController: NSWindowController, NSWindowDelegate, NSTool
         let example = selection.shown.first { selection.isChecked($0) } ?? selection.shown.first
         options.exampleFile = example.map { (selection.files[$0].candidate.source.url.lastPathComponent, selection.files[$0].captureDate) }
         options.rejectedCount = selection.rejectedCount
-        selectedLabel.stringValue = selection.files.isEmpty ? "" : "\(selection.checkedCount) of \(selection.filteredCount) selected"
+        selectedLabel.stringValue = selection.files.isEmpty ? "" : String(localized: "\(selection.checkedCount) of \(selection.filteredCount) selected")
         let count = selection.checkedCount
-        let photos = count == 1 ? "1 photo" : "\(count) photos"
+        let photos = String(localized: "\(count) photos")
         summaryLabel.stringValue = selection.files.isEmpty
             ? "" : "\(photos) · \(ByteCountFormatter.string(fromByteCount: selection.checkedBytes, countStyle: .file))"
         if let scanProgress, !isImporting, !selection.files.isEmpty {
-            summaryLabel.stringValue = "Reading \(scanProgress.read.formatted()) of \(scanProgress.total.formatted())… · "
+            summaryLabel.stringValue = String(localized: "Reading \(scanProgress.read.formatted()) of \(scanProgress.total.formatted())… · ")
                 + summaryLabel.stringValue
         }
-        importButton.label = count == 0 ? "Import" : count == 1 ? "Import 1 Photo" : "Import \(count) Photos"
+        importButton.label = count == 0 ? String(localized: "Import") : String(localized: "Import \(count) Photos")
         importButton.isEnabled = count > 0
     }
 
@@ -1337,10 +1337,10 @@ final class ImportWindowController: NSWindowController, NSWindowDelegate, NSTool
     func windowShouldClose(_ sender: NSWindow) -> Bool {
         guard isImporting else { return true }
         let alert = NSAlert()
-        alert.messageText = "Stop importing?"
-        alert.informativeText = "Photos already imported stay in the catalog."
-        alert.addButton(withTitle: "Stop Import")
-        alert.addButton(withTitle: "Continue Importing")
+        alert.messageText = String(localized: "Stop importing?")
+        alert.informativeText = String(localized: "Photos already imported stay in the catalog.")
+        alert.addButton(withTitle: String(localized: "Stop Import"))
+        alert.addButton(withTitle: String(localized: "Continue Importing"))
         alert.beginSheetModal(for: sender) { [weak self] response in
             if response == .alertFirstButtonReturn { self?.cancel(nil) }
         }
@@ -1357,10 +1357,10 @@ final class ImportWindowController: NSWindowController, NSWindowDelegate, NSTool
         for control in [fromPopUp, toPopUp, presetPopUp] as [NSControl] { control.isEnabled = false }
         importButton.isHidden = true
         progressBar.isHidden = false
-        progressBar.setAccessibilityLabel("Import progress")
+        progressBar.setAccessibilityLabel(String(localized: "Import progress"))
         progressBar.maxValue = Double(max(total, 1))
         progressBar.doubleValue = 0
-        summaryLabel.stringValue = "Importing \(total == 1 ? "1 photo" : "\(total) photos")…"
+        summaryLabel.stringValue = String(localized: "Importing \(total) photos…")
         window?.makeFirstResponder(nil)
     }
 
@@ -1369,7 +1369,7 @@ final class ImportWindowController: NSWindowController, NSWindowDelegate, NSTool
         guard isImporting else { return }
         progressBar.maxValue = Double(max(progress.total, 1))
         progressBar.doubleValue = Double(progress.completed)
-        summaryLabel.stringValue = "Importing \(min(progress.completed, progress.total)) of \(progress.total)…"
+        summaryLabel.stringValue = String(localized: "Importing \(min(progress.completed, progress.total)) of \(progress.total)…")
     }
 
     /// The import finished (or was stopped): with no failures the window closes; otherwise it lists them,
@@ -1388,8 +1388,8 @@ final class ImportWindowController: NSWindowController, NSWindowDelegate, NSTool
         progressBar.isHidden = true
         let alert = NSAlert()
         alert.alertStyle = .warning
-        alert.messageText = failures.count == 1 ? "1 photo couldn't be imported" : "\(failures.count) photos couldn't be imported"
-        alert.informativeText = "The others were imported."
+        alert.messageText = String(localized: "\(failures.count) photos couldn't be imported")
+        alert.informativeText = String(localized: "The others were imported.")
         let list = NSTextView()
         list.string = failures.joined(separator: "\n")
         list.isEditable = false
@@ -1402,7 +1402,7 @@ final class ImportWindowController: NSWindowController, NSWindowDelegate, NSTool
         list.frame = scroll.contentView.bounds
         list.autoresizingMask = [.width]
         alert.accessoryView = scroll
-        alert.addButton(withTitle: "Done")
+        alert.addButton(withTitle: String(localized: "Done"))
         alert.beginSheetModal(for: window) { [weak self] _ in self?.close() }
     }
 
@@ -1431,7 +1431,7 @@ final class ImportWindowController: NSWindowController, NSWindowDelegate, NSTool
         downloadTask = Task { [weak self] in
             do {
                 let files = try await ImportDevices.shared.download(candidates.map(\.source.url), to: staging) { done in
-                    self?.summaryLabel.stringValue = "Downloading \(done) of \(total)…"
+                    self?.summaryLabel.stringValue = String(localized: "Downloading \(done) of \(total)…")
                     self?.progressBar.doubleValue = Double(done)
                 }
                 try Task.checkCancellation()

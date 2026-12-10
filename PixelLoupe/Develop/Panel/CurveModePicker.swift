@@ -24,7 +24,7 @@ final class CurveModePicker: NSView {
     init(modes: [Mode]) {
         self.modes = modes
         super.init(frame: .zero)
-        let label = NSTextField(labelWithString: "Adjust:")
+        let label = NSTextField(labelWithString: String(localized: "Adjust:"))
         label.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
         label.textColor = .secondaryLabelColor
         label.setAccessibilityElement(false)
@@ -69,7 +69,7 @@ final class CurveModePicker: NSView {
         ])
         setAccessibilityElement(true)
         setAccessibilityRole(.radioGroup)
-        setAccessibilityLabel("Curve")
+        setAccessibilityLabel(String(localized: "Curve"))
         update()
     }
 
@@ -92,7 +92,7 @@ final class CurveModePicker: NSView {
             // The parametric icon shows selection by brightness; the circles by being filled.
             button.contentTintColor = mode.symbol == mode.selectedSymbol && !selected ? .tertiaryLabelColor : mode.color
             button.state = selected ? .on : .off
-            button.setAccessibilityValue([selected ? "selected" : nil, isEdited ? "edited" : nil].compactMap { $0 }.joined(separator: ", "))
+            button.setAccessibilityValue([selected ? String(localized: "selected") : nil, isEdited ? String(localized: "edited") : nil].compactMap { $0 }.joined(separator: ", "))
             dots[index].alphaValue = isEdited ? 1 : 0
         }
     }

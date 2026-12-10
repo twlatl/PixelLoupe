@@ -37,7 +37,7 @@ final class InspectorSectionView: NSView {
         disclosure.title = ""
         disclosure.target = self
         disclosure.action = #selector(toggle(_:))
-        disclosure.setAccessibilityLabel("Show \(title)")
+        disclosure.setAccessibilityLabel(String(localized: "Show \(title)"))
 
         let spacer = NSView()
         spacer.setContentHuggingPriority(.defaultLow, for: .horizontal)

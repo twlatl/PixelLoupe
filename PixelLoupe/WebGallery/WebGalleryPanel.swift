@@ -164,23 +164,23 @@ struct WebGalleryPanel: View {
                 }
             }
             Section {
-                CodeTextView(text: $model.settings.headHTML, accessibilityLabel: "Head")
+                CodeTextView(text: $model.settings.headHTML, accessibilityLabel: String(localized: "Head"))
                     .frame(height: 80)
                     .accessibilityIdentifier("webGalleryHead")
             } header: {
                 Text("Head")
             } footer: {
-                codeFooter(model.settings.headHTML, note: "Added at the end of every page's <head>, as typed. Not in the preview.",
+                codeFooter(model.settings.headHTML, note: String(localized: "Added at the end of every page's <head>, as typed. Not in the preview."),
                            identifier: "webGalleryHeadWarning")
             }
             Section {
-                CodeTextView(text: $model.settings.bodyHTML, accessibilityLabel: "Body")
+                CodeTextView(text: $model.settings.bodyHTML, accessibilityLabel: String(localized: "Body"))
                     .frame(height: 80)
                     .accessibilityIdentifier("webGalleryBody")
             } header: {
                 Text("Body")
             } footer: {
-                codeFooter(model.settings.bodyHTML, note: "Added at the end of every page's <body>, as typed. Not in the preview.",
+                codeFooter(model.settings.bodyHTML, note: String(localized: "Added at the end of every page's <body>, as typed. Not in the preview."),
                            identifier: "webGalleryBodyWarning")
             }
             Section("Output") {

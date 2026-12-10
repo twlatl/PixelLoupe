@@ -28,9 +28,9 @@ nonisolated enum CatalogBackup {
 
         var title: String {
             switch self {
-            case .copying: "Copying the catalog…"
-            case .checkingIntegrity: "Testing integrity…"
-            case .compressing: "Compressing…"
+            case .copying: String(localized: "Copying the catalog…")
+            case .checkingIntegrity: String(localized: "Testing integrity…")
+            case .compressing: String(localized: "Compressing…")
             }
         }
     }
@@ -43,16 +43,16 @@ nonisolated enum CatalogBackup {
 
         var errorDescription: String? {
             switch self {
-            case .integrityCheckFailed: "The catalog failed its integrity check, so it wasn't backed up."
-            case .database(let message): "The catalog couldn't be copied: \(message)"
-            case .zip(let reason): "The backup couldn't be compressed. \(reason)"
+            case .integrityCheckFailed: String(localized: "The catalog failed its integrity check, so it wasn't backed up.")
+            case .database(let message): String(localized: "The catalog couldn't be copied: \(message)")
+            case .zip(let reason): String(localized: "The backup couldn't be compressed. \(reason)")
             }
         }
 
         var failureReason: String? {
             guard case .integrityCheckFailed(let problems) = self else { return nil }
             let shown = problems.prefix(5).joined(separator: "\n")
-            return problems.count > 5 ? shown + "\n…and \(problems.count - 5) more." : shown
+            return problems.count > 5 ? shown + "\n" + String(localized: "…and \(problems.count - 5) more.") : shown
         }
     }
 
@@ -246,7 +246,7 @@ nonisolated enum CatalogBackup {
         var db: OpaquePointer?
         let result = sqlite3_open_v2(url.path(percentEncoded: false), &db, flags | SQLITE_OPEN_NOMUTEX, nil)
         guard result == SQLITE_OK, let db else {
-            let message = db.map { String(cString: sqlite3_errmsg($0)) } ?? "unable to open the database"
+            let message = db.map { String(cString: sqlite3_errmsg($0)) } ?? String(localized: "unable to open the database")
             sqlite3_close_v2(db)
             throw Failure.database(message)
         }

@@ -38,8 +38,8 @@ final class PhotoPeekViewController: NSViewController {
         nameLabel.setAccessibilityIdentifier("photoPeekName")
 
         for (button, symbol, label, action) in [
-            (previousButton, "arrow.backward.circle.fill", "Previous photo", #selector(showPrevious(_:))),
-            (nextButton, "arrow.right.circle.fill", "Next photo", #selector(showNext(_:))),
+            (previousButton, "arrow.backward.circle.fill", String(localized: "Previous photo"), #selector(showPrevious(_:))),
+            (nextButton, "arrow.right.circle.fill", String(localized: "Next photo"), #selector(showNext(_:))),
         ] {
             // A white arrow on a dark disc reads over any photo.
             let configuration = NSImage.SymbolConfiguration(pointSize: 22, weight: .regular)
@@ -85,7 +85,7 @@ final class PhotoPeekViewController: NSViewController {
         self.index = (index % items.count + items.count) % items.count
         let item = items[self.index]
         nameLabel.stringValue = items.count > 1
-            ? "\(item.name)  ·  \((self.index + 1).formatted()) of \(items.count.formatted())"
+            ? String(localized: "\(item.name)  ·  \((self.index + 1).formatted()) of \(items.count.formatted())")
             : item.name
         generation += 1
         if let cached = thumbnails.cachedImage(for: item.photoID) {

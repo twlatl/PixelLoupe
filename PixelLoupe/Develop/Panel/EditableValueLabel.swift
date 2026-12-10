@@ -28,7 +28,7 @@ final class EditableValueLabel: NSTextField, NSTextFieldDelegate {
         textColor = .secondaryLabelColor
         alignment = .right
         delegate = self
-        toolTip = "Click to enter a value"
+        toolTip = String(localized: "Click to enter a value")
         addGestureRecognizer(click)
     }
 

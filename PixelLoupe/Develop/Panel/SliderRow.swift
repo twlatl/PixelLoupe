@@ -115,12 +115,12 @@ final class SliderRow: NSView {
         let reset = NSClickGestureRecognizer(target: self, action: #selector(resetToDefault(_:)))
         reset.numberOfClicksRequired = 2
         titleLabel.addGestureRecognizer(reset)
-        titleLabel.toolTip = "Double-click to reset"
+        titleLabel.toolTip = String(localized: "Double-click to reset")
 
         valueLabel.editingWidth = { [unowned self] in editingFieldWidth }
         valueLabel.focusAfterCancel = slider
         valueLabel.onEndEditing = { [unowned self] typed in enter(typed) }
-        valueLabel.setAccessibilityLabel("\(title) value")
+        valueLabel.setAccessibilityLabel(String(localized: "\(title) value"))
 
         for view in [titleLabel, valueLabel, slider] as [NSView] {
             view.translatesAutoresizingMaskIntoConstraints = false

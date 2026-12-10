@@ -117,7 +117,7 @@ enum AccessRequest {
     /// Shows the open panel for `url` (as a sheet on `window` when there is one) and returns the folder the user
     /// chose, or nil if they cancelled or chose a folder that doesn't hold `url`.
     static func folder(
-        _ url: URL, message: String, prompt: String = "Grant Access", in window: NSWindow?
+        _ url: URL, message: String, prompt: String = String(localized: "Grant Access"), in window: NSWindow?
     ) async -> URL? {
         let panel = NSOpenPanel()
         panel.message = message

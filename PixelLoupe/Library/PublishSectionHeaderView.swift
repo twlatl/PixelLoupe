@@ -48,11 +48,11 @@ final class PublishSectionHeaderView: NSView, NSCollectionViewElement {
 
     func show(_ state: PublishedPhoto.State, count: Int, isCollapsed: Bool, note: String? = nil) {
         titleLabel.stringValue = state.title
-        countLabel.stringValue = (count == 1 ? "1 photo" : "\(count.formatted()) photos") + (note.map { " · \($0)" } ?? "")
+        countLabel.stringValue = String(localized: "\(count) photos") + (note.map { " · \($0)" } ?? "")
         disclosure.image = NSImage(systemSymbolName: isCollapsed ? "chevron.right" : "chevron.down",
                                    accessibilityDescription: nil)
-        setAccessibilityLabel("\(state.title), \(countLabel.stringValue)")
-        setAccessibilityValue(isCollapsed ? "collapsed" : "expanded")
+        setAccessibilityLabel(String(localized: "\(state.title), \(countLabel.stringValue)"))
+        setAccessibilityValue(isCollapsed ? String(localized: "collapsed") : String(localized: "expanded"))
         setAccessibilityIdentifier("publishSection.\(state)")
     }
 

@@ -35,9 +35,9 @@ nonisolated enum ImportCards {
     /// are too, unless Settings ▸ Import allows adding from cards (RAW-332), when they're referenced like those
     /// on any external drive.
     static func addUnavailableReason(isDevice: Bool, onCard: Bool, allowsAddFromCards: Bool) -> String? {
-        if isDevice { return "Add isn't available for cameras and phones; photos on them are copied" }
+        if isDevice { return String(localized: "Add isn't available for cameras and phones; photos on them are copied") }
         if onCard && !allowsAddFromCards {
-            return "Add isn't available for memory cards; photos on them are copied. Settings ▸ Import can allow it."
+            return String(localized: "Add isn't available for memory cards; photos on them are copied. Settings ▸ Import can allow it.")
         }
         return nil
     }

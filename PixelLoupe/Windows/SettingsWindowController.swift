@@ -6,11 +6,11 @@ final class SettingsWindowController: NSWindowController {
     init() {
         let tabs = SettingsTabViewController()
         tabs.tabStyle = .toolbar
-        tabs.addTabViewItem(Self.tab("General", symbol: "gearshape", GeneralSettingsView()))
-        tabs.addTabViewItem(Self.tab("Appearance", symbol: "paintpalette", AppearanceSettingsView()))
-        tabs.addTabViewItem(Self.tab("Import", symbol: "square.and.arrow.down", ImportSettingsView()))
-        tabs.addTabViewItem(Self.tab("Displays", symbol: "display.2", DisplaysSettingsView()))
-        tabs.addTabViewItem(Self.tab("External Editing", symbol: "arrow.up.forward.app", pane: ScrollingSettingsPane(ExternalEditingSettingsView())))
+        tabs.addTabViewItem(Self.tab(String(localized: "General"), symbol: "gearshape", GeneralSettingsView()))
+        tabs.addTabViewItem(Self.tab(String(localized: "Appearance"), symbol: "paintpalette", AppearanceSettingsView()))
+        tabs.addTabViewItem(Self.tab(String(localized: "Import"), symbol: "square.and.arrow.down", ImportSettingsView()))
+        tabs.addTabViewItem(Self.tab(String(localized: "Displays"), symbol: "display.2", DisplaysSettingsView()))
+        tabs.addTabViewItem(Self.tab(String(localized: "External Editing"), symbol: "arrow.up.forward.app", pane: ScrollingSettingsPane(ExternalEditingSettingsView())))
 
         let window = NSWindow(contentViewController: tabs)
         window.styleMask = [.titled, .closable]
@@ -138,8 +138,8 @@ struct GeneralSettingsView: View {
                 .accessibilityIdentifier("automaticUpdateDownloadsToggle")
                 .disabled(!updates.isAvailable || !updates.automaticallyChecks)
             Text(updates.isAvailable
-                 ? "PixelLoupe ▸ Check for Updates… checks now. Each update shows what's changed before it's installed."
-                 : "This build doesn't update itself (a development build). Release builds check for updates.")
+                 ? String(localized: "PixelLoupe ▸ Check for Updates… checks now. Each update shows what's changed before it's installed.")
+                 : String(localized: "This build doesn't update itself (a development build). Release builds check for updates."))
                 .font(.callout)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -213,8 +213,8 @@ struct AppearanceSettingsView: View {
                     AccentColorSwatches(selection: $settings.accentColor)
                         .disabled(settings.isMonochrome)
                     Text(settings.isMonochrome
-                         ? "Monochrome Mode is on, so gray is used instead."
-                         : "\(settings.accentColor.title). Checkboxes and focus rings change the next time PixelLoupe opens.")
+                         ? String(localized: "Monochrome Mode is on, so gray is used instead.")
+                         : String(localized: "\(settings.accentColor.title). Checkboxes and focus rings change the next time PixelLoupe opens."))
                         .font(.callout)
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -227,7 +227,7 @@ struct AppearanceSettingsView: View {
                 VStack(alignment: .leading, spacing: 6) {
                     HStack(spacing: 8) {
                         swatch(.white)
-                        MonochromeSliderView(value: matte, range: 0...1, label: "Matte color", identifier: "matteSlider")
+                        MonochromeSliderView(value: matte, range: 0...1, label: String(localized: "Matte color"), identifier: "matteSlider")
                         swatch(.black)
                     }
                     Button("Use Theme Default") { settings.matte = nil }

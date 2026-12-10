@@ -12,7 +12,7 @@ final class ComparePhotoView: NSView {
     enum Role {
         case select, candidate
 
-        var title: String { self == .select ? "Select" : "Candidate" }
+        var title: String { self == .select ? String(localized: "Select") : String(localized: "Candidate") }
     }
 
     static let infoHeight: CGFloat = 28
@@ -250,7 +250,7 @@ final class ComparePhotoView: NSView {
         }
         nameLabel.stringValue = photo.fileName
         ratingLabel.stringValue = RatingFormatter.stars(Int(photo.rating))
-        ratingLabel.setAccessibilityValue("\(photo.rating) stars")
+        ratingLabel.setAccessibilityValue(String(localized: "\(photo.rating) stars"))
         switch photo.photoFlag {
         case .picked:
             flagView.image = NSImage(systemSymbolName: "flag.fill", accessibilityDescription: "Picked")
@@ -261,12 +261,12 @@ final class ComparePhotoView: NSView {
         case .unflagged:
             flagView.image = nil
         }
-        imageArea.setAccessibilityLabel("\(role.title): \(photo.fileName)")
+        imageArea.setAccessibilityLabel(String(localized: "\(role.title): \(photo.fileName)"))
     }
 
     private func updateActiveAppearance() {
         imageArea.layer?.borderColor = isActive ? Accent.color.cgColor : NSColor.clear.cgColor
-        imageArea.setAccessibilityValue(isActive ? "active" : "inactive")
+        imageArea.setAccessibilityValue(isActive ? String(localized: "active") : String(localized: "inactive"))
     }
 
     // MARK: - Layout and rendering

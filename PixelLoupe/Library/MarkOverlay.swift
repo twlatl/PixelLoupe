@@ -11,9 +11,9 @@ nonisolated enum PhotoMark: Equatable, Sendable {
     /// What VoiceOver announces.
     var spokenText: String {
         switch self {
-        case .rating(let stars): stars == 0 ? "Rating: none" : "Rating: \(stars) star\(stars == 1 ? "" : "s")"
-        case .flag(let flag): "Flag: \(flag.title)"
-        case .label(let label): "Label: \(label.title)"
+        case .rating(let stars): stars == 0 ? String(localized: "Rating: none") : String(localized: "Rating: \(stars) stars")
+        case .flag(let flag): String(localized: "Flag: \(flag.title)")
+        case .label(let label): String(localized: "Label: \(label.title)")
         case .message(let text): text
         }
     }
@@ -126,15 +126,15 @@ final class MarkOverlayView: NSView {
         }
         switch mark {
         case .rating(let stars):
-            guard stars > 0 else { return [text("Rating"), text("None")] }
+            guard stars > 0 else { return [text(String(localized: "Rating")), text(String(localized: "None"))] }
             let row = NSStackView(views: (0..<stars).map { _ in symbol("star.fill", .systemYellow) })
             row.spacing = 4
-            return [text("Rating"), row]
+            return [text(String(localized: "Rating")), row]
         case .flag(let flag):
-            return [text("Flag"), symbol(flag == .unflagged ? "flag.slash" : "flag.fill", .labelColor), text(flag.title)]
+            return [text(String(localized: "Flag")), symbol(flag == .unflagged ? "flag.slash" : "flag.fill", .labelColor), text(flag.title)]
         case .label(let label):
-            guard label != .none else { return [text("Label"), text("None")] }
-            return [text("Label"), symbol("circle.fill", label.color, size: 30)]
+            guard label != .none else { return [text(String(localized: "Label")), text(String(localized: "None"))] }
+            return [text(String(localized: "Label")), symbol("circle.fill", label.color, size: 30)]
         case .message(let message):
             let label = text(message)
             label.font = .systemFont(ofSize: 20, weight: .regular)

@@ -8,7 +8,7 @@ import CoreData
 final class NavigatorViewController: NSViewController {
     private let store: CatalogStore
     private let state: LibraryState
-    private let titleLabel = NSTextField(labelWithString: "Navigator")
+    private let titleLabel = NSTextField(labelWithString: String(localized: "Navigator"))
     let zoomControl = NSSegmentedControl()
     let preview = NavigatorPreviewView()
     private var thumbnailTask: Task<Void, Never>?
@@ -34,19 +34,19 @@ final class NavigatorViewController: NSViewController {
         zoomControl.trackingMode = .selectOne
         zoomControl.controlSize = .mini
         zoomControl.font = .systemFont(ofSize: NSFont.systemFontSize(for: .mini), weight: .medium)
-        for (segment, title) in [(Segment.fit, "FIT"), (.fill, "FILL"), (.oneToOne, "1:1")] {
+        for (segment, title) in [(Segment.fit, String(localized: "FIT")), (.fill, String(localized: "FILL")), (.oneToOne, "1:1")] {
             zoomControl.setLabel(title, forSegment: segment.rawValue)
             zoomControl.setWidth(0, forSegment: segment.rawValue)
         }
-        zoomControl.setToolTip("Fit the whole photo", forSegment: Segment.fit.rawValue)
-        zoomControl.setToolTip("Fill the view", forSegment: Segment.fill.rawValue)
-        zoomControl.setToolTip("Actual pixels", forSegment: Segment.oneToOne.rawValue)
-        zoomControl.setToolTip("Other zoom ratios", forSegment: Segment.menu.rawValue)
+        zoomControl.setToolTip(String(localized: "Fit the whole photo"), forSegment: Segment.fit.rawValue)
+        zoomControl.setToolTip(String(localized: "Fill the view"), forSegment: Segment.fill.rawValue)
+        zoomControl.setToolTip(String(localized: "Actual pixels"), forSegment: Segment.oneToOne.rawValue)
+        zoomControl.setToolTip(String(localized: "Other zoom ratios"), forSegment: Segment.menu.rawValue)
         zoomControl.setMenu(ratioMenu(), forSegment: Segment.menu.rawValue)
         zoomControl.setShowsMenuIndicator(true, forSegment: Segment.menu.rawValue)
         zoomControl.target = self
         zoomControl.action = #selector(zoomChosen(_:))
-        zoomControl.setAccessibilityLabel("Zoom")
+        zoomControl.setAccessibilityLabel(String(localized: "Zoom"))
         zoomControl.setAccessibilityIdentifier("navigatorZoom")
 
         preview.onMove = { [weak self] point, isFinal in self?.moveView(to: point, isFinal: isFinal) }
@@ -133,7 +133,7 @@ final class NavigatorViewController: NSViewController {
         guard let photo, !photo.isDeleted else {
             shownPhotoID = nil
             preview.image = nil
-            preview.setAccessibilityLabel("No photo")
+            preview.setAccessibilityLabel(String(localized: "No photo"))
             return
         }
         preview.setAccessibilityLabel(photo.fileName)

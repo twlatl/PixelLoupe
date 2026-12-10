@@ -18,42 +18,42 @@ nonisolated enum DevelopSetting: String, CaseIterable, Codable, Sendable {
 
     var title: String {
         switch self {
-        case .whiteBalance: "White Balance"
-        case .exposure: "Exposure"
-        case .contrast: "Contrast"
-        case .highlights: "Highlights"
-        case .shadows: "Shadows"
-        case .whites: "Whites"
-        case .blacks: "Blacks"
-        case .brilliance: "Brilliance"
-        case .brightness: "Brightness"
-        case .texture: "Texture"
-        case .clarity: "Clarity"
-        case .dehaze: "Dehaze"
-        case .vibrance: "Vibrance"
-        case .saturation: "Saturation"
-        case .toneCurve: "Tone Curve"
-        case .levels: "Levels"
-        case .definition: "Definition"
-        case .colorMixer: "Color Mixer"
-        case .colorGrading: "Color Grading"
-        case .blackAndWhite: "Black & White"
-        case .sharpening: "Sharpening"
-        case .noiseReduction: "Noise Reduction"
-        case .denoise: "Denoise"
-        case .lensCorrections: "Lens Corrections"
-        case .transform: "Transform"
-        case .vignette: "Vignette"
-        case .grain: "Grain"
-        case .portraitLighting: "Portrait Lighting"
-        case .rimLight: "Rim Light"
-        case .profile: "Profile"
-        case .calibration: "Calibration"
-        case .redEye: "Red Eye"
-        case .spotRemoval: "Spot Removal"
-        case .blemishRemoval: "Blemish Removal"
-        case .masking: "Masking"
-        case .crop: "Crop & Straighten"
+        case .whiteBalance: String(localized: "White Balance")
+        case .exposure: String(localized: "Exposure")
+        case .contrast: String(localized: "Contrast")
+        case .highlights: String(localized: "Highlights")
+        case .shadows: String(localized: "Shadows")
+        case .whites: String(localized: "Whites")
+        case .blacks: String(localized: "Blacks")
+        case .brilliance: String(localized: "Brilliance")
+        case .brightness: String(localized: "Brightness")
+        case .texture: String(localized: "Texture")
+        case .clarity: String(localized: "Clarity")
+        case .dehaze: String(localized: "Dehaze")
+        case .vibrance: String(localized: "Vibrance")
+        case .saturation: String(localized: "Saturation")
+        case .toneCurve: String(localized: "Tone Curve")
+        case .levels: String(localized: "Levels")
+        case .definition: String(localized: "Definition")
+        case .colorMixer: String(localized: "Color Mixer")
+        case .colorGrading: String(localized: "Color Grading")
+        case .blackAndWhite: String(localized: "Black & White")
+        case .sharpening: String(localized: "Sharpening")
+        case .noiseReduction: String(localized: "Noise Reduction")
+        case .denoise: String(localized: "Denoise")
+        case .lensCorrections: String(localized: "Lens Corrections")
+        case .transform: String(localized: "Transform")
+        case .vignette: String(localized: "Vignette")
+        case .grain: String(localized: "Grain")
+        case .portraitLighting: String(localized: "Portrait Lighting")
+        case .rimLight: String(localized: "Rim Light")
+        case .profile: String(localized: "Profile")
+        case .calibration: String(localized: "Calibration")
+        case .redEye: String(localized: "Red Eye")
+        case .spotRemoval: String(localized: "Spot Removal")
+        case .blemishRemoval: String(localized: "Blemish Removal")
+        case .masking: String(localized: "Masking")
+        case .crop: String(localized: "Crop & Straighten")
         }
     }
 
@@ -66,25 +66,25 @@ nonisolated enum DevelopSetting: String, CaseIterable, Codable, Sendable {
     }
 
     static let groups: [Group] = [
-        Group(title: "White Balance", settings: [.whiteBalance]),
-        Group(title: "Basic Tone", settings: [.exposure, .contrast, .highlights, .shadows, .whites, .blacks, .brilliance, .brightness]),
-        Group(title: "Presence", settings: [.texture, .clarity, .dehaze, .vibrance, .saturation]),
-        Group(title: "Tone", settings: [.toneCurve, .levels, .definition]),
-        Group(title: "Color", settings: [.colorMixer, .colorGrading]),
-        Group(title: "Black & White", settings: [.blackAndWhite]),
-        Group(title: "Detail", settings: [.sharpening, .noiseReduction, .denoise]),
-        Group(title: "Lens Corrections", settings: [.lensCorrections]),
-        Group(title: "Transform", settings: [.transform]),
-        Group(title: "Effects", settings: [.vignette, .grain]),
-        Group(title: "Portrait Lighting", settings: [.portraitLighting]),
-        Group(title: "Rim Light", settings: [.rimLight]),
-        Group(title: "Profile", settings: [.profile]),
-        Group(title: "Calibration", settings: [.calibration]),
-        Group(title: "Red Eye", settings: [.redEye]),
-        Group(title: "Spot Removal", settings: [.spotRemoval]),
-        Group(title: "Blemish Removal", settings: [.blemishRemoval]),
-        Group(title: "Masking", settings: [.masking]),
-        Group(title: "Crop & Straighten", settings: [.crop]),
+        Group(title: String(localized: "White Balance"), settings: [.whiteBalance]),
+        Group(title: String(localized: "Basic Tone"), settings: [.exposure, .contrast, .highlights, .shadows, .whites, .blacks, .brilliance, .brightness]),
+        Group(title: String(localized: "Presence"), settings: [.texture, .clarity, .dehaze, .vibrance, .saturation]),
+        Group(title: String(localized: "Tone"), settings: [.toneCurve, .levels, .definition]),
+        Group(title: String(localized: "Color"), settings: [.colorMixer, .colorGrading]),
+        Group(title: String(localized: "Black & White"), settings: [.blackAndWhite]),
+        Group(title: String(localized: "Detail"), settings: [.sharpening, .noiseReduction, .denoise]),
+        Group(title: String(localized: "Lens Corrections"), settings: [.lensCorrections]),
+        Group(title: String(localized: "Transform"), settings: [.transform]),
+        Group(title: String(localized: "Effects"), settings: [.vignette, .grain]),
+        Group(title: String(localized: "Portrait Lighting"), settings: [.portraitLighting]),
+        Group(title: String(localized: "Rim Light"), settings: [.rimLight]),
+        Group(title: String(localized: "Profile"), settings: [.profile]),
+        Group(title: String(localized: "Calibration"), settings: [.calibration]),
+        Group(title: String(localized: "Red Eye"), settings: [.redEye]),
+        Group(title: String(localized: "Spot Removal"), settings: [.spotRemoval]),
+        Group(title: String(localized: "Blemish Removal"), settings: [.blemishRemoval]),
+        Group(title: String(localized: "Masking"), settings: [.masking]),
+        Group(title: String(localized: "Crop & Straighten"), settings: [.crop]),
     ]
 
     /// Checked when the dialog opens: everything but what's placed on one photo (red eye, spots,

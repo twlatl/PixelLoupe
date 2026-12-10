@@ -114,10 +114,10 @@ nonisolated enum PhotoSourceStatus: Equatable, Sendable {
 
     var title: String {
         switch self {
-        case .original: "Original"
-        case .originalAndSmartPreview: "Original + Smart Preview"
-        case .smartPreview: "Smart Preview"
-        case .missing: "Original Missing"
+        case .original: String(localized: "Original")
+        case .originalAndSmartPreview: String(localized: "Original + Smart Preview")
+        case .smartPreview: String(localized: "Smart Preview")
+        case .missing: String(localized: "Original Missing")
         }
     }
 }

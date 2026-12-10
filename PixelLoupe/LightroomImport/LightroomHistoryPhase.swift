@@ -7,7 +7,7 @@ import Foundation
 /// Lightroom's settings text is kept compressed with the step; it is converted to PixelLoupe
 /// adjustments the first time the History panel shows the photo, not now, which keeps the import fast.
 nonisolated final class LightroomHistoryPhase: LightroomImportPhase {
-    let title = "Importing develop history"
+    let title = String(localized: "Importing develop history")
 
     private static let batchSize = 500
 
@@ -98,10 +98,10 @@ nonisolated final class LightroomHistoryPhase: LightroomImportPhase {
     }
 
     func finish(_ context: LightroomImportContext) async throws {
-        if importedSteps > 0 { context.report.addImported("Develop history steps", count: importedSteps) }
-        if importedSnapshots > 0 { context.report.addImported("Snapshots", count: importedSnapshots) }
+        if importedSteps > 0 { context.report.addImported(String(localized: "Develop history steps"), count: importedSteps) }
+        if importedSnapshots > 0 { context.report.addImported(String(localized: "Snapshots"), count: importedSnapshots) }
         if skippedBigData > 0 {
-            context.report.addWarning("\(skippedBigData.formatted()) history step\(skippedBigData == 1 ? "" : "s") kept their settings outside the catalog file and were not imported.")
+            context.report.addWarning(String(localized: "\(skippedBigData) history steps kept their settings outside the catalog file and were not imported."))
         }
     }
 }

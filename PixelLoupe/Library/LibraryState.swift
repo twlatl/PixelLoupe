@@ -10,9 +10,9 @@ enum AppMode: Int, CaseIterable {
 
     var title: String {
         switch self {
-        case .library: "Library"
-        case .develop: "Develop"
-        case .map: "Map"
+        case .library: String(localized: "Library")
+        case .develop: String(localized: "Develop")
+        case .map: String(localized: "Map")
         }
     }
 

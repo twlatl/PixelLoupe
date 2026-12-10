@@ -31,19 +31,19 @@ final class FocusStackSheetController: NSWindowController, NSWindowDelegate, NST
     let previewView = MergePreviewView()
     let spinner = NSProgressIndicator()
     let showingControl = NSSegmentedControl(
-        labels: ["Original", "Rendered", "Depth Map"], trackingMode: .selectOne, target: nil, action: nil
+        labels: [String(localized: "Original"), String(localized: "Rendered"), String(localized: "Depth Map")], trackingMode: .selectOne, target: nil, action: nil
     )
     let messageLabel = NSTextField(wrappingLabelWithString: "")
-    let sourcesHeading = NSTextField(labelWithString: "Source Photos")
+    let sourcesHeading = NSTextField(labelWithString: String(localized: "Source Photos"))
     let tableView = NSTableView()
     let methodButtons = FocusStackOptions.Method.allCases.map { NSButton(radioButtonWithTitle: $0.title, target: nil, action: nil) }
     let radiusSlider = MonochromeSlider()
     let radiusField = NSTextField()
     let smoothingSlider = MonochromeSlider()
     let smoothingField = NSTextField()
-    let createStackCheckbox = NSButton(checkboxWithTitle: "Create Stack", target: nil, action: nil)
-    let resetButton = NSButton(title: "Reset", target: nil, action: nil)
-    let mergeButton = NSButton(title: "Merge", target: nil, action: nil)
+    let createStackCheckbox = NSButton(checkboxWithTitle: String(localized: "Create Stack"), target: nil, action: nil)
+    let resetButton = NSButton(title: String(localized: "Reset"), target: nil, action: nil)
+    let mergeButton = NSButton(title: String(localized: "Merge"), target: nil, action: nil)
 
     private var previewer: FocusStackPreviewer?
     private var previewTask: Task<Void, Never>?
@@ -66,7 +66,7 @@ final class FocusStackSheetController: NSWindowController, NSWindowDelegate, NST
             contentRect: NSRect(x: 0, y: 0, width: 1180, height: 720),
             styleMask: [.titled, .resizable], backing: .buffered, defer: true
         )
-        window.title = "Focus Stack Preview"
+        window.title = String(localized: "Focus Stack Preview")
         window.contentMinSize = NSSize(width: 860, height: 560)
         window.setAccessibilityIdentifier("focusStackSheet")
         super.init(window: window)
@@ -108,7 +108,7 @@ final class FocusStackSheetController: NSWindowController, NSWindowDelegate, NST
         previewView.setContentCompressionResistancePriority(.defaultLow, for: .vertical)
         previewView.setContentHuggingPriority(.defaultLow, for: .horizontal)
         previewView.setContentHuggingPriority(.defaultLow, for: .vertical)
-        previewView.setAccessibilityLabel("Focus stack preview")
+        previewView.setAccessibilityLabel(String(localized: "Focus stack preview"))
 
         spinner.style = .spinning
         spinner.controlSize = .regular
@@ -136,11 +136,11 @@ final class FocusStackSheetController: NSWindowController, NSWindowDelegate, NST
 
         showingControl.target = self
         showingControl.action = #selector(showingChanged(_:))
-        showingControl.setAccessibilityLabel("Preview shows")
+        showingControl.setAccessibilityLabel(String(localized: "Preview shows"))
         showingControl.setAccessibilityIdentifier("focusStackShowing")
-        showingControl.setToolTip("The photo selected in the list", forSegment: Showing.original.rawValue)
-        showingControl.setToolTip("The stacked photo", forSegment: Showing.rendered.rawValue)
-        showingControl.setToolTip("Which photo is sharpest where: the first black, the last white", forSegment: Showing.depthMap.rawValue)
+        showingControl.setToolTip(String(localized: "The photo selected in the list"), forSegment: Showing.original.rawValue)
+        showingControl.setToolTip(String(localized: "The stacked photo"), forSegment: Showing.rendered.rawValue)
+        showingControl.setToolTip(String(localized: "Which photo is sharpest where: the first black, the last white"), forSegment: Showing.depthMap.rawValue)
 
         messageLabel.textColor = .secondaryLabelColor
         messageLabel.alignment = .center
@@ -170,7 +170,7 @@ final class FocusStackSheetController: NSWindowController, NSWindowDelegate, NST
         tableView.allowsEmptySelection = true
         tableView.dataSource = self
         tableView.delegate = self
-        tableView.setAccessibilityLabel("Source photos")
+        tableView.setAccessibilityLabel(String(localized: "Source photos"))
         tableView.setAccessibilityIdentifier("focusStackSources")
         let scrollView = NSScrollView()
         scrollView.documentView = tableView
@@ -180,7 +180,7 @@ final class FocusStackSheetController: NSWindowController, NSWindowDelegate, NST
         scrollView.setContentHuggingPriority(.defaultLow, for: .vertical)
 
         // The method and its sliders.
-        let methodLabel = NSTextField(labelWithString: "Rendering Method")
+        let methodLabel = NSTextField(labelWithString: String(localized: "Rendering Method"))
         methodLabel.font = .boldSystemFont(ofSize: NSFont.systemFontSize)
         for (button, method) in zip(methodButtons, FocusStackOptions.Method.allCases) {
             button.target = self
@@ -188,11 +188,11 @@ final class FocusStackSheetController: NSWindowController, NSWindowDelegate, NST
             button.tag = method.rawValue
         }
         methodButtons[FocusStackOptions.Method.weightedAverage.rawValue].toolTip
-            = "Averages the photos by how sharp each is at every point. Natural color and contrast, best on short stacks."
+            = String(localized: "Averages the photos by how sharp each is at every point. Natural color and contrast, best on short stacks.")
         methodButtons[FocusStackOptions.Method.depthMap.rawValue].toolTip
-            = "Takes every point from the photo where it's sharpest. The best choice for most stacks."
+            = String(localized: "Takes every point from the photo where it's sharpest. The best choice for most stacks.")
         methodButtons[FocusStackOptions.Method.pyramid.rawValue].toolTip
-            = "Puts fine and coarse detail together separately. For deep stacks and overlapping detail such as hairs."
+            = String(localized: "Puts fine and coarse detail together separately. For deep stacks and overlapping detail such as hairs.")
 
         let formatter = NumberFormatter()
         formatter.allowsFloats = false
@@ -215,23 +215,23 @@ final class FocusStackSheetController: NSWindowController, NSWindowDelegate, NST
             row.spacing = 8
             return row
         }
-        let radiusLabel = NSTextField(labelWithString: "Radius")
+        let radiusLabel = NSTextField(labelWithString: String(localized: "Radius"))
         let radiusRow = configure(
-            radiusSlider, radiusField, range: FocusStackOptions.radiusRange, label: "Radius",
-            help: "The area around each point its sharpness is judged over. Smaller keeps fine texture; larger reduces halos around strong edges."
+            radiusSlider, radiusField, range: FocusStackOptions.radiusRange, label: String(localized: "Radius"),
+            help: String(localized: "The area around each point its sharpness is judged over. Smaller keeps fine texture; larger reduces halos around strong edges.")
         )
-        let smoothingLabel = NSTextField(labelWithString: "Smoothing")
+        let smoothingLabel = NSTextField(labelWithString: String(localized: "Smoothing"))
         let smoothingRow = configure(
-            smoothingSlider, smoothingField, range: FocusStackOptions.smoothingRange, label: "Smoothing",
-            help: "How softly the sharp areas of different photos run into each other. Higher hides seams; lower keeps the most crispness."
+            smoothingSlider, smoothingField, range: FocusStackOptions.smoothingRange, label: String(localized: "Smoothing"),
+            help: String(localized: "How softly the sharp areas of different photos run into each other. Higher hides seams; lower keeps the most crispness.")
         )
 
         createStackCheckbox.target = self
         createStackCheckbox.action = #selector(createStackChanged(_:))
-        createStackCheckbox.toolTip = "Stacks the result on top of the photos it was made from."
+        createStackCheckbox.toolTip = String(localized: "Stacks the result on top of the photos it was made from.")
         resetButton.target = self
         resetButton.action = #selector(reset(_:))
-        resetButton.toolTip = "Sets the method, Radius and Smoothing back to their defaults."
+        resetButton.toolTip = String(localized: "Sets the method, Radius and Smoothing back to their defaults.")
         resetButton.setAccessibilityIdentifier("focusStackReset")
 
         let separators = (0..<2).map { _ -> NSBox in
@@ -264,7 +264,7 @@ final class FocusStackSheetController: NSWindowController, NSWindowDelegate, NST
         left.heightAnchor.constraint(equalTo: body.heightAnchor).isActive = true
         options.heightAnchor.constraint(equalTo: body.heightAnchor).isActive = true
 
-        let cancelButton = NSButton(title: "Cancel", target: self, action: #selector(cancel(_:)))
+        let cancelButton = NSButton(title: String(localized: "Cancel"), target: self, action: #selector(cancel(_:)))
         cancelButton.keyEquivalent = "\u{1b}"
         mergeButton.target = self
         mergeButton.action = #selector(merge(_:))
@@ -290,7 +290,7 @@ final class FocusStackSheetController: NSWindowController, NSWindowDelegate, NST
 
     private func updateControls() {
         let ready = problem == nil && isAligned
-        sourcesHeading.stringValue = "Source Photos (\(sources.count))"
+        sourcesHeading.stringValue = String(localized: "Source Photos (\(sources.count))")
         for (button, method) in zip(methodButtons, FocusStackOptions.Method.allCases) {
             button.state = options.method == method ? .on : .off
             button.isEnabled = ready
@@ -325,10 +325,10 @@ final class FocusStackSheetController: NSWindowController, NSWindowDelegate, NST
         } else if !isAligned {
             // Set as the photos are lined up.
         } else if stackedCount < 2 {
-            messageLabel.stringValue = "Check at least two photos to stack."
+            messageLabel.stringValue = String(localized: "Check at least two photos to stack.")
         } else if !skipped.isEmpty {
             let checked = sources.count { !excluded.contains($0.url) }
-            messageLabel.stringValue = "\(stackedCount) of \(checked) photos merged. The others don’t line up with them."
+            messageLabel.stringValue = String(localized: "\(stackedCount) of \(checked) photos merged. The others don’t line up with them.")
         } else {
             messageLabel.stringValue = ""
         }
@@ -352,10 +352,10 @@ final class FocusStackSheetController: NSWindowController, NSWindowDelegate, NST
         cell.checkbox.tag = row
         cell.checkbox.target = self
         cell.checkbox.action = #selector(sourceToggled(_:))
-        cell.checkbox.setAccessibilityLabel("Include \(source.name)")
+        cell.checkbox.setAccessibilityLabel(String(localized: "Include \(source.name)"))
         cell.nameLabel.stringValue = source.name
         cell.nameLabel.textColor = isSkipped ? .tertiaryLabelColor : .labelColor
-        cell.noteLabel.stringValue = isSkipped ? "Doesn’t line up" : ""
+        cell.noteLabel.stringValue = isSkipped ? String(localized: "Doesn’t line up") : ""
         cell.noteLabel.isHidden = !isSkipped
         cell.thumbnail.image = thumbnails[source.url]
         return cell
@@ -409,7 +409,7 @@ final class FocusStackSheetController: NSWindowController, NSWindowDelegate, NST
     /// Reads the photos and lines them up (off the main thread), then draws the first preview.
     private func prepare() {
         spinner.startAnimation(nil)
-        messageLabel.stringValue = "Reading the photos…"
+        messageLabel.stringValue = String(localized: "Reading the photos…")
         loadThumbnails()
         let sources = sources
         previewTask = Task { [weak self] in
@@ -420,7 +420,7 @@ final class FocusStackSheetController: NSWindowController, NSWindowDelegate, NST
                 let skipped = try await previewer.align { [weak self] fraction in
                     Task { @MainActor [weak self] in
                         guard let self, !self.isAligned else { return }
-                        self.messageLabel.stringValue = "Lining up the photos… \(min(count, Int(fraction * Double(count)) + 1)) of \(count)"
+                        self.messageLabel.stringValue = String(localized: "Lining up the photos… \(min(count, Int(fraction * Double(count)) + 1)) of \(count)")
                     }
                 }
                 result = .success((previewer, skipped))

@@ -71,15 +71,15 @@ enum CropGuideOverlay: String, CaseIterable {
 
     var title: String {
         switch self {
-        case .thirds: "Thirds"
-        case .fifths: "Fifths"
-        case .diagonal: "Diagonal"
-        case .halves: "Halves"
-        case .triangle: "Triangle"
-        case .goldenRatio: "Golden Ratio"
-        case .goldenSpiral: "Golden Spiral"
-        case .aspectRatios: "Aspect Ratios"
-        case .grid: "Grid"
+        case .thirds: String(localized: "Thirds")
+        case .fifths: String(localized: "Fifths")
+        case .diagonal: String(localized: "Diagonal")
+        case .halves: String(localized: "Halves")
+        case .triangle: String(localized: "Triangle")
+        case .goldenRatio: String(localized: "Golden Ratio")
+        case .goldenSpiral: String(localized: "Golden Spiral")
+        case .aspectRatios: String(localized: "Aspect Ratios")
+        case .grid: String(localized: "Grid")
         }
     }
 

@@ -25,10 +25,10 @@ extension CatalogWindowController {
         alert.messageText = title
         let field = NSTextField(string: initial)
         field.frame = NSRect(x: 0, y: 0, width: 260, height: 24)
-        field.setAccessibilityLabel("Folder name")
+        field.setAccessibilityLabel(String(localized: "Folder name"))
         alert.accessoryView = field
         alert.addButton(withTitle: button)
-        alert.addButton(withTitle: "Cancel")
+        alert.addButton(withTitle: String(localized: "Cancel"))
         alert.window.initialFirstResponder = field
         alert.beginSheetModal(for: window) { response in
             guard response == .alertFirstButtonReturn else { return }
@@ -40,7 +40,7 @@ extension CatalogWindowController {
 
     @objc func createFolderInside(_ sender: Any?) {
         guard let path = folderPath(sender) else { return }
-        askForFolderName(title: "Create Folder Inside “\(folderName(path))”", button: "Create", initial: "untitled folder") { [weak self] name in
+        askForFolderName(title: String(localized: "Create Folder Inside “\(folderName(path))”"), button: "Create", initial: "untitled folder") { [weak self] name in
             guard let self else { return }
             do {
                 let newPath = try folderEditing.createFolder(named: name, inside: path)
@@ -79,7 +79,7 @@ extension CatalogWindowController {
 
     @objc func renameFolder(_ sender: Any?) {
         guard let path = folderPath(sender) else { return }
-        askForFolderName(title: "Rename “\(folderName(path))”", button: "Rename", initial: folderName(path)) { [weak self] name in
+        askForFolderName(title: String(localized: "Rename “\(folderName(path))”"), button: "Rename", initial: folderName(path)) { [weak self] name in
             guard let self else { return }
             do {
                 let newPath = try folderEditing.rename(path, to: name)
@@ -103,10 +103,10 @@ extension CatalogWindowController {
         guard let path = folderPath(sender), let window = folderSheetWindow else { return }
         let count = folderEditing.photoCount(in: path)
         let alert = NSAlert()
-        alert.messageText = "Remove the folder “\(path)”? This folder contains \(count.formatted()) photo\(count == 1 ? "" : "s")."
-        alert.informativeText = "If you continue, these photos will be removed from the PixelLoupe catalog but the folder and files will remain on disk."
-        alert.addButton(withTitle: "Remove").hasDestructiveAction = true
-        alert.addButton(withTitle: "Cancel")
+        alert.messageText = String(localized: "Remove the folder “\(path)”? This folder contains \(count) photos.")
+        alert.informativeText = String(localized: "If you continue, these photos will be removed from the PixelLoupe catalog but the folder and files will remain on disk.")
+        alert.addButton(withTitle: String(localized: "Remove")).hasDestructiveAction = true
+        alert.addButton(withTitle: String(localized: "Cancel"))
         alert.beginSheetModal(for: window) { [weak self] response in
             guard response == .alertFirstButtonReturn, let self else { return }
             if case .folder(let shown) = state.filter.scope, shown == path || shown.hasPrefix(path + "/") {
@@ -171,7 +171,7 @@ extension CatalogWindowController {
                     for id in plan.missing { if let photo = try? context.existingObject(with: id) { context.delete(photo) } }
                 }
                 FolderSync.apply(updates, in: context)
-                context.undoManager?.setActionName("Synchronize Folder")
+                context.undoManager?.setActionName(String(localized: "Synchronize Folder"))
                 store.save()
                 store.availability.refresh()
             }
@@ -198,10 +198,10 @@ extension CatalogWindowController {
     @objc func exportFolderAsCatalog(_ sender: Any?) {
         guard let path = folderPath(sender), let window = folderSheetWindow else { return }
         let panel = NSSavePanel()
-        panel.title = "Export as Catalog"
-        panel.nameFieldLabel = "Save As:"
+        panel.title = String(localized: "Export as Catalog")
+        panel.nameFieldLabel = String(localized: "Save As:")
         panel.nameFieldStringValue = folderName(path)
-        panel.prompt = "Export Catalog"
+        panel.prompt = String(localized: "Export Catalog")
         panel.canCreateDirectories = true
         let accessory = ExportCatalogAccessory(photoCount: folderEditing.photoCount(in: path))
         panel.accessoryView = accessory
@@ -224,14 +224,17 @@ extension CatalogWindowController {
     private func reportCatalogExport(_ result: CatalogExporter.Result) {
         guard let window else { return }
         let alert = NSAlert()
-        alert.messageText = "Exported \(result.photoCount.formatted()) photo\(result.photoCount == 1 ? "" : "s") as a catalog"
-            + (result.smartPreviewCount > 0 ? ", with \(result.smartPreviewCount.formatted()) Smart Preview\(result.smartPreviewCount == 1 ? "" : "s")" : "")
+        let exported = String(localized: "Exported \(result.photoCount) photos as a catalog")
+        alert.messageText = result.smartPreviewCount > 0
+            ? String(localized: "\(exported), with \(String(localized: "\(result.smartPreviewCount) Smart Previews"))")
+            : exported
         alert.informativeText = result.failures.isEmpty
-            ? "“\(result.catalogURL.lastPathComponent)” is ready to open."
-            : "These files couldn’t be copied: " + result.failures.prefix(10).joined(separator: ", ")
-                + (result.failures.count > 10 ? " and \(result.failures.count - 10) more." : ".")
-        alert.addButton(withTitle: "OK")
-        alert.addButton(withTitle: "Show in Finder")
+            ? String(localized: "“\(result.catalogURL.lastPathComponent)” is ready to open.")
+            : result.failures.count > 10
+                ? String(localized: "These files couldn’t be copied: \(result.failures.prefix(10).joined(separator: ", ")) and \(result.failures.count - 10) more.")
+                : String(localized: "These files couldn’t be copied: \(result.failures.joined(separator: ", ")).")
+        alert.addButton(withTitle: String(localized: "OK"))
+        alert.addButton(withTitle: String(localized: "Show in Finder"))
         alert.beginSheetModal(for: window) { response in
             guard response == .alertSecondButtonReturn else { return }
             NSWorkspace.shared.activateFileViewerSelecting([result.catalogURL])

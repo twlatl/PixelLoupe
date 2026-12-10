@@ -18,10 +18,10 @@ final class AppSettings {
 
         var title: String {
             switch self {
-            case .system: "System"
-            case .light: "Light"
-            case .gray: "Gray"
-            case .dark: "Dark"
+            case .system: String(localized: "System")
+            case .light: String(localized: "Light")
+            case .gray: String(localized: "Gray")
+            case .dark: String(localized: "Dark")
             }
         }
     }
@@ -35,18 +35,18 @@ final class AppSettings {
 
         var title: String {
             switch self {
-            case .system: "System"
-            case .red: "Red"
-            case .orange: "Orange"
-            case .yellow: "Yellow"
-            case .green: "Green"
-            case .mint: "Mint"
-            case .teal: "Teal"
-            case .blue: "Blue"
-            case .indigo: "Indigo"
-            case .purple: "Purple"
-            case .pink: "Pink"
-            case .gray: "Gray"
+            case .system: String(localized: "System")
+            case .red: String(localized: "Red")
+            case .orange: String(localized: "Orange")
+            case .yellow: String(localized: "Yellow")
+            case .green: String(localized: "Green")
+            case .mint: String(localized: "Mint")
+            case .teal: String(localized: "Teal")
+            case .blue: String(localized: "Blue")
+            case .indigo: String(localized: "Indigo")
+            case .purple: String(localized: "Purple")
+            case .pink: String(localized: "Pink")
+            case .gray: String(localized: "Gray")
             }
         }
 

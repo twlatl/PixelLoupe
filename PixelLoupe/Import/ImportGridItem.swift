@@ -45,10 +45,14 @@ final class ImportGridItem: NSCollectionViewItem {
         cell.info.stringValue = Self.info(for: file) ?? ""
         cell.info.isHidden = cell.info.stringValue.isEmpty
         cell.number.stringValue = "\(number)"
-        cell.toolTip = switch check.badge {
-        case "In Library"?: "\(url.lastPathComponent) is already in this catalog"
-        case "Rejected"?: "\(url.lastPathComponent) is rated as rejected"
-        default: url.path(percentEncoded: false)
+        cell.toolTip = if check.badge == nil {
+            url.path(percentEncoded: false)
+        } else if check.badge == ImportSelection.Check.inLibraryBadge {
+            String(localized: "\(url.lastPathComponent) is already in this catalog")
+        } else if check.badge == ImportSelection.Check.rejectedBadge {
+            String(localized: "\(url.lastPathComponent) is rated as rejected")
+        } else {
+            url.path(percentEncoded: false)
         }
         setCheck(check)
 
@@ -71,15 +75,15 @@ final class ImportGridItem: NSCollectionViewItem {
         cell.checkbox.isEnabled = check.isCheckable
         cell.badgeText = check.badge
         let name = cell.fileName.stringValue
-        let label = check.badge.map { "\(name), \($0.lowercased())" }
-        cell.checkbox.setAccessibilityLabel(label ?? "Import \(name)")
+        let label = check.badge.map { String(localized: "\(name), \($0.lowercased())") }
+        cell.checkbox.setAccessibilityLabel(label ?? String(localized: "Import \(name)"))
         cell.setAccessibilityLabel(label ?? name)
     }
 
     /// A movie's length, or "+ JPG" for a raw file with its JPEG.
     static func info(for file: ImportService.ScannedFile) -> String? {
         if file.metadata.isVideo {
-            return file.metadata.duration > 0 ? VideoSupport.durationText(file.metadata.duration) : "Video"
+            return file.metadata.duration > 0 ? VideoSupport.durationText(file.metadata.duration) : String(localized: "Video")
         }
         let sidecars = file.candidate.source.sidecars
         return sidecars.isEmpty ? nil : "+ " + sidecars.joined(separator: " + ")
@@ -106,7 +110,7 @@ final class ImportGridCellView: NSView {
 
     let checkbox = NSButton(checkboxWithTitle: "", target: nil, action: nil)
     let number = NSTextField(labelWithString: "")
-    let badge = NSTextField(labelWithString: "In Library")
+    let badge = NSTextField(labelWithString: String(localized: "In Library"))
     let fileName = NSTextField(labelWithString: "")
     let info = NSTextField(labelWithString: "")
     let placeholder = NSTextField(labelWithString: "")
@@ -257,7 +261,7 @@ final class ImportFolderHeaderView: NSView, NSCollectionViewElement {
 
     func configure(title text: String, count photos: Int) {
         title.stringValue = text
-        count.stringValue = photos == 1 ? "1 photo" : "\(photos) photos"
+        count.stringValue = String(localized: "\(photos) photos")
     }
 }
 
@@ -341,7 +345,7 @@ final class ImportEnlargedView: NSView {
     func setCheck(_ check: ImportSelection.Check) {
         checkbox.state = check.isChecked ? .on : .off
         checkbox.isEnabled = check.isCheckable
-        checkbox.title = check.badge ?? "Import"
+        checkbox.title = check.badge ?? String(localized: "Import")
     }
 
     func clear() {

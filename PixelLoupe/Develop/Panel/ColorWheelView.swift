@@ -140,7 +140,7 @@ final class ColorWheelView: NSView {
         drag.pointer = pointer
         self.drag = drag
         (hue, amount) = geometry.value(at: target, mode: mode, current: (hue, amount))
-        setAccessibilityValue("Hue \(Int(hue * 360))°, amount \(Int(amount * 100))%")
+        setAccessibilityValue(String(localized: "Hue \(Int(hue * 360))°, amount \(Int(amount * 100))%"))
         onChange?(hue, amount, isFinal)
     }
 

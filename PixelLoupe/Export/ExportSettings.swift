@@ -11,9 +11,9 @@ nonisolated struct ExportSettings: Codable, Equatable, Sendable {
 
         var title: String {
             switch self {
-            case .specificFolder: "Specific folder"
-            case .sameFolderAsOriginal: "Same folder as original photo"
-            case .chooseLater: "Choose folder later (useful for presets)"
+            case .specificFolder: String(localized: "Specific folder")
+            case .sameFolderAsOriginal: String(localized: "Same folder as original photo")
+            case .chooseLater: String(localized: "Choose folder later (useful for presets)")
             }
         }
     }
@@ -23,10 +23,10 @@ nonisolated struct ExportSettings: Codable, Equatable, Sendable {
 
         var title: String {
             switch self {
-            case .ask: "Ask what to do"
-            case .uniqueName: "Choose a new name for the exported file"
-            case .overwrite: "Overwrite WITHOUT WARNING"
-            case .skip: "Skip"
+            case .ask: String(localized: "Ask what to do")
+            case .uniqueName: String(localized: "Choose a new name for the exported file")
+            case .overwrite: String(localized: "Overwrite WITHOUT WARNING")
+            case .skip: String(localized: "Skip")
             }
         }
     }
@@ -47,13 +47,13 @@ nonisolated struct ExportSettings: Codable, Equatable, Sendable {
 
         var title: String {
             switch self {
-            case .filename: "Filename"
-            case .filenameSequence: "Filename - Sequence"
-            case .filenameEdit: "Filename-Edit"
-            case .customName: "Custom Name"
-            case .customNameSequence: "Custom Name - Sequence"
-            case .customNameOfTotal: "Custom Name (x of y)"
-            case .dateFilename: "Date - Filename"
+            case .filename: String(localized: "Filename")
+            case .filenameSequence: String(localized: "Filename - Sequence")
+            case .filenameEdit: String(localized: "Filename-Edit")
+            case .customName: String(localized: "Custom Name")
+            case .customNameSequence: String(localized: "Custom Name - Sequence")
+            case .customNameOfTotal: String(localized: "Custom Name (x of y)")
+            case .dateFilename: String(localized: "Date - Filename")
             }
         }
 
@@ -64,7 +64,7 @@ nonisolated struct ExportSettings: Codable, Equatable, Sendable {
     enum ExtensionCase: String, Codable, Sendable, CaseIterable {
         case lowercase, uppercase
 
-        var title: String { self == .lowercase ? "Lowercase" : "Uppercase" }
+        var title: String { self == .lowercase ? String(localized: "Lowercase") : String(localized: "Uppercase") }
     }
 
     var renames = false
@@ -84,14 +84,14 @@ nonisolated struct ExportSettings: Codable, Equatable, Sendable {
 
         var title: String {
             switch self {
-            case .jpeg: "JPEG"
-            case .heic: "HEIC"
-            case .jxl: "JPEG XL"
-            case .webp: "WebP"
-            case .tiff: "TIFF"
-            case .png: "PNG"
-            case .psd: "PSD"
-            case .original: "Original"
+            case .jpeg: String(localized: "JPEG")
+            case .heic: String(localized: "HEIC")
+            case .jxl: String(localized: "JPEG XL")
+            case .webp: String(localized: "WebP")
+            case .tiff: String(localized: "TIFF")
+            case .png: String(localized: "PNG")
+            case .psd: String(localized: "PSD")
+            case .original: String(localized: "Original")
             }
         }
 
@@ -119,10 +119,10 @@ nonisolated struct ExportSettings: Codable, Equatable, Sendable {
 
         var title: String {
             switch self {
-            case .sRGB: "sRGB IEC61966-2.1"
-            case .displayP3: "Display P3"
-            case .adobeRGB: "Adobe RGB (1998)"
-            case .proPhotoRGB: "ProPhoto RGB"
+            case .sRGB: String(localized: "sRGB IEC61966-2.1")
+            case .displayP3: String(localized: "Display P3")
+            case .adobeRGB: String(localized: "Adobe RGB (1998)")
+            case .proPhotoRGB: String(localized: "ProPhoto RGB")
             }
         }
 
@@ -142,9 +142,9 @@ nonisolated struct ExportSettings: Codable, Equatable, Sendable {
 
         var title: String {
             switch self {
-            case .none: "None"
-            case .lzw: "LZW"
-            case .zip: "ZIP"
+            case .none: String(localized: "None")
+            case .lzw: String(localized: "LZW")
+            case .zip: String(localized: "ZIP")
             }
         }
 
@@ -178,12 +178,12 @@ nonisolated struct ExportSettings: Codable, Equatable, Sendable {
 
         var title: String {
             switch self {
-            case .widthHeight: "Width & Height"
-            case .dimensions: "Dimensions"
-            case .longEdge: "Long Edge"
-            case .shortEdge: "Short Edge"
-            case .megapixels: "Megapixels"
-            case .percentage: "Percentage"
+            case .widthHeight: String(localized: "Width & Height")
+            case .dimensions: String(localized: "Dimensions")
+            case .longEdge: String(localized: "Long Edge")
+            case .shortEdge: String(localized: "Short Edge")
+            case .megapixels: String(localized: "Megapixels")
+            case .percentage: String(localized: "Percentage")
             }
         }
     }
@@ -193,9 +193,9 @@ nonisolated struct ExportSettings: Codable, Equatable, Sendable {
 
         var title: String {
             switch self {
-            case .pixels: "pixels"
-            case .inches: "in"
-            case .centimeters: "cm"
+            case .pixels: String(localized: "pixels")
+            case .inches: String(localized: "in")
+            case .centimeters: String(localized: "cm")
             }
         }
     }
@@ -203,7 +203,7 @@ nonisolated struct ExportSettings: Codable, Equatable, Sendable {
     enum ResolutionUnit: String, Codable, Sendable, CaseIterable {
         case pixelsPerInch, pixelsPerCentimeter
 
-        var title: String { self == .pixelsPerInch ? "pixels per inch" : "pixels per cm" }
+        var title: String { self == .pixelsPerInch ? String(localized: "pixels per inch") : String(localized: "pixels per cm") }
     }
 
     var resizes = false
@@ -226,9 +226,9 @@ nonisolated struct ExportSettings: Codable, Equatable, Sendable {
 
         var title: String {
             switch self {
-            case .screen: "Screen"
-            case .mattePaper: "Matte Paper"
-            case .glossyPaper: "Glossy Paper"
+            case .screen: String(localized: "Screen")
+            case .mattePaper: String(localized: "Matte Paper")
+            case .glossyPaper: String(localized: "Glossy Paper")
             }
         }
     }
@@ -238,9 +238,9 @@ nonisolated struct ExportSettings: Codable, Equatable, Sendable {
 
         var title: String {
             switch self {
-            case .low: "Low"
-            case .standard: "Standard"
-            case .high: "High"
+            case .low: String(localized: "Low")
+            case .standard: String(localized: "Standard")
+            case .high: String(localized: "High")
             }
         }
     }
@@ -256,11 +256,11 @@ nonisolated struct ExportSettings: Codable, Equatable, Sendable {
 
         var title: String {
             switch self {
-            case .copyrightOnly: "Copyright Only"
-            case .copyrightAndContact: "Copyright & Contact Info Only"
-            case .allExceptCameraAndRaw: "All Except Camera & Camera Raw Info"
-            case .allExceptRaw: "All Except Camera Raw Info"
-            case .all: "All Metadata"
+            case .copyrightOnly: String(localized: "Copyright Only")
+            case .copyrightAndContact: String(localized: "Copyright & Contact Info Only")
+            case .allExceptCameraAndRaw: String(localized: "All Except Camera & Camera Raw Info")
+            case .allExceptRaw: String(localized: "All Except Camera Raw Info")
+            case .all: String(localized: "All Metadata")
             }
         }
 
@@ -285,7 +285,7 @@ nonisolated struct ExportSettings: Codable, Equatable, Sendable {
     enum BorderColor: String, Codable, Sendable, CaseIterable {
         case black, white
 
-        var title: String { self == .black ? "Black" : "White" }
+        var title: String { self == .black ? String(localized: "Black") : String(localized: "White") }
     }
 
     enum BorderStyle: String, Codable, Sendable, CaseIterable {
@@ -308,7 +308,7 @@ nonisolated struct ExportSettings: Codable, Equatable, Sendable {
             }
         }
 
-        var title: String { "\(Int(inches.short)) × \(Int(inches.long)) in" }
+        var title: String { String(localized: "\(Int(inches.short)) × \(Int(inches.long)) in") }
     }
 
     static let borderWidthRange = 1.0...500.0
@@ -327,9 +327,9 @@ nonisolated struct ExportSettings: Codable, Equatable, Sendable {
 
         var title: String {
             switch self {
-            case .nothing: "Do nothing"
-            case .showInFinder: "Show in Finder"
-            case .openInApplication: "Open in Other Application…"
+            case .nothing: String(localized: "Do nothing")
+            case .showInFinder: String(localized: "Show in Finder")
+            case .openInApplication: String(localized: "Open in Other Application…")
             }
         }
     }

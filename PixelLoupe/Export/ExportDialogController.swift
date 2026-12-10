@@ -26,9 +26,9 @@ final class ExportDialogController: NSWindowController, NSWindowDelegate, NSOutl
 
     let exportToPopUp = NSPopUpButton()
     let presetList = NSOutlineView()
-    let addPresetButton = NSButton(title: "Add", target: nil, action: nil)
-    let removePresetButton = NSButton(title: "Remove", target: nil, action: nil)
-    let exportButton = NSButton(title: "Export", target: nil, action: nil)
+    let addPresetButton = NSButton(title: String(localized: "Add"), target: nil, action: nil)
+    let removePresetButton = NSButton(title: String(localized: "Remove"), target: nil, action: nil)
+    let exportButton = NSButton(title: String(localized: "Export"), target: nil, action: nil)
 
     init(items: [ExportItem], settings: ExportSettings, presets: ExportPresets = .shared, watermarks: WatermarkPresets = .shared) {
         self.items = items
@@ -40,7 +40,7 @@ final class ExportDialogController: NSWindowController, NSWindowDelegate, NSOutl
             contentRect: NSRect(x: 0, y: 0, width: 860, height: 820),
             styleMask: [.titled, .resizable], backing: .buffered, defer: true
         )
-        window.title = items.count == 1 ? "Export 1 File" : "Export \(items.count.formatted()) Files"
+        window.title = String(localized: "Export \(items.count) Files")
         window.contentMinSize = NSSize(width: 800, height: 600)
         window.setAccessibilityIdentifier("exportDialog")
         super.init(window: window)
@@ -79,6 +79,13 @@ final class ExportDialogController: NSWindowController, NSWindowDelegate, NSOutl
 
     private enum PresetGroup: String, CaseIterable {
         case pixelLoupe = "PixelLoupe Presets", user = "User Presets"
+
+        var title: String {
+            switch self {
+            case .pixelLoupe: String(localized: "PixelLoupe Presets")
+            case .user: String(localized: "User Presets")
+            }
+        }
     }
 
     private final class PresetRow: NSObject {
@@ -135,7 +142,7 @@ final class ExportDialogController: NSWindowController, NSWindowDelegate, NSOutl
 
     @objc private func addPresetClicked(_ sender: Any?) {
         commitEditing()
-        askForName(title: "New Preset", defaultName: "Untitled Preset") { [weak self] name in
+        askForName(title: String(localized: "New Preset"), defaultName: String(localized: "Untitled Preset")) { [weak self] name in
             do { try self?.addPreset(named: name) } catch { self?.presentError(error) }
         }
     }
@@ -143,9 +150,9 @@ final class ExportDialogController: NSWindowController, NSWindowDelegate, NSOutl
     @objc private func removePresetClicked(_ sender: Any?) {
         guard let name = presetName, !ExportPresets.isBuiltIn(name), let window else { return }
         let alert = NSAlert()
-        alert.messageText = "Remove the export preset “\(name)”?"
-        alert.addButton(withTitle: "Remove").hasDestructiveAction = true
-        alert.addButton(withTitle: "Cancel")
+        alert.messageText = String(localized: "Remove the export preset “\(name)”?")
+        alert.addButton(withTitle: String(localized: "Remove")).hasDestructiveAction = true
+        alert.addButton(withTitle: String(localized: "Cancel"))
         alert.beginSheetModal(for: window) { [weak self] response in
             if response == .alertFirstButtonReturn { self?.removePreset(named: name) }
         }
@@ -165,7 +172,7 @@ final class ExportDialogController: NSWindowController, NSWindowDelegate, NSOutl
 
     @objc private func renamePreset(_ sender: NSMenuItem) {
         guard let name = sender.representedObject as? String else { return }
-        askForName(title: "Rename Preset", defaultName: name) { [weak self] newName in
+        askForName(title: String(localized: "Rename Preset"), defaultName: name) { [weak self] newName in
             guard let self else { return }
             do {
                 try presets.rename(name, to: newName)
@@ -185,12 +192,12 @@ final class ExportDialogController: NSWindowController, NSWindowDelegate, NSOutl
         guard let window else { return }
         let alert = NSAlert()
         alert.messageText = title
-        alert.informativeText = "Preset Name:"
+        alert.informativeText = String(localized: "Preset Name:")
         let field = NSTextField(string: defaultName)
         field.frame = NSRect(x: 0, y: 0, width: 280, height: 24)
         alert.accessoryView = field
-        alert.addButton(withTitle: "Create")
-        alert.addButton(withTitle: "Cancel")
+        alert.addButton(withTitle: String(localized: "Create"))
+        alert.addButton(withTitle: String(localized: "Cancel"))
         alert.window.initialFirstResponder = field
         alert.beginSheetModal(for: window) { response in
             let name = field.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -230,7 +237,8 @@ final class ExportDialogController: NSWindowController, NSWindowDelegate, NSOutl
             ])
             return cell
         }()
-        cell.textField?.stringValue = (item as? PresetRow)?.name ?? (item as? NSString).map { $0 as String } ?? ""
+        cell.textField?.stringValue = (item as? PresetRow)?.name
+            ?? (item as? NSString).flatMap { PresetGroup(rawValue: $0 as String)?.title } ?? ""
         return cell
     }
 
@@ -247,9 +255,9 @@ final class ExportDialogController: NSWindowController, NSWindowDelegate, NSOutl
         menu.removeAllItems()
         guard let row = presetList.item(atRow: presetList.clickedRow) as? PresetRow, !ExportPresets.isBuiltIn(row.name) else { return }
         for (title, action) in [
-            ("Update with Current Settings", #selector(updatePreset(_:))),
-            ("Rename…", #selector(renamePreset(_:))),
-            ("Delete", #selector(deletePreset(_:))),
+            (String(localized: "Update with Current Settings"), #selector(updatePreset(_:))),
+            (String(localized: "Rename…"), #selector(renamePreset(_:))),
+            (String(localized: "Delete"), #selector(deletePreset(_:))),
         ] {
             let item = NSMenuItem(title: title, action: action, keyEquivalent: "")
             item.target = self
@@ -262,12 +270,12 @@ final class ExportDialogController: NSWindowController, NSWindowDelegate, NSOutl
 
     private func buildContent() {
         guard let contentView = window?.contentView else { return }
-        exportToPopUp.addItem(withTitle: "Hard Drive")
+        exportToPopUp.addItem(withTitle: String(localized: "Hard Drive"))
         exportToPopUp.setAccessibilityIdentifier("exportToPopUp")
-        let exportTo = NSStackView(views: [NSTextField(labelWithString: "Export To:"), exportToPopUp])
+        let exportTo = NSStackView(views: [NSTextField(labelWithString: String(localized: "Export To:")), exportToPopUp])
 
         // Presets.
-        let presetsLabel = FormLayout.secondaryLabel("Preset:")
+        let presetsLabel = FormLayout.secondaryLabel(String(localized: "Preset:"))
         let column = NSTableColumn(identifier: .init("Preset"))
         presetList.addTableColumn(column)
         presetList.outlineTableColumn = column
@@ -312,8 +320,8 @@ final class ExportDialogController: NSWindowController, NSWindowDelegate, NSOutl
         sections.translatesAutoresizingMaskIntoConstraints = false
 
         // Buttons.
-        let doneButton = NSButton(title: "Done", target: self, action: #selector(done(_:)))
-        let cancelButton = NSButton(title: "Cancel", target: self, action: #selector(cancel(_:)))
+        let doneButton = NSButton(title: String(localized: "Done"), target: self, action: #selector(done(_:)))
+        let cancelButton = NSButton(title: String(localized: "Cancel"), target: self, action: #selector(cancel(_:)))
         cancelButton.keyEquivalent = "\u{1b}"
         exportButton.target = self
         exportButton.action = #selector(export(_:))

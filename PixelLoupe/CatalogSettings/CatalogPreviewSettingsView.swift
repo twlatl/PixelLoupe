@@ -30,7 +30,7 @@ struct CatalogPreviewSettingsView: View {
                     }
                     Picker("Standard Preview Size:", selection: $settings.standardPreviewSize) {
                         ForEach(CatalogSettings.PreviewSize.allCases) { size in
-                            Text(size == .auto ? "Auto (\(autoPixelSize) pixels)" : "\(size.rawValue) pixels").tag(size)
+                            Text(size == .auto ? String(localized: "Auto (\(autoPixelSize) pixels)") : String(localized: "\(size.rawValue) pixels")).tag(size)
                         }
                     }
                     .accessibilityIdentifier("standardPreviewSizePicker")
@@ -90,7 +90,7 @@ struct CatalogPreviewSettingsView: View {
     }
 
     private static func formatted(_ bytes: Int64?) -> String {
-        bytes.map { ByteCountFormatter.string(fromByteCount: $0, countStyle: .file) } ?? "Calculating…"
+        bytes.map { ByteCountFormatter.string(fromByteCount: $0, countStyle: .file) } ?? String(localized: "Calculating…")
     }
 
     /// The preview cache (Standard previews and thumbnails) and Smart Previews, measured on disk.

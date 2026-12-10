@@ -5,23 +5,23 @@ import AppKit
 final class WelcomeWindowController: NSWindowController {
     static let size = NSSize(width: 1040, height: 640)
     static let sidebarWidth: CGFloat = 400
-    static let tagline = "Create a catalog to start organizing your photos, or pick up where you left off."
+    static let tagline = String(localized: "Create a catalog to start organizing your photos, or pick up where you left off.")
 
     /// The featured photo and its caption.
     enum FeaturedPhoto {
-        static let title = "New York"
-        static let credit = "Photo by TED · Atlas, Rockefeller Center"
+        static let title = String(localized: "New York")
+        static let credit = String(localized: "Photo by TED · Atlas, Rockefeller Center")
         static let accessibilityDescription =
-            "A black-and-white photograph looking up at the Atlas statue in Rockefeller Center, New York, at night"
+            String(localized: "A black-and-white photograph looking up at the Atlas statue in Rockefeller Center, New York, at night")
     }
 
-    private let recentMenu = RecentCatalogsMenu(header: "Recent Catalogs", keepingFirst: 1)
+    private let recentMenu = RecentCatalogsMenu(header: String(localized: "Recent Catalogs"), keepingFirst: 1)
     private(set) var openRecentButton: NSPopUpButton!
     /// The Recent Catalogs panel under the buttons (hidden until a catalog has been opened).
     let recentList = RecentCatalogsListView()
 
     init() {
-        let window = Self.makeWindow(title: "Welcome to PixelLoupe", identifier: "welcomeWindow")
+        let window = Self.makeWindow(title: String(localized: "Welcome to PixelLoupe"), identifier: "welcomeWindow")
         super.init(window: window)
         window.contentView = makeContentView()
         updateOpenRecentButton()
@@ -36,17 +36,19 @@ final class WelcomeWindowController: NSWindowController {
     static func versionString(info: [String: Any]? = Bundle.main.infoDictionary) -> String {
         let version = info?["CFBundleShortVersionString"] as? String ?? "?"
         let build = info?["CFBundleVersion"] as? String ?? "?"
-        return "Version \(version) (\(build))"
+        return String(localized: "Version \(version) (\(build))")
     }
 
     /// "Version 0.1", from the bundle's version alone (the About window's, opened normally).
     static func shortVersionString(info: [String: Any]? = Bundle.main.infoDictionary) -> String {
-        "Version \(info?["CFBundleShortVersionString"] as? String ?? "?")"
+        let version = info?["CFBundleShortVersionString"] as? String ?? "?"
+        return String(localized: "Version \(version)")
     }
 
     /// "Build 67", from the bundle's build number (the About window's, opened with ⌥⌘ held).
     static func buildString(info: [String: Any]? = Bundle.main.infoDictionary) -> String {
-        "Build \(info?["CFBundleVersion"] as? String ?? "?")"
+        let build = info?["CFBundleVersion"] as? String ?? "?"
+        return String(localized: "Build \(build)")
     }
 
     /// The welcome window's frame, also used by the About window: fixed size, with the content under a
@@ -73,7 +75,7 @@ final class WelcomeWindowController: NSWindowController {
         icon.imageScaling = .scaleProportionallyUpOrDown
         icon.widthAnchor.constraint(equalToConstant: 80).isActive = true
         icon.heightAnchor.constraint(equalToConstant: 80).isActive = true
-        icon.setAccessibilityLabel("PixelLoupe")
+        icon.setAccessibilityLabel(String(localized: "PixelLoupe"))
         return icon
     }
 
@@ -122,7 +124,7 @@ final class WelcomeWindowController: NSWindowController {
         let icon = Self.makeAppIcon()
         let version = Self.makeVersionLabel(identifier: "welcomeVersion")
 
-        let title = NSTextField(labelWithString: "Welcome to PixelLoupe")
+        let title = NSTextField(labelWithString: String(localized: "Welcome to PixelLoupe"))
         title.font = .systemFont(ofSize: 26, weight: .bold)
 
         let tagline = NSTextField(wrappingLabelWithString: Self.tagline)
@@ -131,22 +133,22 @@ final class WelcomeWindowController: NSWindowController {
         tagline.font = .systemFont(ofSize: 14)
         tagline.preferredMaxLayoutWidth = 300
 
-        let newButton = ProminentButton(label: "New Catalog…", target: nil, action: #selector(PixelLoupeActions.newCatalog(_:)))
+        let newButton = ProminentButton(label: String(localized: "New Catalog…"), target: nil, action: #selector(PixelLoupeActions.newCatalog(_:)))
         newButton.setAccessibilityIdentifier("newCatalogButton")
 
-        let openButton = NSButton(title: "Open Catalog…", target: nil, action: #selector(PixelLoupeActions.openCatalogDocument(_:)))
+        let openButton = NSButton(title: String(localized: "Open Catalog…"), target: nil, action: #selector(PixelLoupeActions.openCatalogDocument(_:)))
         openButton.controlSize = .large
         openButton.setAccessibilityIdentifier("openCatalogButton")
 
         let recent = NSPopUpButton(frame: .zero, pullsDown: true)
         recent.controlSize = .large
         recent.autoenablesItems = false
-        let titleItem = NSMenuItem(title: "Open Recent", action: nil, keyEquivalent: "")
+        let titleItem = NSMenuItem(title: String(localized: "Open Recent"), action: nil, keyEquivalent: "")
         titleItem.image = NSImage(systemSymbolName: "clock", accessibilityDescription: nil)
         recent.menu?.addItem(titleItem)
         recent.menu?.delegate = recentMenu
         recent.setAccessibilityIdentifier("openRecentButton")
-        recent.setAccessibilityLabel("Open Recent")
+        recent.setAccessibilityLabel(String(localized: "Open Recent"))
         openRecentButton = recent
 
         let openRow = NSStackView(views: [openButton, recent])
@@ -154,7 +156,7 @@ final class WelcomeWindowController: NSWindowController {
         openRow.spacing = 10
 
         let lightroomButton = NSButton(
-            title: "Import Lightroom Catalog…", target: nil, action: #selector(PixelLoupeActions.importLightroomCatalog(_:)))
+            title: String(localized: "Import Lightroom Catalog…"), target: nil, action: #selector(PixelLoupeActions.importLightroomCatalog(_:)))
         lightroomButton.bezelStyle = .inline
         lightroomButton.setAccessibilityIdentifier("importLightroomCatalogButton")
 
@@ -271,7 +273,7 @@ final class WelcomePhotoView: NSView {
     }
 
     private func addCaption() {
-        let kicker = NSTextField(labelWithAttributedString: NSAttributedString(string: "FEATURED PHOTO", attributes: [
+        let kicker = NSTextField(labelWithAttributedString: NSAttributedString(string: String(localized: "FEATURED PHOTO"), attributes: [
             .font: NSFont.systemFont(ofSize: 11, weight: .semibold),
             .kern: 0.8,
             .foregroundColor: NSColor.white.withAlphaComponent(0.75),

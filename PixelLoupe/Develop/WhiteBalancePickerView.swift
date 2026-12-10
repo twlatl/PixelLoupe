@@ -69,7 +69,7 @@ final class WhiteBalancePickerView: NSView {
         super.init(frame: frame)
         setAccessibilityElement(true)
         setAccessibilityRole(.button)
-        setAccessibilityLabel("Pick a neutral target on the photo")
+        setAccessibilityLabel(String(localized: "Pick a neutral target on the photo"))
         setAccessibilityIdentifier("whiteBalancePicker")
         loupe.isHidden = true
         addSubview(loupe)
@@ -135,7 +135,7 @@ final class WhiteBalancePickerView: NSView {
 /// The loupe's content, in Liquid Glass (it floats over the photo).
 final class NeutralTargetLoupe: NSView {
     private let glass = NSGlassEffectView()
-    private let title = NSTextField(labelWithString: "Pick a Neutral Target")
+    private let title = NSTextField(labelWithString: String(localized: "Pick a Neutral Target"))
     let grid = NeutralTargetGrid()
     let readout = NSTextField(labelWithString: "")
 

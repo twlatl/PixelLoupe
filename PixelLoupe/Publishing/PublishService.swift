@@ -10,8 +10,8 @@ nonisolated final class PublishService: NSManagedObject {
 
         var title: String {
             switch self {
-            case .hardDrive: "Hard Drive"
-            case .flickr: "Flickr"
+            case .hardDrive: String(localized: "Hard Drive")
+            case .flickr: String(localized: "Flickr")
             }
         }
 
@@ -79,7 +79,7 @@ nonisolated final class PublishService: NSManagedObject {
         case .flickr:
             guard Secrets.hasFlickr else { return UnavailablePublisher(reason: FlickrError.notConfigured.errorDescription ?? "") }
             guard let account = credentials.credentials(for: id) else {
-                return UnavailablePublisher(reason: "Sign in to Flickr for “\(displayName)” in the Publishing Manager first.", stopsPublishing: true)
+                return UnavailablePublisher(reason: String(localized: "Sign in to Flickr for “\(displayName)” in the Publishing Manager first."), stopsPublishing: true)
             }
             // Flickr takes JPEGs (the Publishing Manager doesn't offer anything else).
             settings.export.format = .jpeg

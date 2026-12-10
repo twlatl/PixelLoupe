@@ -54,7 +54,7 @@ struct ExternalEditingSettingsView: View {
         .fixedSize(horizontal: false, vertical: true)
         .alert(alertTitle, isPresented: Binding(get: { presetAction != nil }, set: { if !$0 { presetAction = nil } })) {
             TextField("Preset Name", text: $presetName)
-            Button(presetAction.map { if case .save = $0 { "Save" } else { "Rename" } } ?? "Save") { finishPresetAction() }
+            Button(presetAction.map { if case .save = $0 { String(localized: "Save") } else { String(localized: "Rename") } } ?? String(localized: "Save")) { finishPresetAction() }
                 .disabled(presetName.trimmingCharacters(in: .whitespaces).isEmpty)
             Button("Cancel", role: .cancel) { presetAction = nil }
         }
@@ -62,8 +62,8 @@ struct ExternalEditingSettingsView: View {
 
     private var alertTitle: String {
         switch presetAction {
-        case .rename(let name): "Rename “\(name)”"
-        default: "New Preset"
+        case .rename(let name): String(localized: "Rename “\(name)”")
+        default: String(localized: "New Preset")
         }
     }
 
@@ -229,8 +229,8 @@ enum ExternalApplicationChooser {
         panel.allowedContentTypes = [.application]
         panel.canChooseDirectories = false
         panel.directoryURL = current.map { URL(filePath: $0).deletingLastPathComponent() } ?? URL.applicationDirectory
-        panel.prompt = "Choose"
-        panel.message = "Choose an application to edit photos in."
+        panel.prompt = String(localized: "Choose")
+        panel.message = String(localized: "Choose an application to edit photos in.")
         let handler: (NSApplication.ModalResponse) -> Void = { response in
             if response == .OK, let url = panel.url { completion(url.path(percentEncoded: false)) }
         }

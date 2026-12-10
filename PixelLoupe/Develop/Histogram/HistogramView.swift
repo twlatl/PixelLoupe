@@ -120,7 +120,7 @@ final class HistogramView: NSView {
         super.init(frame: frame)
         setAccessibilityElement(true)
         setAccessibilityRole(.group)
-        setAccessibilityLabel("Histogram")
+        setAccessibilityLabel(String(localized: "Histogram"))
         setAccessibilityIdentifier("histogram")
 
         plot.source = self
@@ -310,7 +310,7 @@ final class HistogramView: NSView {
 
     /// The right-click menu: Lightroom Classic's, item for item.
     func makeSettingsMenu() -> NSMenu {
-        let menu = NSMenu(title: "Histogram")
+        let menu = NSMenu(title: String(localized: "Histogram"))
         let shown = effectiveSettings
         func add(_ title: String, _ action: Selector, on: Bool = false, enabled: Bool = true, object: Any? = nil) {
             let item = NSMenuItem(title: title, action: enabled ? action : nil, keyEquivalent: "")
@@ -322,27 +322,27 @@ final class HistogramView: NSView {
         func toggle(_ title: String, _ keyPath: WritableKeyPath<HistogramSettings, Bool>, enabled: Bool = true) {
             add(title, #selector(toggleSetting(_:)), on: shown[keyPath: keyPath], enabled: enabled, object: keyPath)
         }
-        add("Reset All", #selector(resetSettings(_:)))
+        add(String(localized: "Reset All"), #selector(resetSettings(_:)))
         menu.addItem(.separator())
-        let clipping = NSMenuItem(title: "Show Clipping", action: #selector(toggleClippingOverlays(_:)), keyEquivalent: "j")
+        let clipping = NSMenuItem(title: String(localized: "Show Clipping"), action: #selector(toggleClippingOverlays(_:)), keyEquivalent: "j")
         clipping.keyEquivalentModifierMask = []
         clipping.target = self
         clipping.state = showsShadowClipping && showsHighlightClipping ? .on : .off
         menu.addItem(clipping)
         menu.addItem(.separator())
-        toggle("Show Clipping Indicators", \.showsClippingIndicators)
-        toggle("Show Clipping When Mouse is Over Indicator", \.showsClippingOnIndicatorHover, enabled: shown.showsClippingIndicators)
+        toggle(String(localized: "Show Clipping Indicators"), \.showsClippingIndicators)
+        toggle(String(localized: "Show Clipping When Mouse is Over Indicator"), \.showsClippingOnIndicatorHover, enabled: shown.showsClippingIndicators)
         menu.addItem(.separator())
-        toggle("Show Info", \.showsInfo)
+        toggle(String(localized: "Show Info"), \.showsInfo)
         menu.addItem(.separator())
-        add("Show RGB Color Values", #selector(chooseColorValues(_:)), on: shown.colorValues == .rgb, object: HistogramSettings.ColorValues.rgb.rawValue)
-        add("Show Lab Color Values", #selector(chooseColorValues(_:)), on: shown.colorValues == .lab, object: HistogramSettings.ColorValues.lab.rawValue)
+        add(String(localized: "Show RGB Color Values"), #selector(chooseColorValues(_:)), on: shown.colorValues == .rgb, object: HistogramSettings.ColorValues.rgb.rawValue)
+        add(String(localized: "Show Lab Color Values"), #selector(chooseColorValues(_:)), on: shown.colorValues == .lab, object: HistogramSettings.ColorValues.lab.rawValue)
         menu.addItem(.separator())
-        toggle("Show Values as Percentages", \.showsValuesAsPercentages, enabled: shown.colorValues == .rgb)
+        toggle(String(localized: "Show Values as Percentages"), \.showsValuesAsPercentages, enabled: shown.colorValues == .rgb)
         menu.addItem(.separator())
         // One of the two plots always stays, so there's something to right-click.
-        toggle("Show Histogram", \.showsHistogram, enabled: !shown.showsHistogram || shown.showsVectorscope)
-        toggle("Show Vectorscope", \.showsVectorscope, enabled: !shown.showsVectorscope || shown.showsHistogram)
+        toggle(String(localized: "Show Histogram"), \.showsHistogram, enabled: !shown.showsHistogram || shown.showsVectorscope)
+        toggle(String(localized: "Show Vectorscope"), \.showsVectorscope, enabled: !shown.showsVectorscope || shown.showsHistogram)
         return menu
     }
 
@@ -537,10 +537,10 @@ private final class ClippingButton: NSButton {
         wantsLayer = true
         layer?.cornerRadius = 3
         layer?.borderWidth = 1
-        let title = isShadows ? "Shadow clipping" : "Highlight clipping"
+        let title = isShadows ? String(localized: "Shadow clipping") : String(localized: "Highlight clipping")
         setAccessibilityLabel(title)
         setAccessibilityIdentifier(isShadows ? "clipShadows" : "clipHighlights")
-        toolTip = "\(title): click to show it on the photo (J shows both)"
+        toolTip = String(localized: "\(title): click to show it on the photo (J shows both)")
         widthAnchor.constraint(equalToConstant: 16).isActive = true
         heightAnchor.constraint(equalToConstant: 16).isActive = true
         updateAppearance()
@@ -563,8 +563,8 @@ private final class ClippingButton: NSButton {
         layer?.borderColor = (isOn ? NSColor.white : NSColor.black.withAlphaComponent(0.35)).cgColor
         layer?.backgroundColor = NSColor.black.withAlphaComponent(isOn ? 0.55 : 0.3).cgColor
         setAccessibilityValue([
-            isOn ? "shown" : "hidden",
-            clipped.isEmpty ? "no clipping" : "clipped",
+            isOn ? String(localized: "shown") : String(localized: "hidden"),
+            clipped.isEmpty ? String(localized: "no clipping") : String(localized: "clipped"),
         ].joined(separator: ", "))
     }
 

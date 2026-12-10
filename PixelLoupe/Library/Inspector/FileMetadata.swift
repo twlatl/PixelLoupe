@@ -65,7 +65,7 @@ nonisolated struct FileMetadata: Sendable, Equatable {
         // Exposure.
         let shooting = ShootingInfo(properties: properties)
         if let time = shooting.exposureTimeText {
-            set(.exposure, shooting.apertureText.map { "\(time) at \($0)" } ?? time)
+            set(.exposure, shooting.apertureText.map { String(localized: "\(time) at \($0)") } ?? time)
         }
         set(.focalLength, shooting.focalLengthText)
         set(.focalLength35mm, shooting.focalLength35mm.map { "\(Int($0.rounded())) mm" })
@@ -76,7 +76,7 @@ nonisolated struct FileMetadata: Sendable, Equatable {
             set(.exposureBias, rounded == 0 ? "0 EV" : String(format: "%+g EV", rounded))
         }
         if let flash = number(exif, kCGImagePropertyExifFlash) {
-            set(.flash, Int(flash) & 1 == 1 ? "Did fire" : "Did not fire")
+            set(.flash, Int(flash) & 1 == 1 ? String(localized: "Did fire") : String(localized: "Did not fire"))
         }
         set(.exposureProgram, number(exif, kCGImagePropertyExifExposureProgram).flatMap { Self.exposurePrograms[Int($0)] })
         set(.meteringMode, number(exif, kCGImagePropertyExifMeteringMode).flatMap { Self.meteringModes[Int($0)] })
@@ -105,9 +105,9 @@ nonisolated struct FileMetadata: Sendable, Equatable {
         set(.direction, number(gps, kCGImagePropertyGPSImgDirection).map { String(format: "%.1f°", $0) })
 
         // DNG.
-        set(.dngVersion, dng.flatMap { Self.version($0[kCGImagePropertyDNGVersion]) } ?? "Unknown")
-        set(.dngCompatibility, dng.flatMap { Self.version($0[kCGImagePropertyDNGBackwardVersion]) } ?? "Unknown")
-        set(.compatibility, dng.flatMap { Self.version($0[kCGImagePropertyDNGBackwardVersion]) }.map { "DNG \($0)" } ?? "Unknown")
+        set(.dngVersion, dng.flatMap { Self.version($0[kCGImagePropertyDNGVersion]) } ?? String(localized: "Unknown"))
+        set(.dngCompatibility, dng.flatMap { Self.version($0[kCGImagePropertyDNGBackwardVersion]) } ?? String(localized: "Unknown"))
+        set(.compatibility, dng.flatMap { Self.version($0[kCGImagePropertyDNGBackwardVersion]) }.map { "DNG \($0)" } ?? String(localized: "Unknown"))
 
         // IPTC (XMP, merged afterwards, wins).
         set(.title, string(iptc, kCGImagePropertyIPTCObjectName))
@@ -184,10 +184,10 @@ nonisolated struct FileMetadata: Sendable, Equatable {
         return text(CGImageMetadataTagCopyValue(tag))?.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
-    static let exposurePrograms = [1: "Manual", 2: "Normal", 3: "Aperture Priority", 4: "Shutter Priority",
-                                   5: "Creative", 6: "Action", 7: "Portrait", 8: "Landscape"]
-    static let meteringModes = [1: "Average", 2: "Center Weighted Average", 3: "Spot", 4: "Multi-Spot",
-                                5: "Pattern", 6: "Partial"]
+    static let exposurePrograms = [1: String(localized: "Manual"), 2: String(localized: "Normal"), 3: String(localized: "Aperture Priority"), 4: String(localized: "Shutter Priority"),
+                                   5: String(localized: "Creative"), 6: String(localized: "Action"), 7: String(localized: "Portrait"), 8: String(localized: "Landscape")]
+    static let meteringModes = [1: String(localized: "Average"), 2: String(localized: "Center Weighted Average"), 3: String(localized: "Spot"), 4: String(localized: "Multi-Spot"),
+                                5: String(localized: "Pattern"), 6: String(localized: "Partial")]
 
     /// "Canon PowerShot SD780 IS" rather than "Canon Canon PowerShot SD780 IS".
     static func cameraName(make: String?, model: String?) -> String? {

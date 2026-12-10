@@ -14,10 +14,10 @@ nonisolated enum ZipArchive {
 
         var errorDescription: String? {
             switch self {
-            case .notAZip: "The file isn't a zip archive."
-            case .unsupported(let what): "The zip archive uses \(what), which isn't supported."
-            case .corrupt(let name): "“\(name)” in the zip archive is damaged."
-            case .compression: "The data couldn't be compressed or expanded."
+            case .notAZip: String(localized: "The file isn't a zip archive.")
+            case .unsupported(let what): String(localized: "The zip archive uses \(what), which isn't supported.")
+            case .corrupt(let name): String(localized: "“\(name)” in the zip archive is damaged.")
+            case .compression: String(localized: "The data couldn't be compressed or expanded.")
             }
         }
     }
@@ -236,7 +236,7 @@ nonisolated enum ZipArchive {
             switch entry.method {
             case 0: crc = try copy(entry.compressedSize, from: input, to: output)
             case 8: crc = try inflate(entry.compressedSize, from: input, to: output)
-            default: throw Failure.unsupported("compression method \(entry.method)")
+            default: throw Failure.unsupported(String(localized: "compression method \(entry.method)"))
             }
             guard crc == entry.crc else { throw Failure.corrupt(entry.name) }
             let permissions = entry.externalAttributes >> 16 & 0o777
@@ -281,7 +281,7 @@ nonisolated enum ZipArchive {
             let header = try input.read(exactly: 46)
             guard header.le(UInt32.self, at: 0) == 0x0201_4b50 else { throw Failure.notAZip }
             let flags = header.le(UInt16.self, at: 8)
-            if flags & 0x1 != 0 { throw Failure.unsupported("encryption") }
+            if flags & 0x1 != 0 { throw Failure.unsupported(String(localized: "encryption")) }
             let nameLength = Int(header.le(UInt16.self, at: 28))
             let extraLength = Int(header.le(UInt16.self, at: 30))
             let commentLength = Int(header.le(UInt16.self, at: 32))
@@ -353,7 +353,7 @@ nonisolated enum ZipArchive {
         var crc: UInt32 = 0
         while remaining > 0 {
             let chunk = try input.read(upToCount: Int(min(UInt64(chunkSize), remaining))) ?? Data()
-            guard !chunk.isEmpty else { throw Failure.corrupt("data") }
+            guard !chunk.isEmpty else { throw Failure.corrupt(String(localized: "data")) }
             remaining -= UInt64(chunk.count)
             crc = chunk.withUnsafeBytes { UInt32(zlib.crc32(uLong(crc), $0.bindMemory(to: Bytef.self).baseAddress, uInt($0.count))) }
             try output.write(contentsOf: chunk)

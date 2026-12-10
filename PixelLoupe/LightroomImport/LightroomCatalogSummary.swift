@@ -29,8 +29,8 @@ nonisolated extension LightroomCatalog {
     /// Counts what the catalog holds, with a handful of aggregate queries (no per-photo work).
     func summary() throws -> LightroomCatalogSummary {
         var summary = LightroomCatalogSummary()
-        summary.lightroomVersion = version.crsVersion.map { "Lightroom Classic \(version.lightroomMajor) (\($0))" }
-            ?? "Lightroom Classic \(version.lightroomMajor)"
+        summary.lightroomVersion = version.crsVersion.map { String(localized: "Lightroom Classic \(version.lightroomMajor) (\($0))") }
+            ?? String(localized: "Lightroom Classic \(version.lightroomMajor)")
         summary.photos = try scalar("SELECT COUNT(*) FROM Adobe_images WHERE masterImage IS NULL OR masterImage = id_local")
         summary.virtualCopies = try scalar("SELECT COUNT(*) FROM Adobe_images WHERE masterImage IS NOT NULL AND masterImage <> id_local")
         summary.folders = try scalar("SELECT COUNT(*) FROM AgLibraryFolder")

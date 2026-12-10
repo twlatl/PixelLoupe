@@ -14,7 +14,7 @@ final class LightroomImportReportWindowController: NSWindowController {
         let window = NSWindow(
             contentRect: NSRect(x: 0, y: 0, width: 560, height: 520),
             styleMask: [.titled, .closable, .resizable], backing: .buffered, defer: false)
-        window.title = "Lightroom Import Report"
+        window.title = String(localized: "Lightroom Import Report")
         window.identifier = NSUserInterfaceItemIdentifier("lightroomImportReport")
         window.isReleasedWhenClosed = false
         window.minSize = NSSize(width: 460, height: 320)
@@ -39,18 +39,18 @@ final class LightroomImportReportWindowController: NSWindowController {
         // before their Show Photos button reaches the edge and labels wrap at the width their height is measured for.
         var fullWidth: [NSView] = []
 
-        let heading = NSTextField(labelWithString: "Imported “\(report.sourceName)”")
+        let heading = NSTextField(labelWithString: String(localized: "Imported “\(report.sourceName)”"))
         heading.font = .systemFont(ofSize: 17, weight: .semibold)
         heading.lineBreakMode = .byTruncatingMiddle
         document.addArrangedSubview(heading)
         let subtitle = NSTextField(labelWithString:
-            "\(report.lightroomVersion) · \(report.importedAt.formatted(date: .abbreviated, time: .shortened)) · took \(Self.format(report.duration))")
+            String(localized: "\(report.lightroomVersion) · \(report.importedAt.formatted(date: .abbreviated, time: .shortened)) · took \(Self.format(report.duration))"))
         subtitle.textColor = .secondaryLabelColor
         document.addArrangedSubview(subtitle)
         document.setCustomSpacing(16, after: subtitle)
 
         if !report.imported.isEmpty {
-            document.addArrangedSubview(sectionTitle("Imported"))
+            document.addArrangedSubview(sectionTitle(String(localized: "Imported")))
             let grid = NSGridView(views: report.imported.map { line in
                 let value = NSTextField(labelWithString: line.count.formatted())
                 value.alignment = .right
@@ -63,9 +63,9 @@ final class LightroomImportReportWindowController: NSWindowController {
             document.setCustomSpacing(16, after: grid)
         }
 
-        document.addArrangedSubview(sectionTitle("Not fully imported"))
+        document.addArrangedSubview(sectionTitle(String(localized: "Not fully imported")))
         if report.groups.isEmpty {
-            let none = NSTextField(wrappingLabelWithString: "Every Lightroom setting was carried over.")
+            let none = NSTextField(wrappingLabelWithString: String(localized: "Every Lightroom setting was carried over."))
             none.textColor = .secondaryLabelColor
             document.addArrangedSubview(none)
             fullWidth.append(none)
@@ -75,14 +75,14 @@ final class LightroomImportReportWindowController: NSWindowController {
                 document.addArrangedSubview(row)
                 fullWidth.append(row)
             }
-            let all = NSButton(title: "Show All Photos with Differences", target: self, action: #selector(showAll(_:)))
+            let all = NSButton(title: String(localized: "Show All Photos with Differences"), target: self, action: #selector(showAll(_:)))
             all.setAccessibilityIdentifier("lightroomReportShowAll")
             document.addArrangedSubview(all)
             document.setCustomSpacing(12, after: document.arrangedSubviews[document.arrangedSubviews.count - 2])
         }
 
         if !report.warnings.isEmpty {
-            document.addArrangedSubview(sectionTitle("Warnings"))
+            document.addArrangedSubview(sectionTitle(String(localized: "Warnings")))
             for warning in report.warnings.prefix(50) {
                 let label = NSTextField(wrappingLabelWithString: "• " + warning)
                 label.textColor = .secondaryLabelColor
@@ -90,7 +90,7 @@ final class LightroomImportReportWindowController: NSWindowController {
                 fullWidth.append(label)
             }
             if report.warnings.count > 50 {
-                document.addArrangedSubview(NSTextField(labelWithString: "…and \(report.warnings.count - 50) more"))
+                document.addArrangedSubview(NSTextField(labelWithString: String(localized: "…and \(report.warnings.count - 50) more")))
             }
         }
 
@@ -111,7 +111,7 @@ final class LightroomImportReportWindowController: NSWindowController {
         let insets = document.edgeInsets.left + document.edgeInsets.right
         NSLayoutConstraint.activate(fullWidth.map { $0.widthAnchor.constraint(equalTo: document.widthAnchor, constant: -insets) })
 
-        let close = NSButton(title: "Done", target: self, action: #selector(done(_:)))
+        let close = NSButton(title: String(localized: "Done"), target: self, action: #selector(done(_:)))
         close.keyEquivalent = "\r"
         close.setAccessibilityIdentifier("lightroomReportDone")
         close.translatesAutoresizingMaskIntoConstraints = false
@@ -137,15 +137,15 @@ final class LightroomImportReportWindowController: NSWindowController {
     }
 
     private func groupRow(_ group: LightroomImportReport.Group) -> NSView {
-        let title = NSTextField(labelWithString: "\(group.title) (\(group.photoCount.formatted()) \(group.photoCount == 1 ? "photo" : "photos"))")
+        let title = NSTextField(labelWithString: String(localized: "\(group.title) (\(group.photoCount) photos)"))
         title.lineBreakMode = .byTruncatingTail
         title.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         // The title takes the row's spare width, so the buttons line up at the trailing edge.
         title.setContentHuggingPriority(.defaultLow - 1, for: .horizontal)
-        let button = NSButton(title: "Show Photos", target: self, action: #selector(showPhotos(_:)))
+        let button = NSButton(title: String(localized: "Show Photos"), target: self, action: #selector(showPhotos(_:)))
         button.identifier = NSUserInterfaceItemIdentifier(group.key)
         button.controlSize = .small
-        button.setAccessibilityLabel("Show photos: \(group.title)")
+        button.setAccessibilityLabel(String(localized: "Show photos: \(group.title)"))
         let row = NSStackView(views: [title, button])
         row.distribution = .fill
         row.spacing = 12

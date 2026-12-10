@@ -91,7 +91,7 @@ nonisolated final class DownloadedModel: @unchecked Sendable {
         setState(.downloading(progress: 0))
         let task = URLSession.shared.downloadTask(with: downloadURL) { [self] location, response, error in
             guard let location, error == nil else {
-                setState(.failed(error?.localizedDescription ?? "The download failed."))
+                setState(.failed(error?.localizedDescription ?? String(localized: "The download failed.")))
                 return
             }
             // A server's error page arrives as a download too: say what went wrong rather than checking its sum.
@@ -101,7 +101,7 @@ nonisolated final class DownloadedModel: @unchecked Sendable {
             }
             do {
                 if let checksum, try Self.sha256(of: location) != checksum {
-                    throw CocoaError(.fileReadCorruptFile, userInfo: [NSLocalizedDescriptionKey: "The downloaded model isn't the one expected."])
+                    throw CocoaError(.fileReadCorruptFile, userInfo: [NSLocalizedDescriptionKey: String(localized: "The downloaded model isn't the one expected.")])
                 }
                 try install(from: location, name: downloadURL.lastPathComponent)
                 setState(.ready)
@@ -119,8 +119,8 @@ nonisolated final class DownloadedModel: @unchecked Sendable {
     /// Why a finished download isn't the model, from the server's answer, or nil when it answered with the file.
     static func failureMessage(for response: URLResponse?) -> String? {
         guard let http = response as? HTTPURLResponse, !(200..<300).contains(http.statusCode) else { return nil }
-        if http.statusCode == 404 { return "The model isn't on the server (HTTP 404)." }
-        return "The server answered \(HTTPURLResponse.localizedString(forStatusCode: http.statusCode)) (HTTP \(http.statusCode))."
+        if http.statusCode == 404 { return String(localized: "The model isn't on the server (HTTP 404).") }
+        return String(localized: "The server answered \(HTTPURLResponse.localizedString(forStatusCode: http.statusCode)) (HTTP \(http.statusCode)).")
     }
 
     /// The file's SHA-256, in hex, read a megabyte at a time.

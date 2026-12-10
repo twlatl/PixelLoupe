@@ -23,8 +23,8 @@ extension CatalogWindowController {
     @objc func locateMissingPhoto(_ sender: Any?) {
         guard let photo = photoToLocate(for: sender), let window, window.attachedSheet == nil else { return }
         let panel = NSOpenPanel()
-        panel.message = "Locate “\(photo.fileName)”"
-        panel.prompt = "Locate"
+        panel.message = String(localized: "Locate “\(photo.fileName)”")
+        panel.prompt = String(localized: "Locate")
         panel.canChooseDirectories = false
         panel.allowsMultipleSelection = false
         let parent = photo.fileURL.deletingLastPathComponent()
@@ -44,8 +44,8 @@ extension CatalogWindowController {
     @objc func findMissingFolder(_ sender: Any?) {
         guard let oldPath = (sender as? NSMenuItem)?.representedObject as? String, let window, window.attachedSheet == nil else { return }
         let panel = NSOpenPanel()
-        panel.message = "Choose the new location of “\((oldPath as NSString).lastPathComponent)”"
-        panel.prompt = "Choose"
+        panel.message = String(localized: "Choose the new location of “\((oldPath as NSString).lastPathComponent)”")
+        panel.prompt = String(localized: "Choose")
         panel.canChooseFiles = false
         panel.canChooseDirectories = true
         panel.canCreateDirectories = false
@@ -65,25 +65,25 @@ extension CatalogWindowController {
             let name = (oldPath as NSString).lastPathComponent
             let alert = NSAlert()
             if preview.found == 0 {
-                alert.messageText = preview.total == 0 ? "There are no photos to relink" : "None of the photos are there"
+                alert.messageText = preview.total == 0 ? String(localized: "There are no photos to relink") : String(localized: "None of the photos are there")
                 alert.informativeText = preview.total == 0
-                    ? "“\(name)” has no photos in this catalog."
-                    : "None of the \(preview.total.formatted()) photos in “\(name)” were found in “\((newPath as NSString).lastPathComponent)”. Choose the folder that contains the same files, or the folder it's in."
-                alert.addButton(withTitle: "OK")
+                    ? String(localized: "“\(name)” has no photos in this catalog.")
+                    : String(localized: "None of the \(preview.total) photos in “\(name)” were found in “\((newPath as NSString).lastPathComponent)”. Choose the folder that contains the same files, or the folder it's in.")
+                alert.addButton(withTitle: String(localized: "OK"))
                 alert.beginSheetModal(for: window) { _ in }
                 return
             }
             // The preview may have found the files in a same-named folder inside the one chosen.
             let newPath = preview.newPath
-            alert.messageText = "Relink “\(name)”?"
-            var detail = "\(preview.found.formatted()) of \(preview.total.formatted()) photos were found in “\(newPath)”."
-            if preview.missing > 0 { detail += " \(preview.missing.formatted()) will stay missing." }
+            alert.messageText = String(localized: "Relink “\(name)”?")
+            var detail = String(localized: "\(preview.found) of \(preview.total) photos were found in “\(newPath)”.")
+            if preview.missing > 0 { detail += " " + String(localized: "\(preview.missing) will stay missing.") }
             if preview.sizeMismatches > 0 {
-                detail += " \(preview.sizeMismatches.formatted()) have a different file size from the one in the catalog."
+                detail += " " + String(localized: "\(preview.sizeMismatches) have a different file size from the one in the catalog.")
             }
-            alert.informativeText = detail + " You can undo this."
-            alert.addButton(withTitle: "Relink")
-            alert.addButton(withTitle: "Cancel")
+            alert.informativeText = detail + " " + String(localized: "You can undo this.")
+            alert.addButton(withTitle: String(localized: "Relink"))
+            alert.addButton(withTitle: String(localized: "Cancel"))
             alert.beginSheetModal(for: window) { [weak self] response in
                 guard response == .alertFirstButtonReturn, let self else { return }
                 relink(oldPath, to: newPath)

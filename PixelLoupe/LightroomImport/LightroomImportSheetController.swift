@@ -21,11 +21,11 @@ final class LightroomImportSheetController: NSWindowController, NSTextFieldDeleg
 
     private let nameField = NSTextField()
     private let locationControl = NSPathControl()
-    private let importButton = NSButton(title: "Import", target: nil, action: nil)
-    private let historyCheckbox = NSButton(checkboxWithTitle: "Import develop history and snapshots", target: nil, action: nil)
+    private let importButton = NSButton(title: String(localized: "Import"), target: nil, action: nil)
+    private let historyCheckbox = NSButton(checkboxWithTitle: String(localized: "Import develop history and snapshots"), target: nil, action: nil)
     private let previewsPopUp = NSPopUpButton(frame: .zero, pullsDown: false)
-    private let smartPreviewsCheckbox = NSButton(checkboxWithTitle: "Build Smart Previews", target: nil, action: nil)
-    private let photosValue = NSTextField(labelWithString: "Reading catalog…")
+    private let smartPreviewsCheckbox = NSButton(checkboxWithTitle: String(localized: "Build Smart Previews"), target: nil, action: nil)
+    private let photosValue = NSTextField(labelWithString: String(localized: "Reading catalog…"))
     private var valueFields: [String: NSTextField] = [:]
     private var locationURL: URL
 
@@ -36,7 +36,7 @@ final class LightroomImportSheetController: NSWindowController, NSTextFieldDeleg
         self.completion = completion
         locationURL = sourceURL.deletingLastPathComponent()
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: Self.width, height: 400), styleMask: [.titled], backing: .buffered, defer: false)
-        window.title = "Import Lightroom Catalog"
+        window.title = String(localized: "Import Lightroom Catalog")
         super.init(window: window)
         nameField.stringValue = sourceURL.deletingPathExtension().lastPathComponent
         let content = makeContentView()
@@ -63,9 +63,10 @@ final class LightroomImportSheetController: NSWindowController, NSTextFieldDeleg
     // MARK: - Summary
 
     private static let rows: [(key: String, title: String)] = [
-        ("photos", "Photos"), ("folders", "Folders"), ("keywords", "Keywords"), ("collections", "Collections"),
-        ("copies", "Virtual copies"), ("stacks", "Stacks"), ("edits", "Photos with edits"),
-        ("masks", "Photos with masks or healing"), ("unsupported", "Files PixelLoupe can’t open"),
+        ("photos", String(localized: "Photos")), ("folders", String(localized: "Folders")), ("keywords", String(localized: "Keywords")),
+        ("collections", String(localized: "Collections")), ("copies", String(localized: "Virtual copies")), ("stacks", String(localized: "Stacks")),
+        ("edits", String(localized: "Photos with edits")), ("masks", String(localized: "Photos with masks or healing")),
+        ("unsupported", String(localized: "Files PixelLoupe can’t open")),
     ]
 
     /// Fills in the counts once the catalog has been read.
@@ -74,21 +75,21 @@ final class LightroomImportSheetController: NSWindowController, NSTextFieldDeleg
         valueFields["version"]?.stringValue = summary.lightroomVersion
         var photos = number(summary.photos)
         if let missing = summary.missingFiles {
-            photos += missing == 0 ? " (none missing on disk)" : " (\(number(missing)) missing on disk)"
+            photos += missing == 0 ? String(localized: " (none missing on disk)") : String(localized: " (\(missing) missing on disk)")
         } else {
-            photos += " (checking files…)"
+            photos += String(localized: " (checking files…)")
         }
         valueFields["photos"]?.stringValue = photos
         valueFields["folders"]?.stringValue = number(summary.folders)
         valueFields["keywords"]?.stringValue = number(summary.keywords)
         valueFields["collections"]?.stringValue =
-            "\(number(summary.collections)) collections, \(number(summary.smartCollections)) smart collections, \(number(summary.collectionSets)) sets"
+            String(localized: "\(summary.collections) collections, \(summary.smartCollections) smart collections, \(summary.collectionSets) sets")
         valueFields["copies"]?.stringValue = number(summary.virtualCopies)
         valueFields["stacks"]?.stringValue = number(summary.stacks)
         valueFields["edits"]?.stringValue = number(summary.photosWithEdits)
         valueFields["masks"]?.stringValue = number(summary.photosWithMasksOrHealing)
         if summary.unsupportedFiles.isEmpty {
-            valueFields["unsupported"]?.stringValue = "None"
+            valueFields["unsupported"]?.stringValue = String(localized: "None")
         } else {
             valueFields["unsupported"]?.stringValue = summary.unsupportedFiles.sorted { $0.key < $1.key }
                 .map { "\(number($0.value)) \($0.key)" }.joined(separator: ", ")
@@ -127,12 +128,12 @@ final class LightroomImportSheetController: NSWindowController, NSTextFieldDeleg
 
         nameField.delegate = self
         nameField.setAccessibilityIdentifier("lightroomCatalogNameField")
-        nameField.setAccessibilityLabel("New catalog name")
+        nameField.setAccessibilityLabel(String(localized: "New catalog name"))
         locationControl.pathStyle = .standard
         locationControl.isEditable = false
         locationControl.setContentHuggingPriority(.defaultLow, for: .horizontal)
         locationControl.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
-        let chooseButton = NSButton(title: "Choose…", target: self, action: #selector(chooseLocation(_:)))
+        let chooseButton = NSButton(title: String(localized: "Choose…"), target: self, action: #selector(chooseLocation(_:)))
         let locationRow = NSStackView(views: [locationControl, chooseButton])
         locationRow.spacing = 8
         locationRow.distribution = .fill
@@ -144,14 +145,14 @@ final class LightroomImportSheetController: NSWindowController, NSTextFieldDeleg
         }
         previewsPopUp.selectItem(at: ImportPreviewLevel.allCases.firstIndex(of: .minimal) ?? 0)
         previewsPopUp.setAccessibilityIdentifier("lightroomImportBuildPreviews")
-        previewsPopUp.setAccessibilityLabel("Build Previews")
-        previewsPopUp.toolTip = "Minimal uses Lightroom’s previews and the previews embedded in the files. Standard renders large previews of RAW photos with their settings in the background after the import, so they look right and open faster in the loupe."
+        previewsPopUp.setAccessibilityLabel(String(localized: "Build Previews"))
+        previewsPopUp.toolTip = String(localized: "Minimal uses Lightroom’s previews and the previews embedded in the files. Standard renders large previews of RAW photos with their settings in the background after the import, so they look right and open faster in the loupe.")
         smartPreviewsCheckbox.setAccessibilityIdentifier("lightroomImportBuildsSmartPreviews")
-        smartPreviewsCheckbox.toolTip = "Builds Smart Previews of the imported photos in the background, so they can be edited while the originals are offline"
+        smartPreviewsCheckbox.toolTip = String(localized: "Builds Smart Previews of the imported photos in the background, so they can be edited while the originals are offline")
 
-        let nameLabel = NSTextField(labelWithString: "Name:")
-        let locationLabel = NSTextField(labelWithString: "Save in:")
-        let previewsLabel = NSTextField(labelWithString: "Build Previews:")
+        let nameLabel = NSTextField(labelWithString: String(localized: "Name:"))
+        let locationLabel = NSTextField(labelWithString: String(localized: "Save in:"))
+        let previewsLabel = NSTextField(labelWithString: String(localized: "Build Previews:"))
         let form = NSGridView(views: [[nameLabel, nameField], [locationLabel, locationRow], [previewsLabel, previewsPopUp]])
         form.column(at: 0).xPlacement = .trailing
         form.column(at: 1).xPlacement = .fill
@@ -160,11 +161,11 @@ final class LightroomImportSheetController: NSWindowController, NSTextFieldDeleg
         form.columnSpacing = 8
 
         let note = NSTextField(wrappingLabelWithString:
-            "Photos stay where they are — PixelLoupe never copies or moves them. The Lightroom catalog is only read, never changed.")
+            String(localized: "Photos stay where they are — PixelLoupe never copies or moves them. The Lightroom catalog is only read, never changed."))
         note.textColor = .secondaryLabelColor
         note.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
 
-        let cancel = NSButton(title: "Cancel", target: self, action: #selector(cancel(_:)))
+        let cancel = NSButton(title: String(localized: "Cancel"), target: self, action: #selector(cancel(_:)))
         cancel.keyEquivalent = "\u{1b}"
         importButton.target = self
         importButton.action = #selector(importCatalog(_:))
@@ -176,7 +177,7 @@ final class LightroomImportSheetController: NSWindowController, NSTextFieldDeleg
         let separator = NSBox()
         separator.boxType = .separator
         historyCheckbox.setAccessibilityIdentifier("lightroomImportHistory")
-        historyCheckbox.toolTip = "Adds Lightroom’s edit history and snapshots to each photo’s History panel. A big catalog can have tens of thousands of steps."
+        historyCheckbox.toolTip = String(localized: "Adds Lightroom’s edit history and snapshots to each photo’s History panel. A big catalog can have tens of thousands of steps.")
         let stack = NSStackView(views: [heading, versionValue, summaryGrid, separator, form, smartPreviewsCheckbox, historyCheckbox, note, buttons])
         stack.orientation = .vertical
         stack.alignment = .leading
@@ -222,7 +223,7 @@ final class LightroomImportSheetController: NSWindowController, NSTextFieldDeleg
 
     @objc private func chooseLocation(_ sender: Any?) {
         let panel = NSOpenPanel()
-        panel.message = "Choose where to save the new catalog"
+        panel.message = String(localized: "Choose where to save the new catalog")
         panel.canChooseFiles = false
         panel.canChooseDirectories = true
         panel.canCreateDirectories = true

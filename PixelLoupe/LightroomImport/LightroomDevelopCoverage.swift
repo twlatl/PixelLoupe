@@ -24,11 +24,11 @@ nonisolated enum LightroomDevelopCoverage {
 
     // MARK: - Groups
 
-    static let detail = Group(key: "noise-reduction-detail", title: "Noise reduction contrast, color detail and smoothness not imported")
-    static let lens = Group(key: "lens-corrections", title: "Lens corrections not imported")
-    static let profile = Group(key: "preset", title: "Presets and AI looks not imported")
-    static let masks = Group(key: "point-color-blur", title: "Point color, lens blur and depth maps not imported")
-    static let hdr = Group(key: "hdr", title: "HDR and glow not imported")
+    static let detail = Group(key: "noise-reduction-detail", title: String(localized: "Noise reduction contrast, color detail and smoothness not imported"))
+    static let lens = Group(key: "lens-corrections", title: String(localized: "Lens corrections not imported"))
+    static let profile = Group(key: "preset", title: String(localized: "Presets and AI looks not imported"))
+    static let masks = Group(key: "point-color-blur", title: String(localized: "Point color, lens blur and depth maps not imported"))
+    static let hdr = Group(key: "hdr", title: String(localized: "HDR and glow not imported"))
 
     // MARK: - The table
 

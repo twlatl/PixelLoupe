@@ -83,17 +83,17 @@ nonisolated struct DevelopPreset: Identifiable, Equatable, Sendable {
     func compatibility(with photo: Photo, profiles: AdobeProfileLibrary = .shared) -> Compatibility {
         if let camera = settings["CameraModelRestriction"]?.string, !camera.isEmpty,
            !AdobeProfile.isCamera(camera, photo.cameraModel) {
-            return .incompatible("Only for the \(camera).")
+            return .incompatible(String(localized: "Only for the \(camera)."))
         }
-        if photo.isMonochrome, settings["SupportsMonochrome"]?.bool == false { return .incompatible("Not for monochrome cameras.") }
-        if !photo.isMonochrome, settings["SupportsColor"]?.bool == false { return .incompatible("Only for monochrome cameras.") }
-        if settings["SupportsNormalDynamicRange"]?.bool == false { return .incompatible("Only for HDR editing.") }
+        if photo.isMonochrome, settings["SupportsMonochrome"]?.bool == false { return .incompatible(String(localized: "Not for monochrome cameras.")) }
+        if !photo.isMonochrome, settings["SupportsColor"]?.bool == false { return .incompatible(String(localized: "Only for monochrome cameras.")) }
+        if settings["SupportsNormalDynamicRange"]?.bool == false { return .incompatible(String(localized: "Only for HDR editing.")) }
         let look = settings["Look"]?.table.flatMap { $0["Name"]?.string?.isEmpty == false ? $0 : nil }
         if let name = look?["Name"]?.string ?? settings["CameraProfile"]?.string {
             // Adobe's standard looks have PixelLoupe stand-ins; any other profile has to be imported.
             if LightroomDevelopMapper.profileMapping(for: name) == .unknown,
                profiles.find(id: look?["UUID"]?.string, name: name, cameraModel: photo.cameraModel) == nil {
-                return .partial("The profile “\(name)” isn’t available for this camera.")
+                return .partial(String(localized: "The profile “\(name)” isn’t available for this camera."))
             }
         }
         return .compatible
@@ -212,7 +212,7 @@ nonisolated enum PresetMerge {
 
         // Color mixer and B&W mix, color by color.
         for range in PhotoAdjustments.SelectiveColorRange.allCases {
-            let name = range.title
+            let name = range.storedName
             add(["HueAdjustment\(name)"], "hue-\(name)") { $1.selectiveColor[range].hue = $0.selectiveColor[range].hue }
             add(["SaturationAdjustment\(name)"], "saturation-\(name)") {
                 $1.selectiveColor[range].saturation = $0.selectiveColor[range].saturation

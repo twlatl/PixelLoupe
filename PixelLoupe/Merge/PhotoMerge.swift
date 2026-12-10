@@ -24,19 +24,19 @@ nonisolated enum PhotoMergeKind: Sendable {
     /// The Library's bottom bar while the merge runs.
     var progressTitle: String {
         switch self {
-        case .hdr: "Merging HDR"
-        case .panorama: "Merging Panorama"
-        case .hdrPanorama: "Merging HDR Panorama"
-        case .focusStack: "Merging Focus Stack"
+        case .hdr: String(localized: "Merging HDR")
+        case .panorama: String(localized: "Merging Panorama")
+        case .hdrPanorama: String(localized: "Merging HDR Panorama")
+        case .focusStack: String(localized: "Merging Focus Stack")
         }
     }
 
     var cancelTitle: String {
         switch self {
-        case .hdr: "Cancel HDR Merge"
-        case .panorama: "Cancel Panorama Merge"
-        case .hdrPanorama: "Cancel HDR Panorama Merge"
-        case .focusStack: "Cancel Focus Stack Merge"
+        case .hdr: String(localized: "Cancel HDR Merge")
+        case .panorama: String(localized: "Cancel Panorama Merge")
+        case .hdrPanorama: String(localized: "Cancel HDR Panorama Merge")
+        case .focusStack: String(localized: "Cancel Focus Stack Merge")
         }
     }
 }
@@ -90,11 +90,11 @@ nonisolated enum PhotoMergeError: LocalizedError, Equatable {
 
     var errorDescription: String? {
         switch self {
-        case .tooFewPhotos: "Select at least two photos to merge."
-        case .notRaw(let name): "“\(name)” isn’t a RAW photo. Photo Merge needs RAW files."
-        case .unreadable(let name): "“\(name)” can’t be read."
-        case .differentSizes: "The photos aren’t all the same size."
-        case .differentCameras: "The photos weren’t all taken with the same camera."
+        case .tooFewPhotos: String(localized: "Select at least two photos to merge.")
+        case .notRaw(let name): String(localized: "“\(name)” isn’t a RAW photo. Photo Merge needs RAW files.")
+        case .unreadable(let name): String(localized: "“\(name)” can’t be read.")
+        case .differentSizes: String(localized: "The photos aren’t all the same size.")
+        case .differentCameras: String(localized: "The photos weren’t all taken with the same camera.")
         }
     }
 }

@@ -85,7 +85,7 @@ nonisolated enum LightroomImporter {
     ]
 
     /// The name of the smart collection that gathers photos with import differences.
-    static let differencesCollectionName = "Imported with Differences"
+    static let differencesCollectionName = String(localized: "Imported with Differences")
 
     /// Imports into the catalog behind `managedObjectContext` (create it with `newBackgroundContext()`),
     /// and saves the report to `packageURL`.

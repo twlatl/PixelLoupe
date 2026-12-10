@@ -19,7 +19,7 @@ nonisolated final class LightroomIDMap {
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         let path = directory.appending(path: "map.sqlite").path(percentEncoded: false)
         guard sqlite3_open_v2(path, &db, SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE | SQLITE_OPEN_NOMUTEX, nil) == SQLITE_OK else {
-            throw SQLiteError(code: SQLITE_CANTOPEN, message: "cannot create the Lightroom ID map")
+            throw SQLiteError(code: SQLITE_CANTOPEN, message: String(localized: "cannot create the Lightroom ID map"))
         }
         // It's scratch data: no journal, no fsync.
         try run("PRAGMA journal_mode = OFF; PRAGMA synchronous = OFF; CREATE TABLE map (lr INTEGER PRIMARY KEY, id TEXT NOT NULL) WITHOUT ROWID")

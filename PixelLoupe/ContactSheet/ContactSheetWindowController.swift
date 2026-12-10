@@ -29,8 +29,8 @@ final class ContactSheetWindowController: NSWindowController, NSWindowDelegate {
             contentRect: NSRect(x: 0, y: 0, width: 1100, height: 820),
             styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: true
         )
-        window.title = "Contact Sheet"
-        window.subtitle = "\(photos.count.formatted()) photo\(photos.count == 1 ? "" : "s") · \(sourceName)"
+        window.title = String(localized: "Contact Sheet")
+        window.subtitle = String(localized: "\(photos.count) photos") + " · " + sourceName
         window.contentMinSize = NSSize(width: 760, height: 560)
         window.isReleasedWhenClosed = false
         window.identifier = NSUserInterfaceItemIdentifier("contactSheet")
@@ -171,7 +171,7 @@ final class ContactSheetWindowController: NSWindowController, NSWindowDelegate {
 
     private func showError(_ error: Error) {
         let alert = NSAlert()
-        alert.messageText = "The contact sheet couldn't be saved."
+        alert.messageText = String(localized: "The contact sheet couldn't be saved.")
         alert.informativeText = error.localizedDescription
         if let window { alert.beginSheetModal(for: window) } else { alert.runModal() }
     }

@@ -19,12 +19,12 @@ nonisolated struct ImportRenaming: Codable, Equatable, Sendable {
 
         var title: String {
             switch self {
-            case .dateFilename: "Date - Filename"
-            case .filename: "Filename"
-            case .shootNameSequence: "Shoot Name - Sequence"
-            case .customTextSequence: "Custom Text - Sequence"
-            case .customTextFilename: "Custom Text - Filename"
-            case .dateSequence: "Date - Sequence"
+            case .dateFilename: String(localized: "Date - Filename")
+            case .filename: String(localized: "Filename")
+            case .shootNameSequence: String(localized: "Shoot Name - Sequence")
+            case .customTextSequence: String(localized: "Custom Text - Sequence")
+            case .customTextFilename: String(localized: "Custom Text - Filename")
+            case .dateSequence: String(localized: "Date - Sequence")
             }
         }
 
@@ -38,9 +38,9 @@ nonisolated struct ImportRenaming: Codable, Equatable, Sendable {
 
         var title: String {
             switch self {
-            case .leave: "Leave As-Is"
-            case .lowercase: "lowercase"
-            case .uppercase: "UPPERCASE"
+            case .leave: String(localized: "Leave As-Is")
+            case .lowercase: String(localized: "lowercase")
+            case .uppercase: String(localized: "UPPERCASE")
             }
         }
 

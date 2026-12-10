@@ -66,6 +66,6 @@ struct CatalogMetadataSettingsView: View {
     }
 
     private var lastCleared: String {
-        settings.lastHistoryCleanup?.formatted(date: .abbreviated, time: .shortened) ?? "Never"
+        settings.lastHistoryCleanup?.formatted(date: .abbreviated, time: .shortened) ?? String(localized: "Never")
     }
 }

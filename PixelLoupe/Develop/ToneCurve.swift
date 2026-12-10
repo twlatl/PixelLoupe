@@ -192,6 +192,15 @@ nonisolated enum PointCurvePreset: String, CaseIterable, Sendable {
     case mediumContrast = "Medium Contrast"
     case strongContrast = "Strong Contrast"
 
+    /// The name the Point Curve menu shows; `rawValue` stays Lightroom's English `ToneCurveName2012`.
+    var title: String {
+        switch self {
+        case .linear: String(localized: "Linear")
+        case .mediumContrast: String(localized: "Medium Contrast")
+        case .strongContrast: String(localized: "Strong Contrast")
+        }
+    }
+
     var curve: ToneCurve {
         let points: [(Double, Double)] = switch self {
         case .linear: [(0, 0), (255, 255)]
@@ -236,7 +245,7 @@ nonisolated struct ParametricCurve: Codable, Equatable, Sendable {
     var amounts: [Double] { [shadows, darks, lights, highlights] }
 
     /// The regions' names, in the order of ``amounts``.
-    static let regionNames = ["Shadows", "Darks", "Lights", "Highlights"]
+    static let regionNames = [String(localized: "Shadows"), String(localized: "Darks"), String(localized: "Lights"), String(localized: "Highlights")]
     /// Where the splits start, and where double-clicking one puts it back.
     static let defaultSplits = [0.25, 0.5, 0.75]
 

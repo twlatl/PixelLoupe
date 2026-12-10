@@ -66,11 +66,11 @@ nonisolated struct CatalogSettings: Codable, Equatable, Sendable {
         var id: Self { self }
         var title: String {
             switch self {
-            case .never: "Never"
-            case .nextLaunch: "When PixelLoupe next relaunches"
-            case .everyLaunch: "Every time PixelLoupe relaunches"
-            case .monthly: "Once a month"
-            case .yearly: "Once a year"
+            case .never: String(localized: "Never")
+            case .nextLaunch: String(localized: "When PixelLoupe next relaunches")
+            case .everyLaunch: String(localized: "Every time PixelLoupe relaunches")
+            case .monthly: String(localized: "Once a month")
+            case .yearly: String(localized: "Once a year")
             }
         }
     }
@@ -128,12 +128,12 @@ nonisolated struct CatalogSettings: Codable, Equatable, Sendable {
         var id: Self { self }
         var title: String {
             switch self {
-            case .never: "Never"
-            case .monthly: "Once a month, when exiting PixelLoupe"
-            case .weekly: "Once a week, when exiting PixelLoupe"
-            case .daily: "Once a day, when exiting PixelLoupe"
-            case .everyExit: "Every time PixelLoupe exits"
-            case .nextExit: "When PixelLoupe next exits"
+            case .never: String(localized: "Never")
+            case .monthly: String(localized: "Once a month, when exiting PixelLoupe")
+            case .weekly: String(localized: "Once a week, when exiting PixelLoupe")
+            case .daily: String(localized: "Once a day, when exiting PixelLoupe")
+            case .everyExit: String(localized: "Every time PixelLoupe exits")
+            case .nextExit: String(localized: "When PixelLoupe next exits")
             }
         }
     }

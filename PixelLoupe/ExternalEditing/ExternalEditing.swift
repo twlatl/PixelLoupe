@@ -12,17 +12,17 @@ nonisolated enum ExternalEditMode: String, CaseIterable, Sendable {
 
     var title: String {
         switch self {
-        case .copyWithAdjustments: "Edit a Copy with PixelLoupe Adjustments"
-        case .copy: "Edit a Copy"
-        case .original: "Edit Original"
+        case .copyWithAdjustments: String(localized: "Edit a Copy with PixelLoupe Adjustments")
+        case .copy: String(localized: "Edit a Copy")
+        case .original: String(localized: "Edit Original")
         }
     }
 
     var explanation: String {
         switch self {
-        case .copyWithAdjustments: "Apply the PixelLoupe adjustments to a copy of the file and edit that one."
-        case .copy: "Edit a copy of the original file. PixelLoupe adjustments will not be visible."
-        case .original: "Edit the original file. PixelLoupe adjustments will not be visible."
+        case .copyWithAdjustments: String(localized: "Apply the PixelLoupe adjustments to a copy of the file and edit that one.")
+        case .copy: String(localized: "Edit a copy of the original file. PixelLoupe adjustments will not be visible.")
+        case .original: String(localized: "Edit the original file. PixelLoupe adjustments will not be visible.")
         }
     }
 }

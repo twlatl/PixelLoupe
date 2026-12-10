@@ -19,9 +19,9 @@ final class RimLightPanelViewController: NSViewController {
 
     private let enableSwitch = NSSwitch()
     private let statusLabel = NSTextField(wrappingLabelWithString: "")
-    private lazy var glowRow = SliderRow(title: "Glow", range: 0...1, defaultValue: RimLight().glow, format: Self.percent)
+    private lazy var glowRow = SliderRow(title: String(localized: "Glow"), range: 0...1, defaultValue: RimLight().glow, format: Self.percent)
     private let lightsStack = NSStackView()
-    private let addButton = NSButton(title: "Add Light", target: nil, action: nil)
+    private let addButton = NSButton(title: String(localized: "Add Light"), target: nil, action: nil)
     /// The controls for each light, in order.
     private var lightControls: [LightControls] = []
 
@@ -29,26 +29,26 @@ final class RimLightPanelViewController: NSViewController {
     nonisolated static func degrees(_ value: Double) -> String { String(format: "%.0f°", value) }
 
     override func loadView() {
-        let title = NSTextField(labelWithString: "Rim Light")
+        let title = NSTextField(labelWithString: String(localized: "Rim Light"))
         title.font = .systemFont(ofSize: NSFont.systemFontSize, weight: .semibold)
         enableSwitch.controlSize = .small
         enableSwitch.target = self
         enableSwitch.action = #selector(enableChanged(_:))
-        enableSwitch.setAccessibilityLabel("Rim Light")
+        enableSwitch.setAccessibilityLabel(String(localized: "Rim Light"))
         enableSwitch.setAccessibilityIdentifier("rimLightEnabled")
         let titleRow = NSStackView(views: [title, NSView(), enableSwitch])
         titleRow.distribution = .fill
 
-        let note = NSTextField(wrappingLabelWithString: "Colored lights behind the subject that catch its edges.")
+        let note = NSTextField(wrappingLabelWithString: String(localized: "Colored lights behind the subject that catch its edges."))
         note.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
         note.textColor = .secondaryLabelColor
         statusLabel.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
         statusLabel.textColor = .secondaryLabelColor
         statusLabel.setAccessibilityIdentifier("rimLightStatus")
 
-        glowRow.toolTip = "How much of the lights glows in the air around the subject"
+        glowRow.toolTip = String(localized: "How much of the lights glows in the air around the subject")
         glowRow.slider.setAccessibilityIdentifier("slider.RimLight.Glow")
-        glowRow.onChange = { [weak self] value, isFinal in self?.change(isFinal: isFinal, "Glow") { $0.glow = value } }
+        glowRow.onChange = { [weak self] value, isFinal in self?.change(isFinal: isFinal, String(localized: "Glow")) { $0.glow = value } }
 
         lightsStack.orientation = .vertical
         lightsStack.alignment = .leading
@@ -106,8 +106,8 @@ final class RimLightPanelViewController: NSViewController {
 
     private func updateStatus() {
         let text: String = switch subjectStatus {
-        case .finding? where rimLight.isActive: "Finding the subject…"
-        case .noSubject? where rimLight.isEnabled: "No subject found in this photo, so there's nothing to light."
+        case .finding? where rimLight.isActive: String(localized: "Finding the subject…")
+        case .noSubject? where rimLight.isEnabled: String(localized: "No subject found in this photo, so there's nothing to light.")
         default: ""
         }
         statusLabel.stringValue = text
@@ -134,7 +134,7 @@ final class RimLightPanelViewController: NSViewController {
 
     @objc private func enableChanged(_ sender: NSSwitch) {
         let on = sender.state == .on
-        change(isFinal: true, on ? "Rim Light On" : "Rim Light Off") { rimLight in
+        change(isFinal: true, on ? String(localized: "Rim Light On") : String(localized: "Rim Light Off")) { rimLight in
             rimLight.isEnabled = on
             if on, rimLight.lights.isEmpty { rimLight.lights = [RimLight.Light()] }
         }
@@ -143,13 +143,13 @@ final class RimLightPanelViewController: NSViewController {
 
     @objc private func addLight(_ sender: Any?) {
         guard rimLight.lights.count < RimLight.maximumLights else { return }
-        change(isFinal: true, "Add Light") { $0.lights.append($0.nextLight) }
+        change(isFinal: true, String(localized: "Add Light")) { $0.lights.append($0.nextLight) }
         update()
     }
 
     fileprivate func removeLight(_ id: UUID) {
         guard rimLight.lights.count > 1 else { return }
-        change(isFinal: true, "Remove Light") { $0.lights.removeAll { $0.id == id } }
+        change(isFinal: true, String(localized: "Remove Light")) { $0.lights.removeAll { $0.id == id } }
         update()
     }
 }
@@ -169,34 +169,34 @@ private final class LightControls: NSObject {
         let defaults = PhotoAdjustments.RimLight.Light()
         let percent = RimLightPanelViewController.percent
         rows = [
-            (SliderRow(title: "Angle", range: -180...180, defaultValue: defaults.angle, format: RimLightPanelViewController.degrees), \.angle),
-            (SliderRow(title: "Strength", range: 0...1, defaultValue: defaults.strength, format: percent), \.strength),
-            (SliderRow(title: "Width", range: 0...1, defaultValue: defaults.width, format: percent), \.width),
-            (SliderRow(title: "Choke", range: 0...1, defaultValue: defaults.choke, format: percent), \.choke),
+            (SliderRow(title: String(localized: "Angle"), range: -180...180, defaultValue: defaults.angle, format: RimLightPanelViewController.degrees), \.angle),
+            (SliderRow(title: String(localized: "Strength"), range: 0...1, defaultValue: defaults.strength, format: percent), \.strength),
+            (SliderRow(title: String(localized: "Width"), range: 0...1, defaultValue: defaults.width, format: percent), \.width),
+            (SliderRow(title: String(localized: "Choke"), range: 0...1, defaultValue: defaults.choke, format: percent), \.choke),
         ]
         super.init()
 
-        let title = NSTextField(labelWithString: "Light \(number)")
+        let title = NSTextField(labelWithString: String(localized: "Light \(number)"))
         title.font = .systemFont(ofSize: NSFont.smallSystemFontSize, weight: .semibold)
         color.target = self
         color.action = #selector(colorChanged(_:))
-        color.setAccessibilityLabel("Light \(number) color")
+        color.setAccessibilityLabel(String(localized: "Light \(number) color"))
         color.setAccessibilityIdentifier("rimLight.\(number).color")
         color.widthAnchor.constraint(equalToConstant: 38).isActive = true
         var header: [NSView] = [title, NSView(), color]
         if canRemove {
-            let remove = NSButton(image: NSImage(systemSymbolName: "minus.circle", accessibilityDescription: "Remove Light \(number)")!,
+            let remove = NSButton(image: NSImage(systemSymbolName: "minus.circle", accessibilityDescription: String(localized: "Remove Light \(number)"))!,
                                   target: self, action: #selector(removeClicked(_:)))
             remove.isBordered = false
-            remove.toolTip = "Remove this light"
+            remove.toolTip = String(localized: "Remove this light")
             remove.setAccessibilityIdentifier("rimLight.\(number).remove")
             header.append(remove)
         }
         let headerRow = NSStackView(views: header)
         headerRow.distribution = .fill
 
-        let tips = ["Where the light comes from: 90° is from above", "How bright the light is",
-                    "How far in from the edges it reaches", "How hard its inner edge is, rather than feathered"]
+        let tips = [String(localized: "Where the light comes from: 90° is from above"), String(localized: "How bright the light is"),
+                    String(localized: "How far in from the edges it reaches"), String(localized: "How hard its inner edge is, rather than feathered")]
         for ((row, keyPath), tip) in zip(rows, tips) {
             row.toolTip = tip
             row.slider.setAccessibilityIdentifier("slider.RimLight.\(number).\(row.slider.accessibilityLabel() ?? "")")
@@ -215,7 +215,7 @@ private final class LightControls: NSObject {
         }
         view.setAccessibilityElement(true)
         view.setAccessibilityRole(.group)
-        view.setAccessibilityLabel("Light \(number)")
+        view.setAccessibilityLabel(String(localized: "Light \(number)"))
     }
 
     func show(_ light: PhotoAdjustments.RimLight.Light, isEnabled: Bool) {
@@ -230,7 +230,7 @@ private final class LightControls: NSObject {
 
     @objc private func colorChanged(_ sender: NSColorWell) {
         guard let srgb = sender.color.usingColorSpace(.sRGB) else { return }
-        owner?.changeLight(id, isFinal: isFinalControlEvent(), "Light Color") {
+        owner?.changeLight(id, isFinal: isFinalControlEvent(), String(localized: "Light Color")) {
             $0.red = Double(srgb.redComponent).clamped(to: 0...1)
             $0.green = Double(srgb.greenComponent).clamped(to: 0...1)
             $0.blue = Double(srgb.blueComponent).clamped(to: 0...1)

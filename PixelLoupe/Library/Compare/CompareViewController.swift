@@ -57,7 +57,7 @@ final class CompareViewController: NSViewController {
         lockButton.action = #selector(toggleLock(_:))
         lockButton.setAccessibilityIdentifier("compareLock")
 
-        let zoomTitle = NSTextField(labelWithString: "Zoom")
+        let zoomTitle = NSTextField(labelWithString: String(localized: "Zoom"))
         zoomTitle.textColor = .secondaryLabelColor
         zoomTitle.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
         zoomSlider.controlSize = .small
@@ -65,7 +65,7 @@ final class CompareViewController: NSViewController {
         zoomSlider.isContinuous = true
         zoomSlider.target = self
         zoomSlider.action = #selector(zoomChanged(_:))
-        zoomSlider.setAccessibilityLabel("Zoom")
+        zoomSlider.setAccessibilityLabel(String(localized: "Zoom"))
         zoomSlider.setAccessibilityIdentifier("compareZoom")
         zoomSlider.widthAnchor.constraint(equalToConstant: 180).isActive = true
         zoomLabel.font = .monospacedDigitSystemFont(ofSize: NSFont.smallSystemFontSize, weight: .regular)
@@ -74,15 +74,15 @@ final class CompareViewController: NSViewController {
         zoomLabel.widthAnchor.constraint(equalToConstant: 48).isActive = true
         zoomLabel.setAccessibilityIdentifier("compareZoomValue")
 
-        let sync = button(title: "Sync", symbol: nil, action: #selector(sync(_:)), identifier: "compareSync",
-                          help: "Zoom and position both photos like the Select photo")
-        let swap = button(title: "Swap", symbol: "arrow.left.arrow.right", action: #selector(swap(_:)),
-                          identifier: "compareSwap", help: "Swap the Select and Candidate photos")
-        let previous = button(title: "Previous Candidate", symbol: "arrow.left", action: #selector(previousCandidate(_:)),
-                              identifier: "comparePrevious", help: "Previous candidate (←)")
-        let next = button(title: "Next Candidate", symbol: "arrow.right", action: #selector(nextCandidate(_:)),
-                          identifier: "compareNext", help: "Next candidate (→)")
-        let done = NSButton(title: "Done", target: self, action: #selector(done(_:)))
+        let sync = button(title: String(localized: "Sync"), symbol: nil, action: #selector(sync(_:)), identifier: "compareSync",
+                          help: String(localized: "Zoom and position both photos like the Select photo"))
+        let swap = button(title: String(localized: "Swap"), symbol: "arrow.left.arrow.right", action: #selector(swap(_:)),
+                          identifier: "compareSwap", help: String(localized: "Swap the Select and Candidate photos"))
+        let previous = button(title: String(localized: "Previous Candidate"), symbol: "arrow.left", action: #selector(previousCandidate(_:)),
+                              identifier: "comparePrevious", help: String(localized: "Previous candidate (←)"))
+        let next = button(title: String(localized: "Next Candidate"), symbol: "arrow.right", action: #selector(nextCandidate(_:)),
+                          identifier: "compareNext", help: String(localized: "Next candidate (→)"))
+        let done = NSButton(title: String(localized: "Done"), target: self, action: #selector(done(_:)))
         done.controlSize = .small
         done.keyEquivalent = ""
         done.setAccessibilityIdentifier("compareDone")
@@ -236,13 +236,13 @@ final class CompareViewController: NSViewController {
     private func updateLock() {
         lockButton.image = NSImage(
             systemSymbolName: isLocked ? "lock.fill" : "lock.open.fill",
-            accessibilityDescription: isLocked ? "Locked" : "Unlocked"
+            accessibilityDescription: isLocked ? String(localized: "Locked") : String(localized: "Unlocked")
         )
         lockButton.toolTip = isLocked
-            ? "Zoom and pan both photos together. Click to zoom only the active photo."
-            : "Zoom and pan only the active photo. Click to lock them together."
-        lockButton.setAccessibilityLabel("Lock zoom")
-        lockButton.setAccessibilityValue(isLocked ? "locked" : "unlocked")
+            ? String(localized: "Zoom and pan both photos together. Click to zoom only the active photo.")
+            : String(localized: "Zoom and pan only the active photo. Click to lock them together.")
+        lockButton.setAccessibilityLabel(String(localized: "Lock zoom"))
+        lockButton.setAccessibilityValue(isLocked ? String(localized: "locked") : String(localized: "unlocked"))
     }
 
     /// Zooms and positions the Candidate like the Select photo.

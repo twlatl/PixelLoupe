@@ -58,12 +58,12 @@ extension CatalogWindowController {
         guard let window, window.attachedSheet == nil, let id = albumID(from: sender),
               let album = PublishAlbum.with(id: id, in: store.viewContext) else { return }
         let alert = NSAlert()
-        alert.messageText = "Rename “\(album.name)”"
+        alert.messageText = String(localized: "Rename “\(album.name)”")
         let field = NSTextField(string: album.name)
         field.frame = NSRect(x: 0, y: 0, width: 260, height: 24)
         alert.accessoryView = field
-        alert.addButton(withTitle: "Rename")
-        alert.addButton(withTitle: "Cancel")
+        alert.addButton(withTitle: String(localized: "Rename"))
+        alert.addButton(withTitle: String(localized: "Cancel"))
         alert.window.initialFirstResponder = field
         alert.beginSheetModal(for: window) { [weak self] response in
             guard response == .alertFirstButtonReturn, let self else { return }
@@ -75,12 +75,12 @@ extension CatalogWindowController {
         guard let window, window.attachedSheet == nil, let id = albumID(from: sender),
               let album = PublishAlbum.with(id: id, in: store.viewContext) else { return }
         let alert = NSAlert()
-        alert.messageText = "Delete the album “\(album.name)”?"
+        alert.messageText = String(localized: "Delete the album “\(album.name)”?")
         alert.informativeText = album.remoteID == nil
-            ? "The photos stay in the service and in your catalog."
-            : "At the next Publish, the photos this catalog added are taken out of the album on Flickr. The album, anything else in it, and the photos themselves stay on Flickr."
-        alert.addButton(withTitle: "Delete").hasDestructiveAction = true
-        alert.addButton(withTitle: "Cancel")
+            ? String(localized: "The photos stay in the service and in your catalog.")
+            : String(localized: "At the next Publish, the photos this catalog added are taken out of the album on Flickr. The album, anything else in it, and the photos themselves stay on Flickr.")
+        alert.addButton(withTitle: String(localized: "Delete")).hasDestructiveAction = true
+        alert.addButton(withTitle: String(localized: "Cancel"))
         alert.beginSheetModal(for: window) { [weak self] response in
             guard response == .alertFirstButtonReturn, let self else { return }
             if state.filter.scope.publishAlbumID == id, let serviceID = album.service?.id {
@@ -99,7 +99,7 @@ extension CatalogWindowController {
     @objc func importSmartAlbumSettings(_ sender: Any?) {
         guard let window, window.attachedSheet == nil, let serviceID = albumID(from: sender) else { return }
         let panel = NSOpenPanel()
-        panel.message = "Choose a smart collection settings file exported from Lightroom."
+        panel.message = String(localized: "Choose a smart collection settings file exported from Lightroom.")
         panel.allowedContentTypes = [UTType(filenameExtension: "lrsmcol") ?? .data]
         panel.beginSheetModal(for: window) { [weak self] response in
             guard response == .OK, let url = panel.url, let self else { return }
@@ -116,7 +116,7 @@ extension CatalogWindowController {
     func importSmartAlbum(from url: URL, into serviceID: UUID) throws -> PublishAlbum? {
         let translation = try LightroomSmartRules.translateSettingsFile(Data(contentsOf: url))
         let warning = translation.unmapped.isEmpty
-            ? nil : "Not imported (PixelLoupe can't match these): " + translation.unmapped.joined(separator: "; ")
+            ? nil : String(localized: "Not imported (PixelLoupe can't match these): \(translation.unmapped.joined(separator: "; "))")
         let album = PublishEditing(store: store).createAlbum(
             .smart, in: serviceID, named: url.deletingPathExtension().lastPathComponent, description: "",
             rules: translation.rules, importWarning: warning

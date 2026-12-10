@@ -12,10 +12,10 @@ nonisolated final class PublishedPhoto: NSManagedObject {
 
         var title: String {
             switch self {
-            case .new: "New Photos to Publish"
-            case .modified: "Modified Photos to Re-Publish"
-            case .published: "Published Photos"
-            case .deleted: "Deleted Photos to Remove"
+            case .new: String(localized: "New Photos to Publish")
+            case .modified: String(localized: "Modified Photos to Re-Publish")
+            case .published: String(localized: "Published Photos")
+            case .deleted: String(localized: "Deleted Photos to Remove")
             }
         }
     }

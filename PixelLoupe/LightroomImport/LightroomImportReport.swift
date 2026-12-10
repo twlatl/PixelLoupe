@@ -70,7 +70,7 @@ nonisolated struct LightroomImportReport: Codable, Equatable, Sendable {
 
     /// A group's title for the filmstrip's scope text.
     static func title(forReason reason: String?) -> String {
-        reason.map { key in key.replacingOccurrences(of: "-", with: " ").capitalized } ?? "photos imported with differences"
+        reason.map { key in key.replacingOccurrences(of: "-", with: " ").capitalized } ?? String(localized: "photos imported with differences")
     }
 }
 

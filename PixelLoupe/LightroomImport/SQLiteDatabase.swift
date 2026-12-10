@@ -51,7 +51,7 @@ nonisolated final class SQLiteDatabase {
     }
 
     func prepare(_ sql: String) throws -> SQLiteStatement {
-        guard let handle else { throw SQLiteError(code: SQLITE_MISUSE, message: "database is closed") }
+        guard let handle else { throw SQLiteError(code: SQLITE_MISUSE, message: String(localized: "database is closed")) }
         var statement: OpaquePointer?
         let result = sqlite3_prepare_v2(handle, sql, -1, &statement, nil)
         guard result == SQLITE_OK, let statement else {

@@ -725,7 +725,7 @@ final class CatalogWindowController: NSWindowController, NSWindowDelegate, NSToo
 
     /// Like the system's left sidebar button, it doesn't light up while its sidebar shows.
     private func updateInspectorButton() {
-        inspectorButton.setAccessibilityValue(rootViewController.main.isRightSidebarVisible ? "on" : "off")
+        inspectorButton.setAccessibilityValue(rootViewController.main.isRightSidebarVisible ? String(localized: "on") : String(localized: "off"))
     }
 
     private func updateLoupeButton() {
@@ -745,7 +745,7 @@ final class CatalogWindowController: NSWindowController, NSWindowDelegate, NSToo
             button.state = isOn ? .on : .off
             button.contentTintColor = nil
         }
-        button.setAccessibilityValue(isOn ? "on" : "off")
+        button.setAccessibilityValue(isOn ? String(localized: "on") : String(localized: "off"))
     }
 
     @objc private func settingsDidChange(_ notification: Notification) {
@@ -776,11 +776,12 @@ final class CatalogWindowController: NSWindowController, NSWindowDelegate, NSToo
         let ids = state.selectedPhotoIDs
         guard !ids.isEmpty, let window, window.attachedSheet == nil else { return }
         let alert = NSAlert()
-        alert.messageText = ids.count == 1 ? "Move this photo to the Trash?" : "Move these \(ids.count) photos to the Trash?"
-        alert.informativeText = (ids.count == 1 ? "The photo" : "The photos")
-            + " will be removed from your PixelLoupe Catalog and moved to the Finder’s Trash."
-        alert.addButton(withTitle: "Move to Trash").hasDestructiveAction = true
-        alert.addButton(withTitle: "Cancel")
+        alert.messageText = String(localized: "Move these \(ids.count) photos to the Trash?")
+        alert.informativeText = ids.count == 1
+            ? String(localized: "The photo will be removed from your PixelLoupe Catalog and moved to the Finder’s Trash.")
+            : String(localized: "The photos will be removed from your PixelLoupe Catalog and moved to the Finder’s Trash.")
+        alert.addButton(withTitle: String(localized: "Move to Trash")).hasDestructiveAction = true
+        alert.addButton(withTitle: String(localized: "Cancel"))
         alert.beginSheetModal(for: window) { [weak self] response in
             guard response == .alertFirstButtonReturn else { return }
             self?.removeAskingAboutCopies(ids, trash: true)
@@ -805,18 +806,13 @@ final class CatalogWindowController: NSWindowController, NSWindowDelegate, NSToo
     static func removalAlert(for photos: [Photo]) -> NSAlert {
         let alert = NSAlert()
         if !photos.isEmpty, photos.allSatisfy(\.isVirtualCopy) {
-            alert.messageText = photos.count == 1 ? "Remove the selected Virtual Copy?" : "Remove the \(photos.count) selected Virtual Copies?"
-            alert.addButton(withTitle: "Remove from PixelLoupe")
-            alert.addButton(withTitle: "Cancel")
+            alert.messageText = String(localized: "Remove the \(photos.count) selected Virtual Copies?")
+            alert.addButton(withTitle: String(localized: "Remove from PixelLoupe"))
+            alert.addButton(withTitle: String(localized: "Cancel"))
             return alert
         }
-        if photos.count == 1 {
-            alert.messageText = "Remove Photo from PixelLoupe Catalog"
-            alert.informativeText = "This photo will be removed from your PixelLoupe Catalog. Select \"Delete from Disk\" to also move the selected photos on your computer to the Finder’s trash."
-        } else {
-            alert.messageText = "Remove \(photos.count) Photos from PixelLoupe Catalog"
-            alert.informativeText = "These \(photos.count) photos will be removed from your PixelLoupe Catalog. Select \"Delete from Disk\" to also move the selected photos on your computer to the Finder’s trash."
-        }
+        alert.messageText = String(localized: "Remove \(photos.count) Photos from PixelLoupe Catalog")
+        alert.informativeText = String(localized: "These \(photos.count) photos will be removed from your PixelLoupe Catalog. Select \"Delete from Disk\" to also move the selected photos on your computer to the Finder’s trash.")
         addRemovalButtons(to: alert)
         return alert
     }
@@ -831,12 +827,13 @@ final class CatalogWindowController: NSWindowController, NSWindowDelegate, NSToo
             return
         }
         let alert = NSAlert()
-        alert.messageText = copies.count == 1 ? "Also remove its virtual copy?" : "Also remove its \(copies.count) virtual copies?"
-        alert.informativeText = "Virtual copies share the photo's file. If you keep them, they stay in your catalog"
-            + (trash ? ", and the file stays on disk for them." : ".")
-        alert.addButton(withTitle: "Remove Copies Too")
-        alert.addButton(withTitle: "Keep Copies")
-        alert.addButton(withTitle: "Cancel")
+        alert.messageText = String(localized: "Also remove its \(copies.count) virtual copies?")
+        alert.informativeText = trash
+            ? String(localized: "Virtual copies share the photo's file. If you keep them, they stay in your catalog, and the file stays on disk for them.")
+            : String(localized: "Virtual copies share the photo's file. If you keep them, they stay in your catalog.")
+        alert.addButton(withTitle: String(localized: "Remove Copies Too"))
+        alert.addButton(withTitle: String(localized: "Keep Copies"))
+        alert.addButton(withTitle: String(localized: "Cancel"))
         alert.beginSheetModal(for: window) { [weak self] response in
             switch response {
             case .alertFirstButtonReturn: self?.remove(ids + copies.map(\.objectID), trash: trash)
@@ -847,9 +844,9 @@ final class CatalogWindowController: NSWindowController, NSWindowDelegate, NSToo
     }
 
     private static func addRemovalButtons(to alert: NSAlert) {
-        alert.addButton(withTitle: "Remove from PixelLoupe")
-        alert.addButton(withTitle: "Delete from Disk").hasDestructiveAction = true
-        alert.addButton(withTitle: "Cancel")
+        alert.addButton(withTitle: String(localized: "Remove from PixelLoupe"))
+        alert.addButton(withTitle: String(localized: "Delete from Disk")).hasDestructiveAction = true
+        alert.addButton(withTitle: String(localized: "Cancel"))
     }
 
     /// ⌘Delete: shows only the rejected photos in the catalog (or the folder being shown) and asks
@@ -867,8 +864,8 @@ final class CatalogWindowController: NSWindowController, NSWindowDelegate, NSToo
         let ids = ((try? store.viewContext.fetch(request)) ?? []).map(\.objectID)
         guard !ids.isEmpty else {
             let alert = NSAlert()
-            alert.messageText = "There are no rejected photos to delete."
-            alert.informativeText = "Mark photos as rejected with X."
+            alert.messageText = String(localized: "There are no rejected photos to delete.")
+            alert.informativeText = String(localized: "Mark photos as rejected with X.")
             alert.beginSheetModal(for: window)
             return
         }
@@ -879,18 +876,15 @@ final class CatalogWindowController: NSWindowController, NSWindowDelegate, NSToo
         state.filter = rejected
 
         let alert = NSAlert()
-        alert.messageText = ids.count == 1
-            ? "Delete the rejected master photo from disk, or just remove it from PixelLoupe?"
-            : "Delete the \(ids.count) rejected master photos from disk, or just remove them from PixelLoupe?"
-        alert.informativeText = (ids.count == 1 ? "1 photo" : "\(ids.count) photos")
-            + " will be removed from your PixelLoupe Catalog. Select \"Delete from Disk\" to also move the selected photos on your computer to the Finder’s trash."
+        alert.messageText = String(localized: "Delete the \(ids.count) rejected master photos from disk, or just remove them from PixelLoupe?")
+        alert.informativeText = String(localized: "\(ids.count) photos will be removed from your PixelLoupe Catalog. Select \"Delete from Disk\" to also move the selected photos on your computer to the Finder’s trash.")
         Self.addRemovalButtons(to: alert)
         alert.beginSheetModal(for: window) { [weak self] response in
             guard let self else { return }
             let removed: Set<NSManagedObjectID>
             switch response {
-            case .alertFirstButtonReturn: removed = remove(ids, trash: false, actionName: "Delete Rejected Photos")
-            case .alertSecondButtonReturn: removed = remove(ids, trash: true, actionName: "Delete Rejected Photos")
+            case .alertFirstButtonReturn: removed = remove(ids, trash: false, actionName: String(localized: "Delete Rejected Photos"))
+            case .alertSecondButtonReturn: removed = remove(ids, trash: true, actionName: String(localized: "Delete Rejected Photos"))
             default: removed = []
             }
             state.filter = previous.filter
@@ -909,7 +903,7 @@ final class CatalogWindowController: NSWindowController, NSWindowDelegate, NSToo
         if state.presentation == .compare || state.presentation == .survey { state.presentation = .grid }
         let failure = PhotoRemoval(store: store).remove(
             ids, trash: trash,
-            actionName: actionName ?? (ids.count == 1 ? "Remove Photo" : "Remove Photos")
+            actionName: actionName ?? (ids.count == 1 ? String(localized: "Remove Photo") : String(localized: "Remove Photos"))
         )
         let removed = removing.filter { (try? store.viewContext.existingObject(with: $0))?.isDeleted ?? true }
         // The photo after the last one removed (or before it, at the end).
@@ -923,10 +917,10 @@ final class CatalogWindowController: NSWindowController, NSWindowDelegate, NSToo
         if let failure, let window {
             let alert = NSAlert()
             alert.messageText = failure.fileNames.count == 1
-                ? "\(failure.fileNames[0]) couldn’t be moved to the Trash."
-                : "\(failure.fileNames.count) photos couldn’t be moved to the Trash."
-            alert.informativeText = "They’re still in the catalog. Check that the files aren’t locked and that you can write to their folders."
-                + (failure.fileNames.count > 1 ? "\n\n" + failure.fileNames.prefix(10).joined(separator: "\n") : "")
+                ? String(localized: "\(failure.fileNames[0]) couldn’t be moved to the Trash.")
+                : String(localized: "\(failure.fileNames.count) photos couldn’t be moved to the Trash.")
+            let note = String(localized: "They’re still in the catalog. Check that the files aren’t locked and that you can write to their folders.")
+            alert.informativeText = failure.fileNames.count > 1 ? note + "\n\n" + failure.fileNames.prefix(10).joined(separator: "\n") : note
             alert.beginSheetModal(for: window)
         }
         return Set(removed)
@@ -934,7 +928,7 @@ final class CatalogWindowController: NSWindowController, NSWindowDelegate, NSToo
 
     /// ⇧⌘R (Lightroom's Reset): clears all Develop settings of the selected photos. Undoable.
     @objc func revertToOriginal(_ sender: Any?) {
-        editing.edit(state.selectedPhotoIDs, actionName: "Revert to Original") { $0.adjustments = .default }
+        editing.edit(state.selectedPhotoIDs, actionName: String(localized: "Revert to Original")) { $0.adjustments = .default }
     }
 
     /// ⇧⌘C: copies the selected photo's settings (all but what belongs to that photo alone: crop,
@@ -948,7 +942,7 @@ final class CatalogWindowController: NSWindowController, NSWindowDelegate, NSToo
     /// ⇧⌘V: applies the copied settings or preset to every selected photo, as one undoable step.
     @objc func pasteSettings(_ sender: Any?) {
         guard let content = SettingsClipboard.content else { return }
-        changeDevelopSettings(state.selectedPhotoIDs, actionName: "Paste Settings", historyName: content.title) { photo, before in
+        changeDevelopSettings(state.selectedPhotoIDs, actionName: String(localized: "Paste Settings"), historyName: content.title) { photo, before in
             SettingsClipboard.applied(content, to: before, isRaw: SupportedImageTypes.isRaw(photo.fileURL),
                                       cameraModel: photo.cameraModel, iso: photo.iso > 0 ? Double(photo.iso) : nil)
         }
@@ -1099,7 +1093,7 @@ final class CatalogWindowController: NSWindowController, NSWindowDelegate, NSToo
         }
         let controller = ImportWindowController(
             service: ImportService(store: store), catalogURL: store.packageURL, info: store.info, source: source)
-        controller.window?.title = "Import Photos into “\(store.info.name)”"
+        controller.window?.title = String(localized: "Import Photos into “\(store.info.name)”")
         controller.onImport = { [weak self] candidates, transfer, destination, extras, card in
             self?.runImport(candidates, transfer: transfer, destination: destination, extras: extras, eject: card)
         }
@@ -1156,10 +1150,10 @@ final class CatalogWindowController: NSWindowController, NSWindowDelegate, NSToo
 
     /// "Imported 34 photos · 6 already in the catalog", for the pill over the photos.
     static func importMessage(for summary: ImportSummary) -> String {
-        var parts = [summary.imported == 1 ? "Imported 1 photo" : "Imported \(summary.imported) photos"]
-        if summary.skippedDuplicates > 0 { parts.append("\(summary.skippedDuplicates) already in the catalog") }
-        if summary.skippedRejected > 0 { parts.append("\(summary.skippedRejected) rejected left out") }
-        if !summary.failures.isEmpty { parts.append("\(summary.failures.count) failed") }
+        var parts = [String(localized: "Imported \(summary.imported) photos")]
+        if summary.skippedDuplicates > 0 { parts.append(String(localized: "\(summary.skippedDuplicates) already in the catalog")) }
+        if summary.skippedRejected > 0 { parts.append(String(localized: "\(summary.skippedRejected) rejected left out")) }
+        if !summary.failures.isEmpty { parts.append(String(localized: "\(summary.failures.count) failed")) }
         return parts.joined(separator: " · ")
     }
 
@@ -1167,7 +1161,7 @@ final class CatalogWindowController: NSWindowController, NSWindowDelegate, NSToo
         let request = Photo.fetchRequest()
         request.predicate = NSPredicate(format: "importID == %@", importID as CVarArg)
         let count = (try? store.viewContext.count(for: request)) ?? 0
-        announce("Import stopped · \(count == 1 ? "1 photo" : "\(count) photos") imported")
+        announce(String(localized: "Import stopped · \(count) photos imported"))
     }
 
     private func announce(_ message: String) {
@@ -1218,7 +1212,7 @@ final class CatalogWindowController: NSWindowController, NSWindowDelegate, NSToo
             return !state.selectedPhotoIDs.isEmpty
         case #selector(newCollection(_:)):
             // ⌘N makes a snapshot in Develop and a collection elsewhere.
-            (item as? NSMenuItem)?.title = state.mode == .develop ? "New Snapshot" : "New Collection…"
+            (item as? NSMenuItem)?.title = state.mode == .develop ? String(localized: "New Snapshot") : String(localized: "New Collection…")
             return window?.attachedSheet == nil
         case #selector(newSmartCollection(_:)), #selector(newCollectionSet(_:)):
             return window?.attachedSheet == nil
@@ -1226,7 +1220,7 @@ final class CatalogWindowController: NSWindowController, NSWindowDelegate, NSToo
             // Shown with B in the menu; disabled while typing so the key reaches the text field.
             let typing = (window?.firstResponder as? NSText)?.isEditable ?? false
             let target = targetCollectionName
-            (item as? NSMenuItem)?.title = target.map { "Add to Target Collection (\($0))" } ?? "Add to Target Collection"
+            (item as? NSMenuItem)?.title = target.map { String(localized: "Add to Target Collection (\($0))") } ?? String(localized: "Add to Target Collection")
             return !typing && target != nil && !state.selectedPhotoIDs.isEmpty
         case #selector(removeFromCollection(_:)):
             return isShowingCollection && !state.selectedPhotoIDs.isEmpty
@@ -1266,17 +1260,17 @@ final class CatalogWindowController: NSWindowController, NSWindowDelegate, NSToo
         case #selector(openInOtherApplication(_:)):
             return canEditIn(.otherApplication)
         case #selector(toggleFilmstrip(_:)):
-            (item as? NSMenuItem)?.title = state.isFilmstripVisible ? "Hide Filmstrip" : "Show Filmstrip"
+            (item as? NSMenuItem)?.title = state.isFilmstripVisible ? String(localized: "Hide Filmstrip") : String(localized: "Show Filmstrip")
             return true
         case #selector(toggleFilterBar(_:)):
             // Shown with \ in Library (Develop's Before Only has it there); disabled while typing so
             // the key reaches the text field.
             let typing = (window?.firstResponder as? NSText)?.isEditable ?? false
-            (item as? NSMenuItem)?.title = state.isFilterBarVisible ? "Hide Filter Bar" : "Show Filter Bar"
+            (item as? NSMenuItem)?.title = state.isFilterBarVisible ? String(localized: "Hide Filter Bar") : String(localized: "Show Filter Bar")
             (item as? NSMenuItem)?.keyEquivalent = state.mode.showsLibraryInspector ? "\\" : ""
             return !typing && state.mode.showsLibraryInspector
         case #selector(toggleLoupe(_:)):
-            (item as? NSMenuItem)?.title = state.isLoupeVisible && state.mode == .develop ? "Hide Loupe" : "Show Loupe"
+            (item as? NSMenuItem)?.title = state.isLoupeVisible && state.mode == .develop ? String(localized: "Hide Loupe") : String(localized: "Show Loupe")
             return true
         case #selector(enlargePhoto(_:)):
             return state.mode == .library && !state.selectedPhotoIDs.isEmpty
@@ -1310,7 +1304,7 @@ final class CatalogWindowController: NSWindowController, NSWindowDelegate, NSToo
             // Shown with J in the menu; disabled while typing so the key reaches the text field.
             let typing = (window?.firstResponder as? NSText)?.isEditable ?? false
             (item as? NSMenuItem)?.title = state.mode == .develop && rootViewController.main.develop.isShowingClipping
-                ? "Hide Clipping" : "Show Clipping"
+                ? String(localized: "Hide Clipping") : String(localized: "Show Clipping")
             return !typing && state.mode == .develop
         case #selector(maskingTool(_:)):
             let typing = (window?.firstResponder as? NSText)?.isEditable ?? false
@@ -1345,13 +1339,13 @@ final class CatalogWindowController: NSWindowController, NSWindowDelegate, NSToo
             return !typing && state.mode == .develop && state.developTool == .adjust
         case #selector(compare(_:)):
             // Shown with C in the menu; disabled while typing so the key reaches the text field.
-            (item as? NSMenuItem)?.title = state.presentation == .compare ? "Exit Compare" : "Compare"
+            (item as? NSMenuItem)?.title = state.presentation == .compare ? String(localized: "Exit Compare") : String(localized: "Compare")
             let typing = (window?.firstResponder as? NSText)?.isEditable ?? false
             return !typing && (state.presentation == .compare
                 || ComparePair.make(selection: state.selectedPhotoIDs, order: state.photoOrder) != nil)
         case #selector(survey(_:)):
             // Shown with N in the menu; disabled while typing so the key reaches the text field.
-            (item as? NSMenuItem)?.title = state.presentation == .survey ? "Exit Survey" : "Survey"
+            (item as? NSMenuItem)?.title = state.presentation == .survey ? String(localized: "Exit Survey") : String(localized: "Survey")
             let typing = (window?.firstResponder as? NSText)?.isEditable ?? false
             return !typing && (state.presentation == .survey || !state.selectedPhotoIDs.isEmpty)
         case #selector(removePhoto(_:)), #selector(removeSelectedPhotos(_:)), #selector(removeAndTrashPhotos(_:)),
@@ -1367,8 +1361,8 @@ final class CatalogWindowController: NSWindowController, NSWindowDelegate, NSToo
         case #selector(copySettings(_:)):
             return state.selectedPhotoIDs.count >= 1
         case #selector(pasteSettings(_:)):
-            if let content = SettingsClipboard.content { (item as? NSMenuItem)?.title = "Paste Settings (\(content.title))" }
-            else { (item as? NSMenuItem)?.title = "Paste Settings" }
+            if let content = SettingsClipboard.content { (item as? NSMenuItem)?.title = String(localized: "Paste Settings (\(content.title))") }
+            else { (item as? NSMenuItem)?.title = String(localized: "Paste Settings") }
             return SettingsClipboard.content != nil && !state.selectedPhotoIDs.isEmpty
         case #selector(revertToOriginal(_:)):
             return editing.photos(state.selectedPhotoIDs).contains { $0.adjustmentsData != nil }
@@ -1383,7 +1377,7 @@ final class CatalogWindowController: NSWindowController, NSWindowDelegate, NSToo
             let typing = (window?.firstResponder as? NSText)?.isEditable ?? false
             if item.action == #selector(toggleStack(_:)) {
                 let stacks = Set(editing.photos(state.selectedPhotoIDs).compactMap(\.stack))
-                (item as? NSMenuItem)?.title = !stacks.isEmpty && stacks.allSatisfy({ !$0.isCollapsed }) ? "Collapse Stack" : "Expand Stack"
+                (item as? NSMenuItem)?.title = !stacks.isEmpty && stacks.allSatisfy({ !$0.isCollapsed }) ? String(localized: "Collapse Stack") : String(localized: "Expand Stack")
             }
             return !typing && stacksInSelection
         case #selector(createVirtualCopy(_:)):
@@ -1422,7 +1416,7 @@ final class CatalogWindowController: NSWindowController, NSWindowDelegate, NSToo
         switch itemIdentifier {
         case Self.modeItem:
             let item = NSToolbarItem(itemIdentifier: itemIdentifier)
-            item.label = "Module"
+            item.label = String(localized: "Module")
             let picker = NSHostingView(rootView: ModePicker(selection: modeSelection))
             picker.setAccessibilityIdentifier("modeControl")
             item.view = picker
@@ -1434,8 +1428,8 @@ final class CatalogWindowController: NSWindowController, NSWindowDelegate, NSToo
             )
         case Self.loupeItem:
             let item = NSToolbarItem(itemIdentifier: itemIdentifier)
-            item.label = "Loupe"
-            item.toolTip = "Loupe — hold ` and click to place it"
+            item.label = String(localized: "Loupe")
+            item.toolTip = String(localized: "Loupe — hold ` and click to place it")
             loupeButton.image = NSImage(systemSymbolName: "loupe", accessibilityDescription: "Loupe")
                 ?? NSImage(systemSymbolName: "magnifyingglass.circle", accessibilityDescription: "Loupe")
             loupeButton.setButtonType(.pushOnPushOff)
@@ -1449,8 +1443,8 @@ final class CatalogWindowController: NSWindowController, NSWindowDelegate, NSToo
             return item
         case Self.inspectorItem:
             let item = NSToolbarItem(itemIdentifier: itemIdentifier)
-            item.label = "Right Sidebar"
-            item.toolTip = "Show or hide the right sidebar (Tab hides both sidebars)"
+            item.label = String(localized: "Right Sidebar")
+            item.toolTip = String(localized: "Show or hide the right sidebar (Tab hides both sidebars)")
             inspectorButton.image = NSImage(systemSymbolName: "sidebar.right", accessibilityDescription: "Right sidebar")
             inspectorButton.setButtonType(.momentaryPushIn)
             inspectorButton.bezelStyle = .toolbar
@@ -1463,8 +1457,8 @@ final class CatalogWindowController: NSWindowController, NSWindowDelegate, NSToo
             return item
         case Self.displayItem:
             let item = NSMenuToolbarItem(itemIdentifier: itemIdentifier)
-            item.label = "Secondary Display"
-            item.toolTip = "Secondary Window (⌘F11)"
+            item.label = String(localized: "Secondary Display")
+            item.toolTip = String(localized: "Secondary Window (⌘F11)")
             item.image = NSImage(systemSymbolName: "display.2", accessibilityDescription: "Secondary Display")
             item.menu = SecondaryDisplayMenu.make(header: true)
             item.showsIndicator = true
@@ -1473,8 +1467,8 @@ final class CatalogWindowController: NSWindowController, NSWindowDelegate, NSToo
             return item
         case Self.importItem:
             let item = NSToolbarItem(itemIdentifier: itemIdentifier)
-            item.label = "Import"
-            item.toolTip = "Import Photos (⇧⌘I)"
+            item.label = String(localized: "Import")
+            item.toolTip = String(localized: "Import Photos (⇧⌘I)")
             item.image = NSImage(systemSymbolName: "square.and.arrow.down", accessibilityDescription: "Import")
             item.target = self
             item.action = #selector(importPhotos(_:))

@@ -7,7 +7,7 @@ import Foundation
 /// stores it); a region named with a person keyword points at that keyword, which is marked as a
 /// person. The People view that would use them isn't part of PixelLoupe yet.
 nonisolated final class LightroomFacesPhase: LightroomImportPhase {
-    let title = "Importing face regions"
+    let title = String(localized: "Importing face regions")
 
     private static let batchSize = 1_000
 
@@ -88,7 +88,7 @@ nonisolated final class LightroomFacesPhase: LightroomImportPhase {
     }
 
     func finish(_ context: LightroomImportContext) async throws {
-        if regions > 0 { context.report.addImported("Face regions", count: regions) }
-        if people.count > 0 { context.report.addImported("People", count: people.count) }
+        if regions > 0 { context.report.addImported(String(localized: "Face regions"), count: regions) }
+        if people.count > 0 { context.report.addImported(String(localized: "People"), count: people.count) }
     }
 }

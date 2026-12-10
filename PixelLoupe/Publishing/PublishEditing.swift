@@ -16,7 +16,7 @@ struct PublishEditing {
         let photos = photos(ids)
         guard !photos.isEmpty else { return }
         service.add(photos)
-        context.undoManager?.setActionName("Add to \(service.displayName)")
+        context.undoManager?.setActionName(String(localized: "Add to \(service.displayName)"))
         store.save()
     }
 
@@ -36,7 +36,7 @@ struct PublishEditing {
         let photos = photos(ids).filter { service.entry(for: $0) != nil }
         guard !photos.isEmpty else { return }
         service.remove(photos)
-        context.undoManager?.setActionName("Remove from \(service.displayName)")
+        context.undoManager?.setActionName(String(localized: "Remove from \(service.displayName)"))
         store.save()
     }
 
@@ -47,7 +47,7 @@ struct PublishEditing {
         let photos = photos(ids)
         guard !photos.isEmpty else { return }
         album.add(photos)
-        context.undoManager?.setActionName("Add to \(album.name)")
+        context.undoManager?.setActionName(String(localized: "Add to \(album.name)"))
         store.save()
     }
 
@@ -55,7 +55,7 @@ struct PublishEditing {
     func remove(_ ids: [NSManagedObjectID], fromAlbum albumID: UUID) {
         guard let album = PublishAlbum.with(id: albumID, in: context) else { return }
         album.remove(photos(ids))
-        context.undoManager?.setActionName("Remove from \(album.name)")
+        context.undoManager?.setActionName(String(localized: "Remove from \(album.name)"))
         store.save()
     }
 
@@ -76,7 +76,7 @@ struct PublishEditing {
         if let rules { album.rules = rules }
         album.importWarning = importWarning
         album.add(photos(ids))
-        context.undoManager?.setActionName(kind == .smart ? "Create Smart Album" : "Create Album")
+        context.undoManager?.setActionName(kind == .smart ? String(localized: "Create Smart Album") : String(localized: "Create Album"))
         store.save()
         return album
     }
@@ -89,7 +89,7 @@ struct PublishEditing {
             album.rules = rules
             album.importWarning = nil
         }
-        context.undoManager?.setActionName(album.kind == .smart ? "Edit Smart Album" : "Edit Album")
+        context.undoManager?.setActionName(album.kind == .smart ? String(localized: "Edit Smart Album") : String(localized: "Edit Album"))
         store.save()
     }
 
@@ -97,14 +97,14 @@ struct PublishEditing {
         let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !name.isEmpty, let album = PublishAlbum.with(id: id, in: context), album.name != name else { return }
         album.name = name
-        context.undoManager?.setActionName("Rename Album")
+        context.undoManager?.setActionName(String(localized: "Rename Album"))
         store.save()
     }
 
     func deleteAlbum(_ id: UUID) {
         guard let album = PublishAlbum.with(id: id, in: context) else { return }
         album.delete()
-        context.undoManager?.setActionName("Delete Album")
+        context.undoManager?.setActionName(String(localized: "Delete Album"))
         store.save()
     }
 }

@@ -24,18 +24,18 @@ final class PublishingManagerWindowController: NSWindowController, NSWindowDeleg
 
     let serviceList = NSTableView()
     let addButton = NSPopUpButton(frame: .zero, pullsDown: true)
-    let removeButton = NSButton(title: "Remove", target: nil, action: nil)
-    let saveButton = NSButton(title: "Save", target: nil, action: nil)
+    let removeButton = NSButton(title: String(localized: "Remove"), target: nil, action: nil)
+    let saveButton = NSButton(title: String(localized: "Save"), target: nil, action: nil)
     private let settingsScroll = NSScrollView()
-    private let emptyLabel = FormLayout.secondaryLabel("Click Add to set up a publish service.")
+    private let emptyLabel = FormLayout.secondaryLabel(String(localized: "Click Add to set up a publish service."))
 
     /// The selected service's form, rebuilt when the selection changes.
     private(set) var form: ExportSettingsForm?
     let descriptionField = NSTextField()
     let accountLabel = NSTextField(labelWithString: "")
-    let authorizeButton = NSButton(title: "Authorize", target: nil, action: nil)
-    let changeAccountButton = NSButton(title: "Change Account", target: nil, action: nil)
-    let removeAuthorizationButton = NSButton(title: "Remove Authorization", target: nil, action: nil)
+    let authorizeButton = NSButton(title: String(localized: "Authorize"), target: nil, action: nil)
+    let changeAccountButton = NSButton(title: String(localized: "Change Account"), target: nil, action: nil)
+    let removeAuthorizationButton = NSButton(title: String(localized: "Remove Authorization"), target: nil, action: nil)
     /// Signs in to Flickr over the window (`anotherAccount` without flickr.com's cookies). Replaced in tests.
     lazy var signIn: (NSWindow, _ anotherAccount: Bool) async throws -> FlickrCredentials = { window, anotherAccount in
         try await FlickrSignIn(window: window).signIn(anotherAccount: anotherAccount)
@@ -46,12 +46,12 @@ final class PublishingManagerWindowController: NSWindowController, NSWindowDeleg
     var canSignIn = Secrets.hasFlickr
     let titleSourcePopUp = NSPopUpButton()
     let titleUpdatePopUp = NSPopUpButton()
-    let publicRadio = NSButton(radioButtonWithTitle: "Public", target: nil, action: nil)
-    let privateRadio = NSButton(radioButtonWithTitle: "Private", target: nil, action: nil)
-    let familyCheckbox = NSButton(checkboxWithTitle: "Family", target: nil, action: nil)
-    let friendsCheckbox = NSButton(checkboxWithTitle: "Friends", target: nil, action: nil)
+    let publicRadio = NSButton(radioButtonWithTitle: String(localized: "Public"), target: nil, action: nil)
+    let privateRadio = NSButton(radioButtonWithTitle: String(localized: "Private"), target: nil, action: nil)
+    let familyCheckbox = NSButton(checkboxWithTitle: String(localized: "Family"), target: nil, action: nil)
+    let friendsCheckbox = NSButton(checkboxWithTitle: String(localized: "Friends"), target: nil, action: nil)
     let safetyPopUp = NSPopUpButton()
-    let hiddenCheckbox = NSButton(checkboxWithTitle: "Hide from public site areas", target: nil, action: nil)
+    let hiddenCheckbox = NSButton(checkboxWithTitle: String(localized: "Hide from public site areas"), target: nil, action: nil)
     let contentTypePopUp = NSPopUpButton()
 
     var selectedIndex: Int? {
@@ -66,7 +66,7 @@ final class PublishingManagerWindowController: NSWindowController, NSWindowDeleg
             contentRect: NSRect(x: 0, y: 0, width: 920, height: 780),
             styleMask: [.titled, .closable, .resizable], backing: .buffered, defer: true
         )
-        window.title = "Publishing Manager"
+        window.title = String(localized: "Publishing Manager")
         window.contentMinSize = NSSize(width: 820, height: 560)
         window.setAccessibilityIdentifier("publishingManager")
         super.init(window: window)
@@ -114,14 +114,12 @@ final class PublishingManagerWindowController: NSWindowController, NSWindowDeleg
         let alert = NSAlert()
         let count = drafts.reduce(0) { $0 + $1.publishedCount }
         alert.messageText = drafts.count == 1
-            ? "Re-publish the photos already published to “\(drafts[0].displayName)”?"
-            : "Re-publish the photos already published to these services?"
-        alert.informativeText = "The new settings change how photos are published. Re-Publish All marks "
-            + (count == 1 ? "the published photo" : "all \(count.formatted()) published photos")
-            + " as modified, so the next Publish sends them again. Leave As Is uses the new settings only for photos published from now on."
-        alert.addButton(withTitle: "Re-Publish All")
-        alert.addButton(withTitle: "Leave As Is")
-        alert.addButton(withTitle: "Cancel")
+            ? String(localized: "Re-publish the photos already published to “\(drafts[0].displayName)”?")
+            : String(localized: "Re-publish the photos already published to these services?")
+        alert.informativeText = String(localized: "The new settings change how photos are published. Re-Publish All marks all \(count) published photos as modified, so the next Publish sends them again. Leave As Is uses the new settings only for photos published from now on.")
+        alert.addButton(withTitle: String(localized: "Re-Publish All"))
+        alert.addButton(withTitle: String(localized: "Leave As Is"))
+        alert.addButton(withTitle: String(localized: "Cancel"))
         alert.beginSheetModal(for: window) { response in
             switch response {
             case .alertFirstButtonReturn: answer(Set(drafts.map(\.id)))
@@ -156,13 +154,12 @@ final class PublishingManagerWindowController: NSWindowController, NSWindowDeleg
         let draft = model.drafts[index]
         guard draft.isSaved, let window else { return remove(at: index) }
         let alert = NSAlert()
-        alert.messageText = "Remove the publish service “\(draft.displayName)”?"
+        alert.messageText = String(localized: "Remove the publish service “\(draft.displayName)”?")
         alert.informativeText = draft.publishedCount == 0
-            ? "It’s removed when you click Save."
-            : "PixelLoupe stops keeping track of its \(draft.publishedCount.formatted()) published "
-                + (draft.publishedCount == 1 ? "photo" : "photos") + ". Nothing is removed from \(draft.kind.title). It’s removed when you click Save."
-        alert.addButton(withTitle: "Remove").hasDestructiveAction = true
-        alert.addButton(withTitle: "Cancel")
+            ? String(localized: "It’s removed when you click Save.")
+            : String(localized: "PixelLoupe stops keeping track of its \(draft.publishedCount) published photos. Nothing is removed from \(draft.kind.title). It’s removed when you click Save.")
+        alert.addButton(withTitle: String(localized: "Remove")).hasDestructiveAction = true
+        alert.addButton(withTitle: String(localized: "Cancel"))
         alert.beginSheetModal(for: window) { [weak self] response in
             if response == .alertFirstButtonReturn { self?.remove(at: index) }
         }
@@ -248,17 +245,17 @@ final class PublishingManagerWindowController: NSWindowController, NSWindowDeleg
         self.form = form
 
         let key = Self.sectionStateKey
-        var sections = [section("Publish Service", publishServiceSection())]
+        var sections = [section(String(localized: "Publish Service"), publishServiceSection())]
         switch draft.kind {
         case .hardDrive:
             sections.append(form.section(.publishLocation, stateKey: key))
         case .flickr:
-            sections.append(section("Flickr Account", accountSection()))
-            sections.append(section("Flickr Title", titleSection()))
+            sections.append(section(String(localized: "Flickr Account"), accountSection()))
+            sections.append(section(String(localized: "Flickr Title"), titleSection()))
         }
         sections += [.fileNaming, .video, .fileSettings, .imageSizing, .outputSharpening, .metadata, .watermarking]
             .map { form.section($0, stateKey: key) }
-        if draft.kind == .flickr { sections.append(section("Privacy and Safety", privacySection())) }
+        if draft.kind == .flickr { sections.append(section(String(localized: "Privacy and Safety"), privacySection())) }
 
         let stack = NSStackView(views: sections)
         stack.orientation = .vertical
@@ -301,14 +298,14 @@ final class PublishingManagerWindowController: NSWindowController, NSWindowDeleg
     }
 
     private func publishServiceSection() -> NSView {
-        descriptionField.placeholderString = "Shown in the Library’s sidebar"
+        descriptionField.placeholderString = String(localized: "Shown in the Library’s sidebar")
         descriptionField.target = self
         descriptionField.action = #selector(controlChanged(_:))
         descriptionField.delegate = self
         descriptionField.cell?.sendsActionOnEndEditing = true
         descriptionField.setAccessibilityIdentifier("publishServiceDescription")
         descriptionField.widthAnchor.constraint(greaterThanOrEqualToConstant: 320).isActive = true
-        return FormLayout.grid([[FormLayout.label("Description:"), descriptionField]])
+        return FormLayout.grid([[FormLayout.label(String(localized: "Description:")), descriptionField]])
     }
 
     private func accountSection() -> NSView {
@@ -330,18 +327,18 @@ final class PublishingManagerWindowController: NSWindowController, NSWindowDeleg
         let waiting = signingIn == draft.id
         let signedIn = draft.accountName != nil
         accountLabel.stringValue = if waiting {
-            "Waiting for you to sign in on flickr.com…"
+            String(localized: "Waiting for you to sign in on flickr.com…")
         } else if let account = draft.accountName {
-            "Authorized as \(account)"
+            String(localized: "Authorized as \(account)")
         } else if canSignIn {
-            "Not signed in. Authorize opens flickr.com, where you sign in and allow PixelLoupe to publish."
+            String(localized: "Not signed in. Authorize opens flickr.com, where you sign in and allow PixelLoupe to publish.")
         } else {
             FlickrError.notConfigured.errorDescription ?? ""
         }
         authorizeButton.isEnabled = canSignIn && !signedIn && signingIn == nil
         changeAccountButton.isEnabled = canSignIn && signedIn && signingIn == nil && model.canChangeAccount(at: index)
         changeAccountButton.toolTip = model.canChangeAccount(at: index) ? nil
-            : "Photos are already published to this account. Add another Flickr service to publish to another account."
+            : String(localized: "Photos are already published to this account. Add another Flickr service to publish to another account.")
         removeAuthorizationButton.isEnabled = signedIn && signingIn == nil
     }
 
@@ -388,8 +385,8 @@ final class PublishingManagerWindowController: NSWindowController, NSWindowDeleg
         popUp(titleSourcePopUp, PublishSettings.TitleSource.allCases.map(\.title))
         popUp(titleUpdatePopUp, PublishSettings.TitleUpdate.allCases.map(\.title))
         return FormLayout.grid([
-            [FormLayout.label("Set Title Using:"), FormLayout.row([titleSourcePopUp, FormLayout.secondaryLabel("If empty, Filename will be used.")])],
-            [FormLayout.label("When Updating Photos:"), titleUpdatePopUp],
+            [FormLayout.label(String(localized: "Set Title Using:")), FormLayout.row([titleSourcePopUp, FormLayout.secondaryLabel(String(localized: "If empty, Filename will be used."))])],
+            [FormLayout.label(String(localized: "When Updating Photos:")), titleUpdatePopUp],
         ])
     }
 
@@ -401,11 +398,11 @@ final class PublishingManagerWindowController: NSWindowController, NSWindowDeleg
         popUp(safetyPopUp, PublishSettings.Safety.allCases.map(\.title))
         popUp(contentTypePopUp, PublishSettings.ContentType.allCases.map(\.title))
         return FormLayout.grid([
-            [FormLayout.label("Privacy:"), FormLayout.row([privateRadio, familyCheckbox, friendsCheckbox])],
+            [FormLayout.label(String(localized: "Privacy:")), FormLayout.row([privateRadio, familyCheckbox, friendsCheckbox])],
             [NSGridCell.emptyContentView, publicRadio],
-            [FormLayout.label("Safety:"), safetyPopUp],
+            [FormLayout.label(String(localized: "Safety:")), safetyPopUp],
             [NSGridCell.emptyContentView, hiddenCheckbox],
-            [FormLayout.label("Type:"), contentTypePopUp],
+            [FormLayout.label(String(localized: "Type:")), contentTypePopUp],
         ])
     }
 
@@ -420,8 +417,8 @@ final class PublishingManagerWindowController: NSWindowController, NSWindowDeleg
 
     private func buildContent() {
         guard let contentView = window?.contentView else { return }
-        let servicesLabel = FormLayout.secondaryLabel("Publish Services:")
-        let settingsLabel = FormLayout.secondaryLabel("Settings:")
+        let servicesLabel = FormLayout.secondaryLabel(String(localized: "Publish Services:"))
+        let settingsLabel = FormLayout.secondaryLabel(String(localized: "Settings:"))
 
         let column = NSTableColumn(identifier: .init("Service"))
         serviceList.addTableColumn(column)
@@ -436,7 +433,7 @@ final class PublishingManagerWindowController: NSWindowController, NSWindowDeleg
         listScroll.hasVerticalScroller = true
         listScroll.borderType = .bezelBorder
 
-        addButton.addItem(withTitle: "Add")
+        addButton.addItem(withTitle: String(localized: "Add"))
         for kind in PublishService.Kind.allCases {
             let item = NSMenuItem(title: kind.title, action: #selector(addChosen(_:)), keyEquivalent: "")
             item.target = self
@@ -455,7 +452,7 @@ final class PublishingManagerWindowController: NSWindowController, NSWindowDeleg
         settingsScroll.contentView = FlippedClipView()
         settingsScroll.drawsBackground = false
 
-        let cancelButton = NSButton(title: "Cancel", target: self, action: #selector(cancel(_:)))
+        let cancelButton = NSButton(title: String(localized: "Cancel"), target: self, action: #selector(cancel(_:)))
         cancelButton.keyEquivalent = "\u{1b}"
         saveButton.target = self
         saveButton.action = #selector(save(_:))
@@ -536,11 +533,11 @@ private final class ServiceCell: NSTableCellView {
         icon.image = NSImage(systemSymbolName: draft.kind.symbolName, accessibilityDescription: draft.kind.title)
         name.stringValue = draft.displayName
         detail.stringValue = if !draft.isSaved {
-            "(not saved)"
+            String(localized: "(not saved)")
         } else {
             switch draft.kind {
             case .hardDrive: (draft.settings.export.folderPath as NSString).abbreviatingWithTildeInPath
-            case .flickr: draft.accountName ?? "(not signed in)"
+            case .flickr: draft.accountName ?? String(localized: "(not signed in)")
             }
         }
         setAccessibilityLabel("\(draft.displayName), \(detail.stringValue)")

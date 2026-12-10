@@ -65,7 +65,7 @@ struct MetadataPresetEditor: View {
                 }
                 Button("Cancel", role: .cancel) { close() }
                     .keyboardShortcut(.cancelAction)
-                Button(model.isNew ? "Create" : "Save") {
+                Button(model.isNew ? String(localized: "Create") : String(localized: "Save")) {
                     lastSaved = model.save()
                     close()
                 }
@@ -110,7 +110,7 @@ struct MetadataPresetEditor: View {
                         .frame(width: 12)
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel(isExpanded ? "Collapse \(section.title)" : "Expand \(section.title)")
+                .accessibilityLabel(isExpanded ? String(localized: "Collapse \(section.title)") : String(localized: "Expand \(section.title)"))
                 Toggle(sources: ids.map { id in checkedBinding(id) }, isOn: \.self) {
                     Text(section.title).bold()
                 }
@@ -146,7 +146,7 @@ struct MetadataPresetEditor: View {
         case .choice(let options):
             Picker(label, selection: text) {
                 ForEach(options, id: \.self) { option in
-                    Text(option.isEmpty ? "Unset" : option).tag(option)
+                    Text(option.isEmpty ? String(localized: "Unset") : option).tag(option)
                 }
                 if !options.contains(model.value(id)) { Text("").tag(model.value(id)) }
             }

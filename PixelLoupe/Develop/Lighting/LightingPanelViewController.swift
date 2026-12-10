@@ -21,7 +21,7 @@ final class LightingPanelViewController: NSViewController {
         stack.orientation = .vertical
         stack.alignment = .leading
         stack.spacing = 0
-        let title = NSTextField(labelWithString: "LIGHTING")
+        let title = NSTextField(labelWithString: String(localized: "LIGHTING"))
         title.font = .systemFont(ofSize: 13, weight: .semibold)
         title.textColor = .secondaryLabelColor
         // Where the other panels' headings are.

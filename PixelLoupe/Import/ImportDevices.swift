@@ -51,9 +51,9 @@ final class ImportDevices: NSObject {
 
         var errorDescription: String? {
             switch self {
-            case .locked(let kind): "Unlock the \(kind) and choose Trust on it to see its photos."
-            case .disconnected: "The device was disconnected."
-            case .downloadFailed(let name): "\(name) couldn't be downloaded."
+            case .locked(let kind): String(localized: "Unlock the \(kind) and choose Trust on it to see its photos.")
+            case .disconnected: String(localized: "The device was disconnected.")
+            case .downloadFailed(let name): String(localized: "\(name) couldn't be downloaded.")
             }
         }
     }
@@ -198,7 +198,7 @@ final class CameraImportDevice: NSObject, ImportDevice {
         switch symbol {
         case "iphone": "iPhone"
         case "ipad": "iPad"
-        default: "Camera"
+        default: String(localized: "Camera")
         }
     }
 

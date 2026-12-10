@@ -10,9 +10,9 @@ nonisolated struct ImportSelection: Sendable {
 
         var title: String {
             switch self {
-            case .captureTime: "Capture Time"
-            case .fileName: "File Name"
-            case .fileType: "File Type"
+            case .captureTime: String(localized: "Capture Time")
+            case .fileName: String(localized: "File Name")
+            case .fileType: String(localized: "File Type")
             }
         }
     }
@@ -27,9 +27,9 @@ nonisolated struct ImportSelection: Sendable {
 
         var title: String {
             switch self {
-            case .all: "All Photos"
-            case .new: "New Photos"
-            case .destinationFolders: "Destination Folders"
+            case .all: String(localized: "All Photos")
+            case .new: String(localized: "New Photos")
+            case .destinationFolders: String(localized: "Destination Folders")
             }
         }
     }
@@ -135,12 +135,16 @@ nonisolated struct ImportSelection: Sendable {
         var isCheckable: Bool
         /// "In Library" or "Rejected", in place of the file's number.
         var badge: String?
+
+        /// The badges' text, which the grid's cells compare against to word their tooltips.
+        static let inLibraryBadge = String(localized: "In Library")
+        static let rejectedBadge = String(localized: "Rejected")
     }
 
     func check(_ index: Int) -> Check {
         Check(
             isChecked: checked[index], isCheckable: isCheckable(index),
-            badge: isDuplicate(index) ? "In Library" : isRejected(index) ? "Rejected" : nil)
+            badge: isDuplicate(index) ? Check.inLibraryBadge : isRejected(index) ? Check.rejectedBadge : nil)
     }
 
     /// Whether a file starts out checked: new, and not left out.

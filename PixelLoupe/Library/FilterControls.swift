@@ -19,8 +19,8 @@ final class RatingFilterControl: NSStackView {
         }
         comparisonPopUp.target = self
         comparisonPopUp.action = #selector(comparisonChanged(_:))
-        comparisonPopUp.toolTip = "Rating comparison"
-        comparisonPopUp.setAccessibilityLabel("Rating comparison")
+        comparisonPopUp.toolTip = String(localized: "Rating comparison")
+        comparisonPopUp.setAccessibilityLabel(String(localized: "Rating comparison"))
 
         for (index, button) in starButtons.enumerated() {
             button.isBordered = false
@@ -29,7 +29,7 @@ final class RatingFilterControl: NSStackView {
             button.tag = index + 1
             button.target = self
             button.action = #selector(starClicked(_:))
-            button.toolTip = "Filter by \(index + 1) star\(index == 0 ? "" : "s"); click again to clear"
+            button.toolTip = String(localized: "Filter by \(index + 1) stars; click again to clear")
             button.setAccessibilityIdentifier("\(identifierPrefix)ratingFilter\(index + 1)")
         }
         let stars = NSStackView(views: starButtons)
@@ -52,9 +52,9 @@ final class RatingFilterControl: NSStackView {
         let rating = filter.attributes.rating ?? 0
         for button in starButtons {
             let filled = button.tag <= rating
-            button.image = NSImage(systemSymbolName: filled ? "star.fill" : "star", accessibilityDescription: "\(button.tag) stars")
+            button.image = NSImage(systemSymbolName: filled ? "star.fill" : "star", accessibilityDescription: String(localized: "\(button.tag) stars"))
             button.contentTintColor = filled ? .systemYellow : .tertiaryLabelColor
-            button.setAccessibilityValue(filled ? "on" : "off")
+            button.setAccessibilityValue(filled ? String(localized: "on") : String(localized: "off"))
         }
         comparisonPopUp.selectItem(at: LibraryFilter.RatingComparison.allCases.firstIndex(of: filter.attributes.ratingComparison) ?? 0)
     }
@@ -79,9 +79,9 @@ final class FlagFilterControl: NSStackView {
     init(state: LibraryState, identifierPrefix: String = "") {
         self.state = state
         buttons = [
-            (.picked, "flag.fill", "Picked"),
-            (.unflagged, "flag", "Unflagged"),
-            (.rejected, "xmark.circle.fill", "Rejected"),
+            (.picked, "flag.fill", String(localized: "Picked")),
+            (.unflagged, "flag", String(localized: "Unflagged")),
+            (.rejected, "xmark.circle.fill", String(localized: "Rejected")),
         ].map { flag, symbol, title in
             let button = NSButton()
             button.setButtonType(.pushOnPushOff)
@@ -89,8 +89,8 @@ final class FlagFilterControl: NSStackView {
             button.isBordered = false
             button.imagePosition = .imageOnly
             button.image = NSImage(systemSymbolName: symbol, accessibilityDescription: title)
-            button.toolTip = "Show \(title.lowercased()) photos"
-            button.setAccessibilityLabel("\(title) filter")
+            button.toolTip = String(localized: "Show \(title.lowercased()) photos")
+            button.setAccessibilityLabel(String(localized: "\(title) filter"))
             button.setAccessibilityIdentifier("\(identifierPrefix)flagFilter.\(title)")
             return (flag, button)
         }
@@ -144,8 +144,8 @@ final class ColorLabelFilterControl: NSStackView {
             button.bezelStyle = .toolbar
             button.isBordered = false
             button.imagePosition = .imageOnly
-            button.toolTip = label == .none ? "Show photos without a color label" : "Show \(label.title.lowercased()) photos"
-            button.setAccessibilityLabel(label == .none ? "No color label filter" : "\(label.title) label filter")
+            button.toolTip = label == .none ? String(localized: "Show photos without a color label") : String(localized: "Show \(label.title.lowercased()) photos")
+            button.setAccessibilityLabel(label == .none ? String(localized: "No color label filter") : String(localized: "\(label.title) label filter"))
             button.setAccessibilityIdentifier("\(identifierPrefix)labelFilter.\(label.title)")
             return (label, button)
         }
@@ -154,8 +154,8 @@ final class ColorLabelFilterControl: NSStackView {
         otherButton.bezelStyle = .toolbar
         otherButton.isBordered = false
         otherButton.imagePosition = .imageOnly
-        otherButton.toolTip = "Show photos with another label (one with no color, such as a custom Lightroom label)"
-        otherButton.setAccessibilityLabel("Other label filter")
+        otherButton.toolTip = String(localized: "Show photos with another label (one with no color, such as a custom Lightroom label)")
+        otherButton.setAccessibilityLabel(String(localized: "Other label filter"))
         otherButton.setAccessibilityIdentifier("\(identifierPrefix)labelFilter.Other")
         otherButton.target = self
         otherButton.action = #selector(otherToggled(_:))
@@ -185,13 +185,13 @@ final class ColorLabelFilterControl: NSStackView {
             let tint: NSColor = label == .none ? (on ? .labelColor : .tertiaryLabelColor) : label.color.withAlphaComponent(on ? 1 : 0.5)
             button.image = NSImage(systemSymbolName: symbol, accessibilityDescription: label.title)
             button.contentTintColor = tint
-            button.setAccessibilityValue(on ? "on" : "off")
+            button.setAccessibilityValue(on ? String(localized: "on") : String(localized: "off"))
         }
         let otherOn = state.filter.attributes.otherLabel
         otherButton.state = otherOn ? .on : .off
         otherButton.image = NSImage(systemSymbolName: "circle.lefthalf.filled", accessibilityDescription: "Other label")
         otherButton.contentTintColor = otherOn ? .labelColor : .tertiaryLabelColor
-        otherButton.setAccessibilityValue(otherOn ? "on" : "off")
+        otherButton.setAccessibilityValue(otherOn ? String(localized: "on") : String(localized: "off"))
     }
 
     @objc private func otherToggled(_ sender: NSButton) {
@@ -231,8 +231,8 @@ final class AttributeToggleControl: NSStackView {
             button.isBordered = false
             button.imagePosition = .imageOnly
             button.image = NSImage(systemSymbolName: choice.symbol, accessibilityDescription: choice.title)
-            button.toolTip = "Show \(choice.title.lowercased())"
-            button.setAccessibilityLabel("\(choice.title) filter")
+            button.toolTip = String(localized: "Show \(choice.title.lowercased())")
+            button.setAccessibilityLabel(String(localized: "\(choice.title) filter"))
             button.setAccessibilityIdentifier(choice.identifier)
             return (choice, button)
         }
@@ -257,7 +257,7 @@ final class AttributeToggleControl: NSStackView {
             let on = choice.isOn(state.filter.attributes)
             button.state = on ? .on : .off
             button.contentTintColor = on ? Accent.color : .tertiaryLabelColor
-            button.setAccessibilityValue(on ? "on" : "off")
+            button.setAccessibilityValue(on ? String(localized: "on") : String(localized: "off"))
         }
     }
 

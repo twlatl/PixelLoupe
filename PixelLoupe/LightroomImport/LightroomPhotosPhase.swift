@@ -9,7 +9,7 @@ import Foundation
 /// as a normal import does. Files on an unmounted volume are not touched: their details come from
 /// what Lightroom harvested.
 nonisolated final class LightroomPhotosPhase: LightroomImportPhase {
-    let title = "Importing folders and photos"
+    let title = String(localized: "Importing folders and photos")
 
     private static let batchSize = 200
     private static let maximumConcurrentReads = 12
@@ -56,7 +56,7 @@ nonisolated final class LightroomPhotosPhase: LightroomImportPhase {
                 continue
             }
             guard let directory = folderPaths[record.folder] else {
-                context.report.addWarning("\(record.fileName): its folder is missing from the catalog, so it was skipped.")
+                context.report.addWarning(String(localized: "\(record.fileName): its folder is missing from the catalog, so it was skipped."))
                 continue
             }
             if onlineFolders[record.folder] == nil {
@@ -111,16 +111,16 @@ nonisolated final class LightroomPhotosPhase: LightroomImportPhase {
         try context.idMap.record(created)
         if isCopy { importedCopies += created.count } else { imported += created.count }
         offline += jobs.filter { !$0.isOnline }.count
-        context.report.addImported(isCopy ? "Virtual copies" : "Photos", count: created.count)
+        context.report.addImported(isCopy ? String(localized: "Virtual copies") : String(localized: "Photos"), count: created.count)
         return records.count
     }
 
     func finish(_ context: LightroomImportContext) async throws {
         for (format, count) in skipped.sorted(by: { $0.key < $1.key }) {
-            context.report.addWarning("\(count.formatted()) \(format) file\(count == 1 ? "" : "s") not imported: PixelLoupe can’t open this type of file.")
+            context.report.addWarning(String(localized: "\(count) \(format) files not imported: PixelLoupe can’t open this type of file."))
         }
         if offline > 0 {
-            context.report.addWarning("\(offline.formatted()) photo\(offline == 1 ? " is" : "s are") missing on disk. They were imported from the catalog’s details and will show as missing.")
+            context.report.addWarning(String(localized: "\(offline) photos are missing on disk. They were imported from the catalog’s details and will show as missing."))
         }
     }
 
@@ -256,7 +256,7 @@ nonisolated final class LightroomPhotosPhase: LightroomImportPhase {
         } else {
             photo.labelText = trimmed
             let slug = String(trimmed.lowercased().map { $0.isLetter || $0.isNumber ? $0 : "-" })
-            report.recordDifference("label-\(slug)", title: "Color label “\(trimmed)” has no matching color", for: photo)
+            report.recordDifference("label-\(slug)", title: String(localized: "Color label “\(trimmed)” has no matching color"), for: photo)
         }
     }
 

@@ -148,7 +148,7 @@ final class SidebarViewController: NSViewController, NSOutlineViewDataSource, NS
         menu.delegate = self
         outlineView.menu = menu
 
-        collectionFilterField.placeholderString = "Filter Collections"
+        collectionFilterField.placeholderString = String(localized: "Filter Collections")
         collectionFilterField.controlSize = .small
         collectionFilterField.sendsSearchStringImmediately = true
         collectionFilterField.delegate = self
@@ -310,20 +310,20 @@ final class SidebarViewController: NSViewController, NSOutlineViewDataSource, NS
         let rootFolders = ((try? context.fetch(request)) ?? [])
             .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
 
-        let all = Item(kind: .allPhotos, title: "All Photographs")
+        let all = Item(kind: .allPhotos, title: String(localized: "All Photographs"))
         all.count = (try? context.count(for: Photo.fetchRequest())) ?? 0
         // An import under way is the latest from its start, before its first photo is in.
         let latestImport = state.importingID ?? Photo.latestImportID(in: context)
-        let previousImport = Item(kind: .previousImport(id: latestImport), title: "Previous Import")
+        let previousImport = Item(kind: .previousImport(id: latestImport), title: String(localized: "Previous Import"))
         previousImport.count = latestImport.map { id in
             let photos = Photo.fetchRequest()
             photos.predicate = NSPredicate(format: "importID == %@", id as CVarArg)
             return (try? context.count(for: photos)) ?? 0
         }
-        let catalogHeader = Item(kind: .header, title: "Catalog")
+        let catalogHeader = Item(kind: .header, title: String(localized: "Catalog"))
         catalogHeader.children = [all, previousImport]
         if store.settings.detectsDuplicates {
-            let duplicates = Item(kind: .duplicates, title: "Duplicates")
+            let duplicates = Item(kind: .duplicates, title: String(localized: "Duplicates"))
             let photos = Photo.fetchRequest()
             photos.predicate = NSPredicate(format: "hasDuplicate == YES")
             duplicates.count = (try? context.count(for: photos)) ?? 0
@@ -331,10 +331,10 @@ final class SidebarViewController: NSViewController, NSOutlineViewDataSource, NS
         } else if state.filter.scope == .duplicates {
             state.filter.scope = .allPhotos
         }
-        let foldersHeader = Item(kind: .header, title: "Folders")
+        let foldersHeader = Item(kind: .header, title: String(localized: "Folders"))
         foldersHeader.children = rootFolders.map(makeItem)
 
-        let collectionsHeader = Item(kind: .collectionsHeader, title: "Collections")
+        let collectionsHeader = Item(kind: .collectionsHeader, title: String(localized: "Collections"))
         collectionsHeader.children = collectionItems()
 
         roots = [catalogHeader, foldersHeader, collectionsHeader]
@@ -381,7 +381,7 @@ final class SidebarViewController: NSViewController, NSOutlineViewDataSource, NS
 
     // MARK: - Publishing
 
-    static let publishingTitle = "Publishing"
+    static var publishingTitle: String { String(localized: "Publishing") }
 
     /// The Publishing section's rows: each publish service, with the photos it has (those waiting to be
     /// removed aside). Only shown once a service is set up in the Publishing Manager.
@@ -393,7 +393,7 @@ final class SidebarViewController: NSViewController, NSOutlineViewDataSource, NS
             item.count = service.publishedPhotos.count { $0.photo != nil && !$0.isRemovalPending && !$0.isDeleted }
             item.detail = switch service.kind {
             case .hardDrive: (service.settings.export.folderPath as NSString).abbreviatingWithTildeInPath
-            case .flickr: service.accountName.map { "Flickr: \($0)" } ?? "Flickr: not signed in"
+            case .flickr: service.accountName.map { String(localized: "Flickr: \($0)") } ?? String(localized: "Flickr: not signed in")
             }
             item.children = service.visibleAlbums.map { album in
                 let row = Item(kind: .publishAlbum(id: album.id, serviceID: service.id, isSmart: album.kind == .smart), title: album.name)
@@ -427,38 +427,38 @@ final class SidebarViewController: NSViewController, NSOutlineViewDataSource, NS
             return item
         }
         if service?.hasAlbums == true {
-            add("Create Album…", #selector(PixelLoupeActions.createPublishAlbum(_:)))
-            add("Create Smart Album…", #selector(PixelLoupeActions.createPublishSmartAlbum(_:)))
+            add(String(localized: "Create Album…"), #selector(PixelLoupeActions.createPublishAlbum(_:)))
+            add(String(localized: "Create Smart Album…"), #selector(PixelLoupeActions.createPublishSmartAlbum(_:)))
             menu.addItem(.separator())
         }
         let isTarget = store.viewState.targetCollectionID == id
-        add(isTarget ? "Clear Target Collection" : "Set as Target Collection", #selector(PixelLoupeActions.setTargetCollection(_:)))
+        add(isTarget ? String(localized: "Clear Target Collection") : String(localized: "Set as Target Collection"), #selector(PixelLoupeActions.setTargetCollection(_:)))
         menu.addItem(.separator())
-        add("Reset Export Status…", #selector(PixelLoupeActions.resetPublishStatus(_:)))
+        add(String(localized: "Reset Export Status…"), #selector(PixelLoupeActions.resetPublishStatus(_:)))
         menu.addItem(.separator())
-        add("Auto Stack…", #selector(PixelLoupeActions.autoStackPublishService(_:)))
+        add(String(localized: "Auto Stack…"), #selector(PixelLoupeActions.autoStackPublishService(_:)))
         menu.addItem(.separator())
-        let labels = NSMenu(title: "Add Color Label to Service")
+        let labels = NSMenu(title: String(localized: "Add Color Label to Service"))
         for label in ColorLabel.allCases {
-            let labelItem = add(label == .none ? "No Label" : label.title, #selector(PixelLoupeActions.setPublishServiceColorLabel(_:)),
+            let labelItem = add(label == .none ? String(localized: "No Label") : label.title, #selector(PixelLoupeActions.setPublishServiceColorLabel(_:)),
                                 to: labels, tag: Int(label.rawValue))
             labelItem.state = service?.label == label ? .on : .off
             if label != .none { labelItem.image = Self.swatch(label.color) }
         }
-        let labelsItem = NSMenuItem(title: "Add Color Label to Service", action: nil, keyEquivalent: "")
+        let labelsItem = NSMenuItem(title: String(localized: "Add Color Label to Service"), action: nil, keyEquivalent: "")
         labelsItem.submenu = labels
         menu.addItem(labelsItem)
         menu.addItem(.separator())
-        add("Publish Now", #selector(PixelLoupeActions.publishNow(_:)))
-        add("Mark to Republish", #selector(PixelLoupeActions.markToRepublish(_:)))
-        add(service?.kind == .hardDrive ? "Show in Finder" : "Show in \(service?.kind.title ?? "Flickr")",
+        add(String(localized: "Publish Now"), #selector(PixelLoupeActions.publishNow(_:)))
+        add(String(localized: "Mark to Republish"), #selector(PixelLoupeActions.markToRepublish(_:)))
+        add(service?.kind == .hardDrive ? String(localized: "Show in Finder") : String(localized: "Show in \(service?.kind.title ?? "Flickr")"),
             #selector(PixelLoupeActions.showPublishServiceLocation(_:)))
         menu.addItem(.separator())
-        add("Edit Settings…", #selector(PixelLoupeActions.editPublishService(_:)))
-        menu.addItem(NSMenuItem(title: "Publishing Manager…", action: #selector(PixelLoupeActions.showPublishingManager(_:)), keyEquivalent: ""))
+        add(String(localized: "Edit Settings…"), #selector(PixelLoupeActions.editPublishService(_:)))
+        menu.addItem(NSMenuItem(title: String(localized: "Publishing Manager…"), action: #selector(PixelLoupeActions.showPublishingManager(_:)), keyEquivalent: ""))
         if service?.hasAlbums == true {
             menu.addItem(.separator())
-            add("Import Smart Collection Settings…", #selector(PixelLoupeActions.importSmartAlbumSettings(_:)))
+            add(String(localized: "Import Smart Collection Settings…"), #selector(PixelLoupeActions.importSmartAlbumSettings(_:)))
         }
         return menu
     }
@@ -476,16 +476,16 @@ final class SidebarViewController: NSViewController, NSOutlineViewDataSource, NS
             return item
         }
         if album?.kind == .album {
-            add(store.viewState.targetCollectionID == id ? "Clear Target Collection" : "Set as Target Collection",
+            add(store.viewState.targetCollectionID == id ? String(localized: "Clear Target Collection") : String(localized: "Set as Target Collection"),
                 #selector(PixelLoupeActions.setTargetCollection(_:)))
             menu.addItem(.separator())
         }
-        add(album?.kind == .smart ? "Edit Smart Album…" : "Edit Album…", #selector(PixelLoupeActions.editPublishAlbum(_:)))
-        add("Rename…", #selector(PixelLoupeActions.renamePublishAlbum(_:)))
-        add("Delete…", #selector(PixelLoupeActions.deletePublishAlbum(_:)))
+        add(album?.kind == .smart ? String(localized: "Edit Smart Album…") : String(localized: "Edit Album…"), #selector(PixelLoupeActions.editPublishAlbum(_:)))
+        add(String(localized: "Rename…"), #selector(PixelLoupeActions.renamePublishAlbum(_:)))
+        add(String(localized: "Delete…"), #selector(PixelLoupeActions.deletePublishAlbum(_:)))
         menu.addItem(.separator())
-        add("Publish Now", #selector(PixelLoupeActions.publishNow(_:)), serviceID)
-        add("Show in Flickr", #selector(PixelLoupeActions.showPublishAlbumLocation(_:)))
+        add(String(localized: "Publish Now"), #selector(PixelLoupeActions.publishNow(_:)), serviceID)
+        add(String(localized: "Show in Flickr"), #selector(PixelLoupeActions.showPublishAlbumLocation(_:)))
         return menu
     }
 
@@ -580,11 +580,11 @@ final class SidebarViewController: NSViewController, NSOutlineViewDataSource, NS
     /// The Collections header's + menu.
     func collectionsMenu() -> NSMenu {
         let menu = NSMenu()
-        menu.addItem(NSMenuItem(title: "Create Collection…", action: #selector(PixelLoupeActions.newCollection(_:)), keyEquivalent: ""))
-        menu.addItem(NSMenuItem(title: "Create Smart Collection…", action: #selector(PixelLoupeActions.newSmartCollection(_:)), keyEquivalent: ""))
-        menu.addItem(NSMenuItem(title: "Create Collection Set…", action: #selector(PixelLoupeActions.newCollectionSet(_:)), keyEquivalent: ""))
+        menu.addItem(NSMenuItem(title: String(localized: "Create Collection…"), action: #selector(PixelLoupeActions.newCollection(_:)), keyEquivalent: ""))
+        menu.addItem(NSMenuItem(title: String(localized: "Create Smart Collection…"), action: #selector(PixelLoupeActions.newSmartCollection(_:)), keyEquivalent: ""))
+        menu.addItem(NSMenuItem(title: String(localized: "Create Collection Set…"), action: #selector(PixelLoupeActions.newCollectionSet(_:)), keyEquivalent: ""))
         menu.addItem(.separator())
-        for (title, sort) in [("Sort by Name", CollectionSort.name), ("Sort by Kind", .kind)] {
+        for (title, sort) in [(String(localized: "Sort by Name"), CollectionSort.name), (String(localized: "Sort by Kind"), .kind)] {
             let item = NSMenuItem(title: title, action: #selector(sortCollections(_:)), keyEquivalent: "")
             item.target = self
             item.representedObject = sort.rawValue
@@ -592,7 +592,7 @@ final class SidebarViewController: NSViewController, NSOutlineViewDataSource, NS
             menu.addItem(item)
         }
         menu.addItem(.separator())
-        let filter = NSMenuItem(title: "Show Collection Filter", action: #selector(toggleCollectionFilter(_:)), keyEquivalent: "")
+        let filter = NSMenuItem(title: String(localized: "Show Collection Filter"), action: #selector(toggleCollectionFilter(_:)), keyEquivalent: "")
         filter.target = self
         filter.state = showsCollectionFilter ? .on : .off
         menu.addItem(filter)
@@ -618,7 +618,7 @@ final class SidebarViewController: NSViewController, NSOutlineViewDataSource, NS
         button.isBordered = false
         (button.cell as? NSPopUpButtonCell)?.arrowPosition = .noArrow
         button.menu?.delegate = self
-        button.setAccessibilityLabel("Collection options")
+        button.setAccessibilityLabel(String(localized: "Collection options"))
         button.setAccessibilityIdentifier("collectionsAddButton")
         rebuildCollectionsButtonMenu(button.menu!)
         return button
@@ -667,10 +667,10 @@ final class SidebarViewController: NSViewController, NSOutlineViewDataSource, NS
     private func updateCollectionsDisclosure() {
         let collapsed = isCollectionsCollapsed
         collectionsDisclosure.image = NSImage(systemSymbolName: collapsed ? "chevron.right" : "chevron.down",
-                                              accessibilityDescription: collapsed ? "Show Collections" : "Hide Collections")?
+                                              accessibilityDescription: collapsed ? String(localized: "Show Collections") : String(localized: "Hide Collections"))?
             .withSymbolConfiguration(.init(pointSize: 11, weight: .semibold))
-        collectionsDisclosure.toolTip = collapsed ? "Show collections" : "Hide collections"
-        collectionsDisclosure.setAccessibilityValue(collapsed ? "collapsed" : "expanded")
+        collectionsDisclosure.toolTip = collapsed ? String(localized: "Show collections") : String(localized: "Hide collections")
+        collectionsDisclosure.setAccessibilityValue(collapsed ? String(localized: "collapsed") : String(localized: "expanded"))
     }
 
     @objc private func toggleCollections(_ sender: Any?) {
@@ -710,24 +710,24 @@ final class SidebarViewController: NSViewController, NSOutlineViewDataSource, NS
                 menu.addItem(menuItem)
             }
             if kind == .collection {
-                add(item.isTarget ? "Clear Target Collection" : "Set as Target Collection", #selector(PixelLoupeActions.setTargetCollection(_:)))
+                add(item.isTarget ? String(localized: "Clear Target Collection") : String(localized: "Set as Target Collection"), #selector(PixelLoupeActions.setTargetCollection(_:)))
                 menu.addItem(.separator())
             }
-            if kind == .smart { add("Edit Smart Collection…", #selector(PixelLoupeActions.editSmartCollection(_:))) }
-            add("Rename…", #selector(PixelLoupeActions.renameCollection(_:)))
-            add(kind == .set ? "Delete Collection Set…" : "Delete…", #selector(PixelLoupeActions.deleteCollection(_:)))
+            if kind == .smart { add(String(localized: "Edit Smart Collection…"), #selector(PixelLoupeActions.editSmartCollection(_:))) }
+            add(String(localized: "Rename…"), #selector(PixelLoupeActions.renameCollection(_:)))
+            add(kind == .set ? String(localized: "Delete Collection Set…") : String(localized: "Delete…"), #selector(PixelLoupeActions.deleteCollection(_:)))
             if kind == .set {
                 menu.addItem(.separator())
-                add("Create Collection…", #selector(PixelLoupeActions.newCollection(_:)))
-                add("Create Smart Collection…", #selector(PixelLoupeActions.newSmartCollection(_:)))
-                add("Create Collection Set…", #selector(PixelLoupeActions.newCollectionSet(_:)))
+                add(String(localized: "Create Collection…"), #selector(PixelLoupeActions.newCollection(_:)))
+                add(String(localized: "Create Smart Collection…"), #selector(PixelLoupeActions.newSmartCollection(_:)))
+                add(String(localized: "Create Collection Set…"), #selector(PixelLoupeActions.newCollectionSet(_:)))
             }
         case .publishService(let id):
             publishServiceMenu(id: id).items.forEach { menu.addItem($0.copy() as! NSMenuItem) }
         case .publishAlbum(let id, let serviceID, _):
             publishAlbumMenu(id: id, serviceID: serviceID).items.forEach { menu.addItem($0.copy() as! NSMenuItem) }
         case .header where item.title == Self.publishingTitle:
-            menu.addItem(NSMenuItem(title: "Publishing Manager…", action: #selector(PixelLoupeActions.showPublishingManager(_:)), keyEquivalent: ""))
+            menu.addItem(NSMenuItem(title: String(localized: "Publishing Manager…"), action: #selector(PixelLoupeActions.showPublishingManager(_:)), keyEquivalent: ""))
         case .folder(let path):
             let folderMenu = folderMenu(for: item, path: path)
             for menuItem in folderMenu.items {
@@ -750,38 +750,38 @@ final class SidebarViewController: NSViewController, NSOutlineViewDataSource, NS
             return menuItem
         }
         let name = item.title
-        _ = add("Create Folder Inside “\(name)”…", #selector(PixelLoupeActions.createFolderInside(_:)))
-        _ = add("Create Collection Set “\(name)”", #selector(PixelLoupeActions.createCollectionSetFromFolder(_:)))
-        _ = add("Create Collection “\(name)”", #selector(PixelLoupeActions.createCollectionFromFolder(_:)))
+        _ = add(String(localized: "Create Folder Inside “\(name)”…"), #selector(PixelLoupeActions.createFolderInside(_:)))
+        _ = add(String(localized: "Create Collection Set “\(name)”"), #selector(PixelLoupeActions.createCollectionSetFromFolder(_:)))
+        _ = add(String(localized: "Create Collection “\(name)”"), #selector(PixelLoupeActions.createCollectionFromFolder(_:)))
         menu.addItem(.separator())
-        _ = add(item.isFavorite ? "Remove from Favorites" : "Add to Favorites", #selector(PixelLoupeActions.toggleFolderFavorite(_:)))
-        let labels = NSMenu(title: "Add Color Label to Folder")
+        _ = add(item.isFavorite ? String(localized: "Remove from Favorites") : String(localized: "Add to Favorites"), #selector(PixelLoupeActions.toggleFolderFavorite(_:)))
+        let labels = NSMenu(title: String(localized: "Add Color Label to Folder"))
         for label in ColorLabel.allCases {
-            let labelItem = add(label == .none ? "No Label" : label.title, #selector(PixelLoupeActions.setFolderColorLabel(_:)),
+            let labelItem = add(label == .none ? String(localized: "No Label") : label.title, #selector(PixelLoupeActions.setFolderColorLabel(_:)),
                                 to: labels, tag: Int(label.rawValue))
             labelItem.state = item.label == label ? .on : .off
             if label != .none { labelItem.image = Self.swatch(label.color) }
         }
-        let labelsItem = NSMenuItem(title: "Add Color Label to Folder", action: nil, keyEquivalent: "")
+        let labelsItem = NSMenuItem(title: String(localized: "Add Color Label to Folder"), action: nil, keyEquivalent: "")
         labelsItem.submenu = labels
         menu.addItem(labelsItem)
         menu.addItem(.separator())
-        _ = add("Rename…", #selector(PixelLoupeActions.renameFolder(_:)))
-        _ = add("Remove…", #selector(PixelLoupeActions.removeFolder(_:)))
+        _ = add(String(localized: "Rename…"), #selector(PixelLoupeActions.renameFolder(_:)))
+        _ = add(String(localized: "Remove…"), #selector(PixelLoupeActions.removeFolder(_:)))
         menu.addItem(.separator())
-        _ = add("Hide This Parent", #selector(PixelLoupeActions.hideFolderParent(_:)))
-        _ = add("Show Parent Folder", #selector(PixelLoupeActions.showFolderParent(_:)))
+        _ = add(String(localized: "Hide This Parent"), #selector(PixelLoupeActions.hideFolderParent(_:)))
+        _ = add(String(localized: "Show Parent Folder"), #selector(PixelLoupeActions.showFolderParent(_:)))
         menu.addItem(.separator())
-        _ = add("Synchronize Folder…", #selector(PixelLoupeActions.synchronizeFolder(_:)))
+        _ = add(String(localized: "Synchronize Folder…"), #selector(PixelLoupeActions.synchronizeFolder(_:)))
         if store.availability.isOffline(folderPath: path) {
-            _ = add("Find Missing Folder…", #selector(PixelLoupeActions.findMissingFolder(_:)))
+            _ = add(String(localized: "Find Missing Folder…"), #selector(PixelLoupeActions.findMissingFolder(_:)))
         }
-        _ = add("Update Folder Location…", #selector(PixelLoupeActions.findMissingFolder(_:)))
-        _ = add("Import to this Folder…", #selector(PixelLoupeActions.importToFolder(_:)))
-        _ = add("Export this Folder as a Catalog…", #selector(PixelLoupeActions.exportFolderAsCatalog(_:)))
+        _ = add(String(localized: "Update Folder Location…"), #selector(PixelLoupeActions.findMissingFolder(_:)))
+        _ = add(String(localized: "Import to this Folder…"), #selector(PixelLoupeActions.importToFolder(_:)))
+        _ = add(String(localized: "Export this Folder as a Catalog…"), #selector(PixelLoupeActions.exportFolderAsCatalog(_:)))
         menu.addItem(.separator())
-        _ = add("Show in Finder", #selector(PixelLoupeActions.showFolderInFinder(_:)))
-        _ = add("Get Info", #selector(PixelLoupeActions.getFolderInfo(_:)))
+        _ = add(String(localized: "Show in Finder"), #selector(PixelLoupeActions.showFolderInFinder(_:)))
+        _ = add(String(localized: "Get Info"), #selector(PixelLoupeActions.getFolderInfo(_:)))
         return menu
     }
 
@@ -1019,7 +1019,7 @@ final class SidebarViewController: NSViewController, NSOutlineViewDataSource, NS
         default: nil
         }
         cell.setAccessibilityIdentifier(accessibilityIdentifier)
-        if !isEnabled { cell.toolTip = "The photos of your next import will appear here." }
+        if !isEnabled { cell.toolTip = String(localized: "The photos of your next import will appear here.") }
         if let detail = item.detail { cell.toolTip = detail }
         return cell
     }
@@ -1178,8 +1178,8 @@ final class SidebarCellView: NSTableCellView {
         textField?.textColor = isOffline || !isEnabled ? .tertiaryLabelColor : .labelColor
         imageView?.alphaValue = isOffline || !isEnabled ? 0.5 : 1
         setAccessibilityEnabled(isEnabled)
-        toolTip = isOffline ? "This folder can’t be found. Control-click it and choose Find Missing Folder…" : warning
-        let details = [isOffline ? "Missing" : nil, isFavorite ? "Favorite" : nil, label == .none ? nil : "\(label.title) label"]
+        toolTip = isOffline ? String(localized: "This folder can’t be found. Control-click it and choose Find Missing Folder…") : warning
+        let details = [isOffline ? String(localized: "Missing") : nil, isFavorite ? String(localized: "Favorite") : nil, label == .none ? nil : String(localized: "\(label.title) label")]
             .compactMap { $0 }
         setAccessibilityValue(details.isEmpty ? nil : details.joined(separator: ", "))
     }

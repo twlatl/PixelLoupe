@@ -72,11 +72,11 @@ final class SmartRulesEditor: NSView {
             }
             fieldPopUp.target = self
             fieldPopUp.action = #selector(fieldChanged(_:))
-            fieldPopUp.setAccessibilityLabel("Field")
+            fieldPopUp.setAccessibilityLabel(String(localized: "Field"))
             fieldPopUp.setAccessibilityIdentifier("ruleField")
             operatorPopUp.target = self
             operatorPopUp.action = #selector(operatorChanged(_:))
-            operatorPopUp.setAccessibilityLabel("Comparison")
+            operatorPopUp.setAccessibilityLabel(String(localized: "Comparison"))
             operatorPopUp.setAccessibilityIdentifier("ruleOperator")
             valueArea.spacing = 6
             valueArea.setContentHuggingPriority(.defaultLow, for: .horizontal)
@@ -167,7 +167,7 @@ final class SmartRulesEditor: NSView {
             case .rating:
                 valueArea.addArrangedSubview(ratingControl(\.value))
                 if rule.operator.takesSecondValue {
-                    valueArea.addArrangedSubview(NSTextField(labelWithString: "to"))
+                    valueArea.addArrangedSubview(NSTextField(labelWithString: String(localized: "to")))
                     valueArea.addArrangedSubview(ratingControl(\.value2))
                 }
             case .flag:
@@ -181,12 +181,12 @@ final class SmartRulesEditor: NSView {
             case .number:
                 valueArea.addArrangedSubview(numberField(\.value))
                 if rule.operator.takesSecondValue {
-                    valueArea.addArrangedSubview(NSTextField(labelWithString: "to"))
+                    valueArea.addArrangedSubview(NSTextField(labelWithString: String(localized: "to")))
                     valueArea.addArrangedSubview(numberField(\.value2))
                 }
             case .text:
                 let field = NSTextField(string: rule.value)
-                field.placeholderString = rule.field == .keywords ? "keywords" : rule.field.title.lowercased()
+                field.placeholderString = rule.field == .keywords ? String(localized: "keywords") : rule.field.title.lowercased()
                 field.target = self
                 field.action = #selector(textChanged(_:))
                 field.setAccessibilityIdentifier("ruleText")
@@ -214,7 +214,7 @@ final class SmartRulesEditor: NSView {
                 } else {
                     valueArea.addArrangedSubview(datePicker(\.value))
                     if rule.operator.takesSecondValue {
-                        valueArea.addArrangedSubview(NSTextField(labelWithString: "to"))
+                        valueArea.addArrangedSubview(NSTextField(labelWithString: String(localized: "to")))
                         valueArea.addArrangedSubview(datePicker(\.value2))
                     }
                 }
@@ -242,7 +242,7 @@ final class SmartRulesEditor: NSView {
             indicator.integerValue = Int(rule[keyPath: keyPath]) ?? 0
             indicator.target = self
             indicator.action = #selector(ratingChanged(_:))
-            indicator.setAccessibilityLabel("Rating")
+            indicator.setAccessibilityLabel(String(localized: "Rating"))
             indicator.setAccessibilityIdentifier("ruleRating")
             bind(indicator, keyPath)
             return indicator

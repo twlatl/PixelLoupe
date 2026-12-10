@@ -12,8 +12,8 @@ nonisolated enum AutoStacking {
 
         var title: String {
             switch self {
-            case .captureTime: "By Capture Time"
-            case .similarity: "By Visual Similarity"
+            case .captureTime: String(localized: "By Capture Time")
+            case .similarity: String(localized: "By Visual Similarity")
             }
         }
     }
@@ -118,7 +118,7 @@ extension PhotoEditing {
         }
         guard made > 0 else { return 0 }
         context.processPendingChanges()
-        context.undoManager?.setActionName("Auto Stack")
+        context.undoManager?.setActionName(String(localized: "Auto Stack"))
         store.save()
         return made
     }

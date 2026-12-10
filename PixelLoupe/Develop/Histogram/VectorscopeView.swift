@@ -5,14 +5,14 @@ import AppKit
 /// space it plots in.
 ///
 /// As in Lightroom Classic, hovering a color's dot enlarges it and names it, and hovering the skin
-/// tone slice brightens it and labels it "Skin".
+/// tone slice brightens it and labels it String(localized: "Skin").
 final class VectorscopeView: NSView {
     var vectorscope: Vectorscope? {
         didSet {
             guard vectorscope != oldValue else { return }
             plotImage = vectorscope?.image()
             needsDisplay = true
-            setAccessibilityValue(vectorscope == nil ? "No photo" : nil)
+            setAccessibilityValue(vectorscope == nil ? String(localized: "No photo") : nil)
         }
     }
 
@@ -48,7 +48,7 @@ final class VectorscopeView: NSView {
         super.init(frame: frame)
         setAccessibilityElement(true)
         setAccessibilityRole(.image)
-        setAccessibilityLabel("Vectorscope")
+        setAccessibilityLabel(String(localized: "Vectorscope"))
         setAccessibilityIdentifier("vectorscope")
         wantsLayer = true
         layer?.cornerRadius = 6
@@ -60,9 +60,9 @@ final class VectorscopeView: NSView {
         colorSpacePopUp.isBordered = false
         colorSpacePopUp.target = self
         colorSpacePopUp.action = #selector(colorSpaceChosen(_:))
-        colorSpacePopUp.setAccessibilityLabel("Vectorscope color space")
+        colorSpacePopUp.setAccessibilityLabel(String(localized: "Vectorscope color space"))
         colorSpacePopUp.setAccessibilityIdentifier("vectorscopeColorSpace")
-        colorSpacePopUp.toolTip = "The color space the vectorscope plots in"
+        colorSpacePopUp.toolTip = String(localized: "The color space the vectorscope plots in")
         colorSpacePopUp.translatesAutoresizingMaskIntoConstraints = false
         addSubview(colorSpacePopUp)
         NSLayoutConstraint.activate([
@@ -178,7 +178,7 @@ final class VectorscopeView: NSView {
             children.append(NSAccessibilityElement.part(label: target.name, frame: CGRect(x: dot.x - r, y: dot.y - r, width: 2 * r, height: 2 * r), in: self))
         }
         let icon = layout.skinIcon
-        children.append(NSAccessibilityElement.part(label: "Skin tone line", frame: CGRect(x: icon.x - 8, y: icon.y - 8, width: 16, height: 16), in: self))
+        children.append(NSAccessibilityElement.part(label: String(localized: "Skin tone line"), frame: CGRect(x: icon.x - 8, y: icon.y - 8, width: 16, height: 16), in: self))
         return children
     }
 
@@ -291,7 +291,7 @@ final class VectorscopeView: NSView {
             drawLabel(VectorscopeColorSpace.targets[index].name, beside: layout.dot(index),
                       outward: layout.targets[index].angle, clearance: Self.hoveredDotRadius + 3)
         case .skin?:
-            drawLabel("Skin", beside: layout.skinIcon, outward: skin.line, clearance: 9)
+            drawLabel(String(localized: "Skin"), beside: layout.skinIcon, outward: skin.line, clearance: 9)
         case nil:
             break
         }

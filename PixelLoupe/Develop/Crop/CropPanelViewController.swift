@@ -8,9 +8,9 @@ final class CropPanelViewController: NSViewController {
 
         var title: String {
             switch self {
-            case .auto: "Auto"
-            case .always: "Always"
-            case .never: "Never"
+            case .auto: String(localized: "Auto")
+            case .always: String(localized: "Always")
+            case .never: String(localized: "Never")
             }
         }
     }
@@ -34,7 +34,7 @@ final class CropPanelViewController: NSViewController {
                                                maxValue: CropGeometry.angleRange.upperBound)
     private let angleValue = EditableValueLabel()
     private let straightenButton = NSButton()
-    private let constrainCheckbox = NSButton(checkboxWithTitle: "Constrain to Image", target: nil, action: nil)
+    private let constrainCheckbox = NSButton(checkboxWithTitle: String(localized: "Constrain to Image"), target: nil, action: nil)
     private let overlayPopUp = NSPopUpButton()
     private let autoStatus = NSTextField(labelWithString: "")
     private var autoStatusGeneration = 0
@@ -58,7 +58,7 @@ final class CropPanelViewController: NSViewController {
             return view
         }
 
-        let title = NSTextField(labelWithString: "CROP & STRAIGHTEN")
+        let title = NSTextField(labelWithString: String(localized: "CROP & STRAIGHTEN"))
         title.font = .systemFont(ofSize: 13, weight: .semibold)
         title.textColor = .secondaryLabelColor
 
@@ -67,7 +67,7 @@ final class CropPanelViewController: NSViewController {
         aspectPopUp.target = self
         aspectPopUp.action = #selector(aspectChosen(_:))
         aspectPopUp.setAccessibilityIdentifier("cropAspect")
-        aspectPopUp.setAccessibilityLabel("Aspect")
+        aspectPopUp.setAccessibilityLabel(String(localized: "Aspect"))
         aspectPopUp.setContentHuggingPriority(.required, for: .horizontal)
         buildAspectMenu()
 
@@ -77,11 +77,11 @@ final class CropPanelViewController: NSViewController {
         lockButton.target = self
         lockButton.action = #selector(toggleLock(_:))
         lockButton.setAccessibilityIdentifier("cropAspectLock")
-        let aspectRow = NSStackView(views: [symbol("crop", "Aspect"), label("Aspect:"), spacer(), aspectPopUp, lockButton])
+        let aspectRow = NSStackView(views: [symbol("crop", String(localized: "Aspect")), label(String(localized: "Aspect:")), spacer(), aspectPopUp, lockButton])
 
-        let auto = NSButton(title: "Auto", target: self, action: #selector(auto(_:)))
+        let auto = NSButton(title: String(localized: "Auto"), target: self, action: #selector(auto(_:)))
         auto.controlSize = .small
-        auto.toolTip = "Straighten the horizon automatically"
+        auto.toolTip = String(localized: "Straighten the horizon automatically")
         auto.setAccessibilityIdentifier("cropAuto")
         autoStatus.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
         autoStatus.textColor = .secondaryLabelColor
@@ -94,8 +94,8 @@ final class CropPanelViewController: NSViewController {
         straightenButton.bezelStyle = .toolbar
         straightenButton.isBordered = false
         straightenButton.imagePosition = .imageOnly
-        straightenButton.image = NSImage(systemSymbolName: "ruler", accessibilityDescription: "Straighten tool")
-        straightenButton.toolTip = "Straighten tool: drag along a line that should be level"
+        straightenButton.image = NSImage(systemSymbolName: "ruler", accessibilityDescription: String(localized: "Straighten tool"))
+        straightenButton.toolTip = String(localized: "Straighten tool: drag along a line that should be level")
         straightenButton.target = self
         straightenButton.action = #selector(toggleStraighten(_:))
         straightenButton.setAccessibilityIdentifier("cropStraightenTool")
@@ -104,20 +104,20 @@ final class CropPanelViewController: NSViewController {
         angleSlider.isContinuous = true
         angleSlider.target = self
         angleSlider.action = #selector(angleChanged(_:))
-        angleSlider.setAccessibilityLabel("Angle")
+        angleSlider.setAccessibilityLabel(String(localized: "Angle"))
         angleSlider.setAccessibilityIdentifier("cropAngle")
         angleSlider.setContentHuggingPriority(.defaultLow, for: .horizontal)
         // Wide enough for "-45.00" in its editing bezel, so the slider doesn't move when the value is clicked.
         angleValue.widthAnchor.constraint(equalToConstant: Self.angleValueWidth(font: angleValue.font)).isActive = true
         angleValue.focusAfterCancel = angleSlider
         angleValue.onEndEditing = { [unowned self] typed in enterAngle(typed) }
-        angleValue.setAccessibilityLabel("Angle value")
+        angleValue.setAccessibilityLabel(String(localized: "Angle value"))
         angleValue.setAccessibilityIdentifier("cropAngleValue")
         let resetAngle = NSClickGestureRecognizer(target: self, action: #selector(resetAngle(_:)))
         resetAngle.numberOfClicksRequired = 2
-        let angleLabel = label("Angle")
+        let angleLabel = label(String(localized: "Angle"))
         angleLabel.addGestureRecognizer(resetAngle)
-        angleLabel.toolTip = "Double-click to reset"
+        angleLabel.toolTip = String(localized: "Double-click to reset")
         let angleRow = NSStackView(views: [straightenButton, angleLabel, angleSlider, angleValue])
 
         constrainCheckbox.controlSize = .small
@@ -133,11 +133,11 @@ final class CropPanelViewController: NSViewController {
         overlayPopUp.target = self
         overlayPopUp.action = #selector(overlayChanged(_:))
         overlayPopUp.setAccessibilityIdentifier("cropToolOverlay")
-        overlayPopUp.setAccessibilityLabel("Tool Overlay")
-        let overlayRow = NSStackView(views: [label("Tool Overlay:"), overlayPopUp, spacer()])
+        overlayPopUp.setAccessibilityLabel(String(localized: "Tool Overlay"))
+        let overlayRow = NSStackView(views: [label(String(localized: "Tool Overlay:")), overlayPopUp, spacer()])
 
-        let reset = NSButton(title: "Reset", target: self, action: #selector(reset(_:)))
-        let close = NSButton(title: "Close", target: self, action: #selector(close(_:)))
+        let reset = NSButton(title: String(localized: "Reset"), target: self, action: #selector(reset(_:)))
+        let close = NSButton(title: String(localized: "Close"), target: self, action: #selector(close(_:)))
         for button in [reset, close] {
             button.isBordered = false
             button.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
@@ -196,7 +196,7 @@ final class CropPanelViewController: NSViewController {
             item.representedObject = AspectBox(entry.aspect)
             menu.addItem(item)
         }
-        let custom = NSMenuItem(title: "Enter Custom…", action: nil, keyEquivalent: "")
+        let custom = NSMenuItem(title: String(localized: "Enter Custom…"), action: nil, keyEquivalent: "")
         custom.representedObject = AspectBox(nil)
         menu.addItem(custom)
         aspectPopUp.menu = menu
@@ -241,11 +241,11 @@ final class CropPanelViewController: NSViewController {
         }
         lockButton.image = NSImage(
             systemSymbolName: crop.isAspectLocked ? "lock.fill" : "lock.open.fill",
-            accessibilityDescription: crop.isAspectLocked ? "Aspect locked" : "Aspect unlocked"
+            accessibilityDescription: crop.isAspectLocked ? String(localized: "Aspect locked") : String(localized: "Aspect unlocked")
         )
         lockButton.contentTintColor = crop.isAspectLocked ? Accent.color : .secondaryLabelColor
-        lockButton.setAccessibilityValue(crop.isAspectLocked ? "locked" : "unlocked")
-        lockButton.toolTip = crop.isAspectLocked ? "Unlock the aspect ratio" : "Lock the aspect ratio"
+        lockButton.setAccessibilityValue(crop.isAspectLocked ? String(localized: "locked") : String(localized: "unlocked"))
+        lockButton.toolTip = crop.isAspectLocked ? String(localized: "Unlock the aspect ratio") : String(localized: "Lock the aspect ratio")
         angleSlider.doubleValue = crop.angle
         showAngle(crop.angle)
         constrainCheckbox.state = crop.constrainToImage ? .on : .off
@@ -265,9 +265,9 @@ final class CropPanelViewController: NSViewController {
     private func enterCustomAspect() {
         guard let window = view.window else { return }
         let alert = NSAlert()
-        alert.messageText = "Enter Custom Aspect Ratio"
-        alert.addButton(withTitle: "OK")
-        alert.addButton(withTitle: "Cancel")
+        alert.messageText = String(localized: "Enter Custom Aspect Ratio")
+        alert.addButton(withTitle: String(localized: "OK"))
+        alert.addButton(withTitle: String(localized: "Cancel"))
         let width = NSTextField(string: "3"), height = NSTextField(string: "2")
         for field in [width, height] { field.widthAnchor.constraint(equalToConstant: 60).isActive = true }
         let row = NSStackView(views: [width, NSTextField(labelWithString: "x"), height])

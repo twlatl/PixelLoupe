@@ -10,7 +10,7 @@ final class PublishBarViewController: NSViewController {
     private let icon = NSImageView()
     private let nameLabel = NSTextField(labelWithString: "")
     let locationButton = NSButton(title: "", target: nil, action: nil)
-    let publishButton = NSButton(title: "Publish", target: nil, action: #selector(PixelLoupeActions.publishNow(_:)))
+    let publishButton = NSButton(title: String(localized: "Publish"), target: nil, action: #selector(PixelLoupeActions.publishNow(_:)))
     /// The grid's grouping of the service's photos, for whether Publish has anything to do.
     var groups: PublishGroups? {
         didSet { update() }
@@ -71,14 +71,14 @@ final class PublishBarViewController: NSViewController {
         case .hardDrive:
             HardDrivePublisher(settings: service.settings, watermark: nil).folder.map { ($0.path(percentEncoded: false) as NSString).abbreviatingWithTildeInPath }
         case .flickr:
-            service.accountName.map { "flickr.com: \($0)" }
+            service.accountName.map { String(localized: "flickr.com: \($0)") }
         }
         locationButton.title = location ?? ""
         locationButton.isHidden = location == nil
-        locationButton.toolTip = service.kind == .hardDrive ? "Show in Finder" : "Open your photostream on flickr.com"
+        locationButton.toolTip = service.kind == .hardDrive ? String(localized: "Show in Finder") : String(localized: "Open your photostream on flickr.com")
         let isPublishing = state.publishStatus != nil
         publishButton.isEnabled = !isPublishing && (groups?.hasWork ?? false)
-        publishButton.toolTip = isPublishing ? "Publishing…" : publishButton.isEnabled ? nil : "Every photo is published."
+        publishButton.toolTip = isPublishing ? String(localized: "Publishing…") : publishButton.isEnabled ? nil : String(localized: "Every photo is published.")
     }
 
     @objc private func openLocation(_ sender: Any?) {

@@ -8,7 +8,7 @@ import Foundation
 /// the ones whose edits PixelLoupe renders itself. Photos without a Lightroom preview get theirs from
 /// the original in the background, when the catalog is open.
 nonisolated final class LightroomThumbnailsPhase: LightroomImportPhase {
-    let title = "Importing thumbnails"
+    let title = String(localized: "Importing thumbnails")
 
     private static let batchSize = 400
     private static let maximumConcurrentWrites = 8
@@ -29,7 +29,7 @@ nonisolated final class LightroomThumbnailsPhase: LightroomImportPhase {
               let database = try? SQLiteDatabase(readingFrom: indexURL, immutable: true),
               let statement = try? database.prepare("SELECT imageId, uuid, digest, orientation FROM ImageCacheEntry ORDER BY imageId"),
               let count = try? database.scalarInt("SELECT COUNT(*) FROM ImageCacheEntry") else {
-            context.report.addWarning("No Lightroom previews were found next to the catalog, so thumbnails are made from the original photos.")
+            context.report.addWarning(String(localized: "No Lightroom previews were found next to the catalog, so thumbnails are made from the original photos."))
             return 0
         }
         self.database = database
@@ -81,16 +81,16 @@ nonisolated final class LightroomThumbnailsPhase: LightroomImportPhase {
     func finish(_ context: LightroomImportContext) async throws {
         database = nil
         pyramids = nil
-        context.report.addImported("Thumbnails from Lightroom previews", count: seeded)
+        context.report.addImported(String(localized: "Thumbnails from Lightroom previews"), count: seeded)
         if lowResolution > 0 {
-            context.report.addWarning("\(lowResolution.formatted()) Lightroom preview\(lowResolution == 1 ? " was" : "s were") smaller than a thumbnail. They show until PixelLoupe redraws them from the original photos in the background.")
+            context.report.addWarning(String(localized: "\(lowResolution) Lightroom previews were smaller than a thumbnail. They show until PixelLoupe redraws them from the original photos in the background."))
         }
         let without = max(0, context.idMap.count - seeded)
         if without > 0 {
-            context.report.addWarning("\(without.formatted()) photo\(without == 1 ? " has" : "s have") no Lightroom preview. Thumbnails for those are made from the original photos in the background when the catalog is open.")
+            context.report.addWarning(String(localized: "\(without) photos have no Lightroom preview. Thumbnails for those are made from the original photos in the background when the catalog is open."))
         }
         if unreadable > 0 {
-            context.report.addWarning("\(unreadable.formatted()) Lightroom preview\(unreadable == 1 ? " was" : "s were") damaged and skipped.")
+            context.report.addWarning(String(localized: "\(unreadable) Lightroom previews were damaged and skipped."))
         }
     }
 

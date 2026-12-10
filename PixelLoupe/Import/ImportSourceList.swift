@@ -17,8 +17,8 @@ struct ImportWindowSource: Hashable {
     var isDevice: Bool { urls.count == 1 && ImportDevices.isDeviceURL(urls[0]) }
 
     var title: String {
-        if isDevice { return device?.name ?? "Device" }
-        return urls.count == 1 ? FileManager.default.displayName(atPath: urls[0].path(percentEncoded: false)) : "\(urls.count) Items"
+        if isDevice { return device?.name ?? String(localized: "Device") }
+        return urls.count == 1 ? FileManager.default.displayName(atPath: urls[0].path(percentEncoded: false)) : String(localized: "\(urls.count) Items")
     }
 
     var isSingleFolder: Bool {
@@ -30,7 +30,7 @@ struct ImportWindowSource: Hashable {
 
     /// "Untitled › DCIM › 100MSDCF": the folder's path from its volume, as the top bar shows it.
     var breadcrumb: String {
-        if isDevice { return device.map { "\($0.kindName) · \($0.name)" } ?? "Disconnected" }
+        if isDevice { return device.map { "\($0.kindName) · \($0.name)" } ?? String(localized: "Disconnected") }
         guard urls.count == 1 else { return urls.map(\.lastPathComponent).joined(separator: ", ") }
         return ImportWindowSource.breadcrumb(for: urls[0])
     }
@@ -128,7 +128,7 @@ final class ImportSourceList: NSObject, NSOutlineViewDataSource, NSOutlineViewDe
         outlineView.rowSizeStyle = .default
         outlineView.dataSource = self
         outlineView.delegate = self
-        outlineView.setAccessibilityLabel("Sources")
+        outlineView.setAccessibilityLabel(String(localized: "Sources"))
         outlineView.setAccessibilityIdentifier("importSources")
         outlineView.target = self
         outlineView.action = #selector(rowClicked(_:))
@@ -166,7 +166,7 @@ final class ImportSourceList: NSObject, NSOutlineViewDataSource, NSOutlineViewDe
             let name = (try? url.resourceValues(forKeys: [.volumeLocalizedNameKey]))?.volumeLocalizedName
             let node = ImportSourceNode(kind: .card, title: name ?? url.lastPathComponent, symbol: "sdcard",
                                         source: ImportWindowSource(urls: [url]))
-            node.subtitle = "Memory card"
+            node.subtitle = String(localized: "Memory card")
             return node
         }
         let volumes = mounted.filter { url in !cards.contains { $0.source?.urls.first == url.standardizedFileURL } }.map { url in
@@ -194,7 +194,7 @@ final class ImportSourceList: NSObject, NSOutlineViewDataSource, NSOutlineViewDe
                 locations.append(ImportSourceNode(kind: .dropped, title: source.title, symbol: "doc.on.doc", source: source))
             }
         }
-        locations.append(ImportSourceNode(kind: .chooseFolder, title: "Choose Folder…", symbol: "plus"))
+        locations.append(ImportSourceNode(kind: .chooseFolder, title: String(localized: "Choose Folder…"), symbol: "plus"))
 
         let devices = ImportDevices.shared.devices.map { device in
             let node = ImportSourceNode(kind: .device, title: device.name, symbol: device.symbol,
@@ -203,9 +203,9 @@ final class ImportSourceList: NSObject, NSOutlineViewDataSource, NSOutlineViewDe
             return node
         }
         let deviceRows = devices + cards
-        roots = (deviceRows.isEmpty ? [] : [ImportSourceNode(kind: .header, title: "Devices", symbol: "", children: deviceRows)]) + [
-            ImportSourceNode(kind: .header, title: "Volumes", symbol: "", children: volumes),
-            ImportSourceNode(kind: .header, title: "Locations", symbol: "", children: locations),
+        roots = (deviceRows.isEmpty ? [] : [ImportSourceNode(kind: .header, title: String(localized: "Devices"), symbol: "", children: deviceRows)]) + [
+            ImportSourceNode(kind: .header, title: String(localized: "Volumes"), symbol: "", children: volumes),
+            ImportSourceNode(kind: .header, title: String(localized: "Locations"), symbol: "", children: locations),
         ]
         outlineView.reloadData()
         for root in roots { outlineView.expandItem(root) }
@@ -215,7 +215,7 @@ final class ImportSourceList: NSObject, NSOutlineViewDataSource, NSOutlineViewDe
 
     /// The cards listed under Devices.
     var cards: [ImportWindowSource] {
-        roots.first { $0.title == "Devices" }?.children?.compactMap(\.source) ?? []
+        roots.first { $0.title == String(localized: "Devices") }?.children?.compactMap(\.source) ?? []
     }
 
     /// Fills in a card's camera and New badge, which need its files read.
@@ -225,7 +225,7 @@ final class ImportSourceList: NSObject, NSOutlineViewDataSource, NSOutlineViewDe
             let camera = await ImportCards.cameraName(on: url)
             let isNew = await self?.hasNewPhotos?(url) ?? false
             guard let self else { return }
-            card.subtitle = ["Memory card", camera].compactMap { $0 }.joined(separator: " · ")
+            card.subtitle = [String(localized: "Memory card"), camera].compactMap { $0 }.joined(separator: " · ")
             card.isNew = isNew
             outlineView.reloadItem(card)
         }
@@ -233,7 +233,7 @@ final class ImportSourceList: NSObject, NSOutlineViewDataSource, NSOutlineViewDe
 
     /// Checks the cards' New badges again (after photos are imported).
     func refreshCards() {
-        for node in roots.first(where: { $0.title == "Devices" })?.children ?? [] { describe(node) }
+        for node in roots.first(where: { $0.title == String(localized: "Devices") })?.children ?? [] { describe(node) }
     }
 
     /// Selects the row for `source`, if it's listed.
@@ -417,7 +417,7 @@ final class ImportSourceList: NSObject, NSOutlineViewDataSource, NSOutlineViewDe
             cell.eject.isHidden = false
             cell.eject.target = self
             cell.eject.action = #selector(eject(_:))
-            cell.eject.setAccessibilityLabel("Eject \(node.title)")
+            cell.eject.setAccessibilityLabel(String(localized: "Eject \(node.title)"))
         } else {
             cell.eject.isHidden = true
         }
@@ -445,7 +445,7 @@ final class ImportSourceCell: NSTableCellView {
 
     let count = NSTextField(labelWithString: "")
     let subtitle = NSTextField(labelWithString: "")
-    let newBadge = NSTextField(labelWithString: "New")
+    let newBadge = NSTextField(labelWithString: String(localized: "New"))
     let eject = NSButton(image: NSImage(systemSymbolName: "eject", accessibilityDescription: "Eject") ?? NSImage(), target: nil, action: nil)
 
     init() {
@@ -476,7 +476,7 @@ final class ImportSourceCell: NSTableCellView {
         newBadge.setContentCompressionResistancePriority(.required, for: .horizontal)
         newBadge.widthAnchor.constraint(equalToConstant: 34).isActive = true
         newBadge.heightAnchor.constraint(equalToConstant: 15).isActive = true
-        newBadge.toolTip = "Has photos that aren't in this catalog"
+        newBadge.toolTip = String(localized: "Has photos that aren't in this catalog")
         let titles = NSStackView(views: [text, subtitle])
         titles.orientation = .vertical
         titles.alignment = .leading

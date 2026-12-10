@@ -11,13 +11,13 @@ enum CatalogError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .alreadyExists(let url):
-            "A catalog named “\(url.lastPathComponent)” already exists."
+            String(localized: "A catalog named “\(url.lastPathComponent)” already exists.")
         case .notACatalog(let url):
-            "“\(url.lastPathComponent)” is not a PixelLoupe catalog."
+            String(localized: "“\(url.lastPathComponent)” is not a PixelLoupe catalog.")
         case .unsupportedVersion(let version):
-            "This catalog was created by a newer version of PixelLoupe (format \(version))."
+            String(localized: "This catalog was created by a newer version of PixelLoupe (format \(version)).")
         case .missingStorageLocation:
-            "Choose a folder where imported photos will be stored."
+            String(localized: "Choose a folder where imported photos will be stored.")
         }
     }
 }

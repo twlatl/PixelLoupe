@@ -11,7 +11,7 @@ extension CatalogWindowController {
         var sheet: NSViewController?
         let hosting = NSHostingController(rootView: CatalogSettingsView(store: store) { sheet?.dismiss(nil) })
         hosting.sizingOptions = [.preferredContentSize]
-        hosting.title = "Catalog Settings"
+        hosting.title = String(localized: "Catalog Settings")
         sheet = hosting
         content.presentAsSheet(hosting)
     }

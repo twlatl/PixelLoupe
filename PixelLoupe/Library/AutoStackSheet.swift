@@ -74,18 +74,19 @@ final class AutoStackModel {
 
     var summary: String {
         guard let groups else {
-            return "Comparing photos… \(measured.formatted()) of \(photoIDs.count.formatted())"
+            return String(localized: "Comparing photos… \(measured.formatted()) of \(photoIDs.count.formatted())")
         }
-        guard !groups.isEmpty else { return "No photos are close enough to stack." }
+        guard !groups.isEmpty else { return String(localized: "No photos are close enough to stack.") }
         let photos = groups.reduce(0) { $0 + $1.count }
-        return "Makes \(groups.count.formatted()) stack\(groups.count == 1 ? "" : "s") from \(photos.formatted()) photos."
+        return String(localized: "Makes \(String(localized: "\(groups.count) stacks")) from \(String(localized: "\(photos) photos")).")
     }
 
     var canStack: Bool { !(groups ?? []).isEmpty }
 
     var title: String {
-        let photos = "\(photoIDs.count.formatted()) \(isSelection ? "selected " : "")photo\(photoIDs.count == 1 ? "" : "s")"
-        return "Auto Stack \(photos)"
+        return isSelection
+            ? String(localized: "Auto Stack \(photoIDs.count) selected photos")
+            : String(localized: "Auto Stack \(photoIDs.count) photos")
     }
 }
 
@@ -112,7 +113,7 @@ struct AutoStackView: View {
                         Text("Time between photos: \(model.gapTitle)")
                         HStack {
                             Text("1 s")
-                            MonochromeSliderView(value: $model.gapPosition, range: 0...1, label: "Time between photos", identifier: "autoStackGap")
+                            MonochromeSliderView(value: $model.gapPosition, range: 0...1, label: String(localized: "Time between photos"), identifier: "autoStackGap")
                             Text("1 h")
                         }
                     }
@@ -121,7 +122,7 @@ struct AutoStackView: View {
                         Text("How alike photos must look")
                         HStack {
                             Text("Loose")
-                            MonochromeSliderView(value: $model.strictness, range: 0...1, label: "How alike photos must look", identifier: "autoStackStrictness")
+                            MonochromeSliderView(value: $model.strictness, range: 0...1, label: String(localized: "How alike photos must look"), identifier: "autoStackStrictness")
                             Text("Strict")
                         }
                         .disabled(model.distances == nil)

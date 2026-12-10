@@ -21,12 +21,12 @@ final class ZoomChoiceControl: NSSegmentedControl {
         setLabel("100%", forSegment: Segment.actualPixels.rawValue)
         setMenu(ratioMenu(), forSegment: Segment.ratio.rawValue)
         setShowsMenuIndicator(true, forSegment: Segment.ratio.rawValue)
-        setToolTip("Fit the whole photo, or fill the view (hold for the choice)", forSegment: Segment.fit.rawValue)
-        setToolTip("Actual pixels", forSegment: Segment.actualPixels.rawValue)
-        setToolTip("Other zoom ratios (hold for the choice)", forSegment: Segment.ratio.rawValue)
+        setToolTip(String(localized: "Fit the whole photo, or fill the view (hold for the choice)"), forSegment: Segment.fit.rawValue)
+        setToolTip(String(localized: "Actual pixels"), forSegment: Segment.actualPixels.rawValue)
+        setToolTip(String(localized: "Other zoom ratios (hold for the choice)"), forSegment: Segment.ratio.rawValue)
         target = self
         action = #selector(segmentChosen(_:))
-        setAccessibilityLabel("Zoom")
+        setAccessibilityLabel(String(localized: "Zoom"))
         setAccessibilityIdentifier("secondaryLoupeZoom")
         state.addObserver(self) { [weak self] change in
             if change == .zoom { self?.update() }
