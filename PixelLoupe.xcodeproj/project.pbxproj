@@ -281,6 +281,7 @@
 				ja,
 				"zh-Hans",
 				ru,
+				"pt-BR",
 			);
 			mainGroup = 0A0000000000000000000002;
 			minimizedProjectReferenceProxies = 1;
