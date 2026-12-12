@@ -28,9 +28,69 @@ final class ViewOptionsWindowController: NSWindowController {
 }
 
 struct ViewOptionsView: View {
+    private enum Tab { case grid, loupe }
+
     @Bindable private var options = ViewOptions.shared
+    @State private var tab = Tab.grid
 
     var body: some View {
+        VStack(spacing: 16) {
+            Picker("View", selection: $tab) {
+                Text("Grid View").tag(Tab.grid)
+                Text("Loupe View").tag(Tab.loupe)
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .fixedSize()
+            // Both are laid out, so the window keeps one size.
+            ZStack(alignment: .top) {
+                if tab == .grid { gridView } else { gridView.hidden() }
+                if tab == .loupe { loupeView }
+            }
+        }
+        .padding(20)
+        .frame(width: 540)
+    }
+
+    private var loupeView: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            HStack {
+                Toggle("Show Info Overlay:", isOn: $options.loupe.showsOverlay)
+                Picker("Info overlay", selection: $options.loupe.overlay) {
+                    ForEach(LoupeViewOptions.Overlay.allCases, id: \.self) { Text($0.title).tag($0) }
+                }
+                .labelsHidden()
+            }
+            infoSection("Loupe Info 1", fields: $options.loupe.info1, defaults: LoupeViewOptions.defaultInfo1,
+                        briefly: $options.loupe.showsInfo1Briefly)
+            infoSection("Loupe Info 2", fields: $options.loupe.info2, defaults: LoupeViewOptions.defaultInfo2,
+                        briefly: $options.loupe.showsInfo2Briefly)
+            section("General") {
+                Toggle("Show message when loading or rendering photos", isOn: $options.loupe.showsLoadingMessage)
+            }
+        }
+    }
+
+    private func infoSection(_ title: LocalizedStringKey, fields: Binding<[PhotoLabelField]>,
+                             defaults: [PhotoLabelField], briefly: Binding<Bool>) -> some View {
+        section(title) {
+            HStack(alignment: .top) {
+                VStack(alignment: .leading, spacing: 8) {
+                    ForEach(0..<defaults.count, id: \.self) { line in
+                        fieldPicker("Line \(line + 1) field", selection: fields[line])
+                    }
+                    Toggle("Show briefly when photo changes", isOn: briefly)
+                        .disabled(options.loupe.showsOverlay)
+                }
+                .frame(width: 320)
+                Spacer()
+                Button("Use Defaults") { fields.wrappedValue = defaults }
+                    .disabled(fields.wrappedValue == defaults)
+            }
+        }
+    }
+
+    private var gridView: some View {
         VStack(alignment: .leading, spacing: 16) {
             HStack {
                 Toggle("Show Grid Extras:", isOn: $options.grid.showsExtras)
@@ -108,8 +168,6 @@ struct ViewOptionsView: View {
             }
             .disabled(!options.grid.showsExtras)
         }
-        .padding(20)
-        .frame(width: 540)
     }
 
     private func section(_ title: LocalizedStringKey, @ViewBuilder content: () -> some View) -> some View {

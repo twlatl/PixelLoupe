@@ -143,7 +143,7 @@ final class LibraryViewController: NSViewController {
         compare.view.isHidden = !showCompare
         survey.view.isHidden = !showSurvey
         grid.view.isHidden = showLoupe || showCompare || showSurvey
-        if showLoupe { loupe.refresh() }
+        if showLoupe { loupe.refresh() } else { loupe.didHide() }
         if showCompare { compare.refresh() }
         if showSurvey { survey.refresh() }
         if gridWasHidden, !grid.view.isHidden { view.window?.makeFirstResponder(grid.preferredFirstResponder) }

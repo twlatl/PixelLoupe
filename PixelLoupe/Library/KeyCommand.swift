@@ -38,6 +38,7 @@ enum KeyCommand: Equatable {
     case beforeAfter(BeforeAfterView) // Y left/right, ⌥Y top/bottom, \ before only, ⇧Y split (Develop)
     case toggleSidebars         // Tab
     case addToTargetCollection  // B
+    case cycleInfoOverlay       // I (the loupe's info overlay)
     case removePhoto            // Delete (Photo ▸ Remove Photo)
     case secondaryView(SecondaryView) // ⇧G grid, ⇧E loupe, ⇧C compare, ⇧N survey (Window ▸ Secondary Display)
 
@@ -107,6 +108,7 @@ enum KeyCommand: Equatable {
         case "c": self = .compare
         case "n": self = .survey
         case "r": self = .cropTool
+        case "i": self = .cycleInfoOverlay
         case "j": self = .showClipping
         case "w": self = .whiteBalanceTool
         case "m": self = .linearMask

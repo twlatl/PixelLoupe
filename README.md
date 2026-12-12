@@ -161,6 +161,7 @@ Developer ID, as notarization requires. The disk image is APFS with LZFSE compre
 | `=` / `-` | Larger / smaller thumbnails |
 | `⌘J` | View ▸ View Options…: a floating window of what the Library grid's cells show: compact or expanded cells, header and labels, flags, stars, color label and rotate buttons you can click, thumbnail badges, an index number, tint and tooltips (`Esc` or `⌘W` closes it) |
 | `J` | In the grid: compact cells / expanded cells / no extras |
+| `I` | In the loupe: Info 1 / Info 2 / no info overlay (View Options ▸ Loupe View chooses what each shows) |
 | `⌘U` | Auto Light (Develop) |
 | `⌘G` / `⇧⌘G` | Group the selected photos into a stack / unstack (Photo ▸ Stacking) |
 | `S` / `⇧S` | Collapse or expand the stack of the selected photo / move the selected photo to the top of its stack |

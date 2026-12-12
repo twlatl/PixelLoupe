@@ -423,6 +423,9 @@ final class CatalogWindowController: NSWindowController, NSWindowDelegate, NSToo
             if state.mode == .develop, develop.deleteSelectedSpot() { return true }
             guard !removeTargets.isEmpty else { return false }
             removePhoto(nil)
+        case .cycleInfoOverlay:
+            guard state.mode == .library, state.presentation == .loupe else { return false }
+            cycleInfoOverlay()
         case .showClipping where state.mode == .library && state.presentation == .grid:
             // Lightroom's J in the grid cycles the cells' style.
             cycleGridStyle()
@@ -511,6 +514,8 @@ final class CatalogWindowController: NSWindowController, NSWindowDelegate, NSToo
         case .largerThumbnails, .smallerThumbnails:
             guard secondary.view == .grid else { return false }
             secondary.state.stepThumbnailSize(by: command == .largerThumbnails ? 1 : -1)
+        case .cycleInfoOverlay where secondary.view == .loupe:
+            cycleInfoOverlay()
         case .showClipping where secondary.view == .grid:
             cycleGridStyle()
         case .enlarge, .toggleEnlarge:
@@ -576,6 +581,10 @@ final class CatalogWindowController: NSWindowController, NSWindowDelegate, NSToo
     }
 
     // MARK: - Grid cells
+
+    private func cycleInfoOverlay() {
+        ViewOptions.shared.loupe = ViewOptions.shared.loupe.cycled
+    }
 
     private func cycleGridStyle() {
         ViewOptions.shared.grid = ViewOptions.shared.grid.cycled
