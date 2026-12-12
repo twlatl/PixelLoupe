@@ -5,10 +5,18 @@ import Observation
 /// defaults are how the grid looked before there were options, which is also how the filmstrip keeps looking.
 nonisolated struct GridViewOptions: Codable, Equatable, Sendable {
     enum Style: String, Codable, CaseIterable, Sendable {
-        case compact
+        case compact, expanded
 
-        var title: String { String(localized: "Compact Cells") }
+        var title: String {
+            switch self {
+            case .compact: String(localized: "Compact Cells")
+            case .expanded: String(localized: "Expanded Cells")
+            }
+        }
     }
+
+    /// The expanded cell's header, as Lightroom starts it: left and right, then the second line's.
+    static let defaultHeaderLabels: [PhotoLabelField] = [.fileName, .copyNameOrFileBaseName, .currentDimensions, .fileExtension]
 
     /// How much of the label color tints a cell. A selected cell takes ``selectedBoost`` more.
     enum Tint: Int, Codable, CaseIterable, Sendable {
@@ -32,6 +40,16 @@ nonisolated struct GridViewOptions: Codable, Equatable, Sendable {
     var topLabel = PhotoLabelField.copyNameAndFileBaseName
     var showsBottomLabel = false
     var bottomLabel = PhotoLabelField.cameraAndLens
+    var showsClickableOnHoverOnly = false
+    var showsBadges = false
+    /// The compact cell's rotate buttons.
+    var showsRotationButtons = false
+    var showsExpandedIndexNumber = false
+    var showsHeaderLabels = true
+    var headerLabels = GridViewOptions.defaultHeaderLabels
+    var showsRatingFooter = true
+    var includesColorLabel = true
+    var includesRotationButtons = true
 
     init() {}
 
@@ -52,16 +70,58 @@ nonisolated struct GridViewOptions: Codable, Equatable, Sendable {
         read(.topLabel, into: &topLabel)
         read(.showsBottomLabel, into: &showsBottomLabel)
         read(.bottomLabel, into: &bottomLabel)
+        read(.showsClickableOnHoverOnly, into: &showsClickableOnHoverOnly)
+        read(.showsBadges, into: &showsBadges)
+        read(.showsRotationButtons, into: &showsRotationButtons)
+        read(.showsExpandedIndexNumber, into: &showsExpandedIndexNumber)
+        read(.showsHeaderLabels, into: &showsHeaderLabels)
+        read(.headerLabels, into: &headerLabels)
+        read(.showsRatingFooter, into: &showsRatingFooter)
+        read(.includesColorLabel, into: &includesColorLabel)
+        read(.includesRotationButtons, into: &includesRotationButtons)
+        if headerLabels.count != Self.defaultHeaderLabels.count { headerLabels = Self.defaultHeaderLabels }
+    }
+
+    // MARK: - What a cell shows
+
+    var isExpanded: Bool { showsExtras && style == .expanded }
+    var showsIndex: Bool { showsExtras && (style == .compact ? showsIndexNumber : showsExpandedIndexNumber) }
+    var showsRating: Bool { showsExtras && (style == .compact || showsRatingFooter) }
+    var showsColorSwatch: Bool { isExpanded && showsRatingFooter && includesColorLabel }
+    var showsRotation: Bool {
+        showsExtras && (style == .compact ? showsRotationButtons : showsRatingFooter && includesRotationButtons)
+    }
+
+    /// J: compact cells, expanded cells, no extras, and round again.
+    var cycled: GridViewOptions {
+        var next = self
+        if !showsExtras {
+            next.showsExtras = true
+            next.style = .compact
+        } else if style == .compact {
+            next.style = .expanded
+        } else {
+            next.showsExtras = false
+        }
+        return next
     }
 
     // MARK: - Cell metrics
 
-    /// The strip above the picture for the top label. (The index number sits behind the picture.)
-    var headerHeight: CGFloat { showsExtras && showsTopLabel ? 18 : 0 }
+    /// The strip above the picture: the compact cell's top label, or the expanded cell's header. (The index
+    /// number sits behind the picture.)
+    var headerHeight: CGFloat {
+        guard showsExtras else { return 0 }
+        return style == .compact ? (showsTopLabel ? 18 : 0) : (showsHeaderLabels ? 42 : 0)
+    }
     /// The line below the picture for the bottom label.
-    var bottomLabelHeight: CGFloat { showsExtras && showsBottomLabel ? 14 : 0 }
-    /// Everything below the picture: the rating footer and the bottom label, or just the inset without extras.
-    var footerHeight: CGFloat { showsExtras ? PhotoGridItem.footerHeight + bottomLabelHeight : 6 }
+    var bottomLabelHeight: CGFloat { showsExtras && style == .compact && showsBottomLabel ? 14 : 0 }
+    /// Everything below the picture: the footer and the bottom label, or just the inset without either.
+    var footerHeight: CGFloat {
+        guard showsExtras else { return 6 }
+        if style == .compact { return PhotoGridItem.footerHeight + bottomLabelHeight }
+        return showsRatingFooter || showsFlags ? 28 : 6
+    }
     /// How much taller than wide a cell is.
     var extraHeight: CGFloat { showsExtras ? headerHeight + footerHeight : 0 }
 }

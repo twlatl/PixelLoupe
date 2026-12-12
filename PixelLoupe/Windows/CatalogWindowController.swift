@@ -423,6 +423,9 @@ final class CatalogWindowController: NSWindowController, NSWindowDelegate, NSToo
             if state.mode == .develop, develop.deleteSelectedSpot() { return true }
             guard !removeTargets.isEmpty else { return false }
             removePhoto(nil)
+        case .showClipping where state.mode == .library && state.presentation == .grid:
+            // Lightroom's J in the grid cycles the cells' style.
+            cycleGridStyle()
         case .showClipping:
             guard state.mode == .develop else { return false }
             rootViewController.main.develop.toggleClipping()
@@ -508,6 +511,8 @@ final class CatalogWindowController: NSWindowController, NSWindowDelegate, NSToo
         case .largerThumbnails, .smallerThumbnails:
             guard secondary.view == .grid else { return false }
             secondary.state.stepThumbnailSize(by: command == .largerThumbnails ? 1 : -1)
+        case .showClipping where secondary.view == .grid:
+            cycleGridStyle()
         case .enlarge, .toggleEnlarge:
             setSecondaryView(secondary.view == .grid ? .loupe : .grid)
         case .exit:
@@ -568,6 +573,40 @@ final class CatalogWindowController: NSWindowController, NSWindowDelegate, NSToo
         if state.mode != .library { switchTo(.library) }
         state.presentation = .survey
         return true
+    }
+
+    // MARK: - Grid cells
+
+    private func cycleGridStyle() {
+        ViewOptions.shared.grid = ViewOptions.shared.grid.cycled
+    }
+
+    /// Goes where a grid cell's thumbnail badge points, with the badge's photo selected.
+    func showBadge(_ badge: PhotoGridBadge, of photo: Photo, from view: NSView) {
+        state.selectedPhotoIDs = [photo.objectID]
+        switch badge {
+        case .keywords: addKeywords(nil)
+        case .location: showMap(nil)
+        case .developed: showDevelop(nil)
+        case .cropped:
+            showDevelop(nil)
+            state.developTool = .crop
+        case .collection:
+            let menu = NSMenu()
+            for collection in photo.collections.sorted(by: { $0.path.localizedStandardCompare($1.path) == .orderedAscending }) {
+                let item = NSMenuItem(title: collection.path, action: #selector(showBadgeCollection(_:)), keyEquivalent: "")
+                item.target = self
+                item.representedObject = collection.id
+                menu.addItem(item)
+            }
+            menu.popUp(positioning: nil, at: NSPoint(x: view.bounds.midX, y: view.bounds.midY), in: view)
+        }
+    }
+
+    @objc private func showBadgeCollection(_ item: NSMenuItem) {
+        guard let id = item.representedObject as? UUID,
+              let collection = PhotoCollection.with(id: id, in: store.viewContext) else { return }
+        state.filter.scope = .collection(id: id, content: collection.content)
     }
 
     // MARK: - Rotate and flip (Photo menu)
