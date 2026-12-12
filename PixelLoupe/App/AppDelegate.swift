@@ -13,6 +13,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var settingsWindowController: SettingsWindowController?
     private var aboutWindowController: AboutWindowController?
     private var keyboardShortcutsWindowController: KeyboardShortcutsWindowController?
+    private var viewOptionsWindowController: ViewOptionsWindowController?
 
     private static let lastCatalogKey = "LastCatalogPath"
     /// A security-scoped bookmark to the last catalog (RAW-334), beside its path.
@@ -173,6 +174,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             settingsWindowController = SettingsWindowController()
         }
         settingsWindowController?.showWindow(nil)
+    }
+
+    /// View ▸ View Options… (⌘J): see ``ViewOptionsWindowController``.
+    @objc func showViewOptions(_ sender: Any?) {
+        if viewOptionsWindowController == nil {
+            viewOptionsWindowController = ViewOptionsWindowController()
+        }
+        viewOptionsWindowController?.showWindow(nil)
     }
 
     /// Help ▸ Keyboard Shortcuts (⌘/): see ``KeyboardShortcutsWindowController``.

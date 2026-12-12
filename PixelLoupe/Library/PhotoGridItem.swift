@@ -22,11 +22,12 @@ final class PhotoGridItem: NSCollectionViewItem {
     }
 
     static let identifier = NSUserInterfaceItemIdentifier("PhotoGridItem")
-    static let footerHeight: CGFloat = 20
+    nonisolated static let footerHeight: CGFloat = 20
 
     var cellView: PhotoGridCellView { view as! PhotoGridCellView }
     private var representedPhotoID: UUID?
     private var loadTask: Task<Void, Never>?
+    private var labelTask: Task<Void, Never>?
 
     override func loadView() {
         view = PhotoGridCellView()
@@ -44,13 +45,20 @@ final class PhotoGridItem: NSCollectionViewItem {
         super.prepareForReuse()
         loadTask?.cancel()
         loadTask = nil
+        labelTask?.cancel()
+        labelTask = nil
         representedPhotoID = nil
         cellView.setImage(nil, animated: false)
     }
 
     /// `publishError`: why the last Publish couldn't publish the photo, when the grid shows a publish service.
+    /// `options` and `index` (the photo's place in the view, from 1) are the Library grid's; the filmstrip
+    /// leaves them out, which is the look without any View Options.
     func configure(with photo: Photo, thumbnails: ThumbnailStore, isMissing: Bool = false, reloadThumbnail: Bool = false,
-                   publishError: String? = nil) {
+                   publishError: String? = nil, options: GridViewOptions = GridViewOptions(), index: Int? = nil) {
+        cellView.apply(options)
+        cellView.setIndex(index)
+        showLabels(of: photo, options: options)
         cellView.update(rating: Int(photo.rating), flag: photo.photoFlag, fileType: photo.fileType)
         cellView.setMissing(isMissing)
         cellView.setPublishError(publishError)
@@ -74,6 +82,25 @@ final class PhotoGridItem: NSCollectionViewItem {
             let image = await thumbnails.image(for: id)
             guard let self, !Task.isCancelled, representedPhotoID == id else { return }
             cellView.setImage(image, animated: true)
+        }
+    }
+
+    /// Fills in the top and bottom labels, reading the file afterwards for what the catalog doesn't hold.
+    private func showLabels(of photo: Photo, options: GridViewOptions) {
+        labelTask?.cancel()
+        labelTask = nil
+        let top = options.showsExtras && options.showsTopLabel ? options.topLabel : nil
+        let bottom = options.showsExtras && options.showsBottomLabel ? options.bottomLabel : nil
+        guard top != nil || bottom != nil else { return cellView.setLabels(top: nil, bottom: nil) }
+        let url = photo.fileURL
+        let file = PhotoFileFieldsCache.shared.cached(for: url)
+        cellView.setLabels(top: top?.text(for: photo, file: file), bottom: bottom?.text(for: photo, file: file))
+        guard file == nil, [top, bottom].contains(where: { $0?.needsFile(for: photo) == true }) else { return }
+        let objectID = photo.objectID
+        labelTask = Task { [weak self, weak photo] in
+            guard let file = await PhotoFileFieldsCache.shared.load(url), let self, let photo, !Task.isCancelled,
+                  cellView.photoObjectID == objectID else { return }
+            cellView.setLabels(top: top?.text(for: photo, file: file), bottom: bottom?.text(for: photo, file: file))
         }
     }
 }
@@ -105,6 +132,16 @@ final class PhotoGridCellView: NSView {
     private var infoValue: InfoBadge?
     private var stackInfo: StackInfo?
     private let copyLabel = NSTextField(labelWithString: "")
+    /// View Options' index number: large and faint in the top left corner, behind the picture.
+    private let indexLayer = CAShapeLayer()
+    private var indexText = ""
+    private let topLabel = NSTextField(labelWithString: "")
+    private let bottomLabel = NSTextField(labelWithString: "")
+    private var options = GridViewOptions()
+    /// Constraints that move with the header and bottom label, with their constants when neither shows.
+    private var belowHeader: [(constraint: NSLayoutConstraint, base: CGFloat)] = []
+    private var aboveBottomLabel: [(constraint: NSLayoutConstraint, base: CGFloat)] = []
+    private var placeholderCenter: NSLayoutConstraint?
     private var isRejected = false
     private var isMissing = false
     private var colorLabel = ColorLabel.none
@@ -126,6 +163,10 @@ final class PhotoGridCellView: NSView {
         imageLayer.magnificationFilter = .linear
         imageLayer.actions = ["contents": NSNull(), "bounds": NSNull(), "position": NSNull()]
         layer?.addSublayer(imageLayer)
+
+        indexLayer.actions = ["path": NSNull(), "fillColor": NSNull(), "bounds": NSNull(), "position": NSNull(), "hidden": NSNull()]
+        indexLayer.isHidden = true
+        layer?.insertSublayer(indexLayer, below: imageLayer)
 
         placeholder.font = .systemFont(ofSize: 11, weight: .medium)
         placeholder.textColor = .tertiaryLabelColor
@@ -186,13 +227,40 @@ final class PhotoGridCellView: NSView {
         infoBadge.isHidden = true
         infoBadge.setAccessibilityElement(false)
 
-        for view in [placeholder, ratingLabel, flagView, missingBadge, publishErrorBadge, copyBadge, copyLabel, stackBadge, infoBadge] as [NSView] {
+        // View Options' labels.
+        for label in [topLabel, bottomLabel] {
+            label.font = .systemFont(ofSize: 10)
+            label.textColor = .secondaryLabelColor
+            label.lineBreakMode = .byTruncatingMiddle
+            label.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        }
+        topLabel.alignment = .center
+        bottomLabel.alignment = .center
+        for view in [topLabel, bottomLabel] { view.isHidden = true }
+
+        for view in [placeholder, ratingLabel, flagView, missingBadge, publishErrorBadge, copyBadge, copyLabel, stackBadge, infoBadge,
+                     topLabel, bottomLabel] as [NSView] {
             view.translatesAutoresizingMaskIntoConstraints = false
             addSubview(view)
         }
+        let placeholderCenter = placeholder.centerYAnchor.constraint(equalTo: centerYAnchor, constant: -PhotoGridItem.footerHeight / 2)
+        self.placeholderCenter = placeholderCenter
+        let missingTop = missingBadge.topAnchor.constraint(equalTo: topAnchor, constant: 8)
+        let errorTop = publishErrorBadge.topAnchor.constraint(equalTo: topAnchor, constant: 8)
+        let copyTop = copyBadge.topAnchor.constraint(equalTo: topAnchor, constant: 8)
+        belowHeader = [(missingTop, 8), (errorTop, 8), (copyTop, 8)]
+        let infoBottom = infoBadge.bottomAnchor.constraint(equalTo: ratingLabel.topAnchor, constant: -4)
+        let stackBottom = stackBadge.bottomAnchor.constraint(equalTo: ratingLabel.topAnchor, constant: -4)
+        aboveBottomLabel = [(infoBottom, -4), (stackBottom, -4)]
         NSLayoutConstraint.activate([
+            topLabel.topAnchor.constraint(equalTo: topAnchor, constant: 4),
+            topLabel.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 6),
+            topLabel.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -6),
+            bottomLabel.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 6),
+            bottomLabel.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -6),
+            bottomLabel.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -19),
             placeholder.centerXAnchor.constraint(equalTo: centerXAnchor),
-            placeholder.centerYAnchor.constraint(equalTo: centerYAnchor, constant: -PhotoGridItem.footerHeight / 2),
+            placeholderCenter,
             ratingLabel.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 6),
             ratingLabel.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -3),
             ratingLabel.trailingAnchor.constraint(lessThanOrEqualTo: flagView.leadingAnchor, constant: -4),
@@ -200,15 +268,15 @@ final class PhotoGridCellView: NSView {
             flagView.centerYAnchor.constraint(equalTo: ratingLabel.centerYAnchor),
             flagView.widthAnchor.constraint(equalToConstant: 12),
             flagView.heightAnchor.constraint(equalToConstant: 12),
-            missingBadge.topAnchor.constraint(equalTo: topAnchor, constant: 8),
+            missingTop,
             missingBadge.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -8),
             infoBadge.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -10),
-            infoBadge.bottomAnchor.constraint(equalTo: ratingLabel.topAnchor, constant: -4),
+            infoBottom,
             infoBadge.heightAnchor.constraint(equalToConstant: 14),
             stackBadge.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 10),
-            stackBadge.bottomAnchor.constraint(equalTo: ratingLabel.topAnchor, constant: -4),
+            stackBottom,
             stackBadge.heightAnchor.constraint(equalToConstant: 16),
-            copyBadge.topAnchor.constraint(equalTo: topAnchor, constant: 8),
+            copyTop,
             copyBadge.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 8),
             copyBadge.widthAnchor.constraint(equalToConstant: 14),
             copyBadge.heightAnchor.constraint(equalToConstant: 14),
@@ -217,7 +285,7 @@ final class PhotoGridCellView: NSView {
             copyLabel.leadingAnchor.constraint(greaterThanOrEqualTo: ratingLabel.trailingAnchor, constant: 4),
             copyLabel.trailingAnchor.constraint(lessThanOrEqualTo: flagView.leadingAnchor, constant: -4),
             missingBadge.widthAnchor.constraint(equalToConstant: 16),
-            publishErrorBadge.topAnchor.constraint(equalTo: topAnchor, constant: 8),
+            errorTop,
             publishErrorBadge.trailingAnchor.constraint(equalTo: missingBadge.leadingAnchor, constant: -4),
             publishErrorBadge.widthAnchor.constraint(equalToConstant: 16),
             publishErrorBadge.heightAnchor.constraint(equalToConstant: 16),
@@ -240,10 +308,88 @@ final class PhotoGridCellView: NSView {
         let inset: CGFloat = 6
         imageLayer.frame = CGRect(
             x: inset,
-            y: PhotoGridItem.footerHeight,
+            y: options.footerHeight,
             width: max(0, bounds.width - inset * 2),
-            height: max(0, bounds.height - PhotoGridItem.footerHeight - inset)
+            height: max(0, bounds.height - options.footerHeight - options.headerHeight - inset)
         )
+        layoutIndexNumber()
+    }
+
+    private static let indexFont = NSFont.systemFont(ofSize: 62, weight: .black)
+
+    /// The digits touch the cell's top and left edges.
+    private func layoutIndexNumber() {
+        let size = indexLayer.path?.boundingBoxOfPath.size ?? .zero
+        indexLayer.frame = CGRect(x: 0, y: bounds.height - size.height, width: size.width, height: size.height)
+    }
+
+    /// The outline of the digits in `text` with its lower left at the origin, so it can sit exactly in a corner.
+    /// Each digit is set by its own shape, half a point from the one before, rather than by the font's
+    /// spacing: they're all but touching, whichever digits they are.
+    private static func outline(of text: String) -> CGPath {
+        let font = indexFont as CTFont
+        let characters = Array(text.utf16)
+        var glyphs = [CGGlyph](repeating: 0, count: characters.count)
+        CTFontGetGlyphsForCharacters(font, characters, &glyphs, characters.count)
+        let path = CGMutablePath()
+        var x: CGFloat = 0
+        for glyph in glyphs {
+            guard let digit = CTFontCreatePathForGlyph(font, glyph, nil) else { continue }
+            let ink = digit.boundingBoxOfPath
+            path.addPath(digit, transform: CGAffineTransform(translationX: x - ink.minX, y: 0))
+            x += ink.width + 0.5
+        }
+        let ink = path.boundingBoxOfPath
+        guard !ink.isNull else { return path }
+        var toOrigin = CGAffineTransform(translationX: 0, y: -ink.minY)
+        return path.copy(using: &toOrigin) ?? path
+    }
+
+    /// The number in the cell's appearance: white or black at 15%.
+    private func colorIndexNumber() {
+        let dark = effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+        indexLayer.fillColor = NSColor(white: dark ? 1 : 0, alpha: 0.15).cgColor
+    }
+
+    override func viewDidChangeBackingProperties() {
+        super.viewDidChangeBackingProperties()
+        indexLayer.contentsScale = window?.backingScaleFactor ?? indexLayer.contentsScale
+    }
+
+    /// Shows and hides what View Options chooses, and makes room for it.
+    func apply(_ options: GridViewOptions) {
+        guard options != self.options else { return }
+        self.options = options
+        ratingLabel.isHidden = !options.showsExtras
+        flagView.isHidden = !options.showsExtras || !options.showsFlags
+        copyLabel.isHidden = copyName == nil || !options.showsExtras
+        indexLayer.isHidden = !options.showsExtras || !options.showsIndexNumber
+        for (constraint, base) in belowHeader { constraint.constant = base + options.headerHeight }
+        for (constraint, base) in aboveBottomLabel { constraint.constant = base - options.bottomLabelHeight }
+        placeholderCenter?.constant = (options.headerHeight - options.footerHeight) / 2
+        updateToolTip()
+        updateAccessibilityValue()
+        updateAppearance()
+        needsLayout = true
+    }
+
+    func setIndex(_ index: Int?) {
+        let text = index.map(String.init) ?? ""
+        guard text != indexText else { return }
+        indexText = text
+        indexLayer.path = Self.outline(of: text)
+        indexLayer.contentsScale = window?.backingScaleFactor ?? NSScreen.main?.backingScaleFactor ?? 2
+        layoutIndexNumber()
+        updateAccessibilityValue()
+    }
+
+    /// The top and bottom labels' text; nil hides a label.
+    func setLabels(top: String?, bottom: String?) {
+        topLabel.stringValue = top ?? ""
+        topLabel.isHidden = top == nil
+        bottomLabel.stringValue = bottom ?? ""
+        bottomLabel.isHidden = bottom == nil
+        updateAccessibilityValue()
     }
 
     func setImage(_ image: CGImage?, animated: Bool) {
@@ -275,19 +421,27 @@ final class PhotoGridCellView: NSView {
     /// Marks a virtual copy: a badge, its name in the footer, and a tooltip.
     func setCopy(name: String?, fileName: String) {
         copyBadge.isHidden = name == nil
-        copyLabel.isHidden = name == nil
+        copyLabel.isHidden = name == nil || !options.showsExtras
         copyLabel.stringValue = name ?? ""
-        toolTip = name.map { String(localized: "\(fileName) — \($0) (virtual copy)") } ?? fileName
+        fileNameToolTip = name.map { String(localized: "\(fileName) — \($0) (virtual copy)") } ?? fileName
+        updateToolTip()
         copyName = name
         setAccessibilityLabel(name.map { String(localized: "\(fileName), \($0)") } ?? fileName)
     }
 
     private var copyName: String?
+    private var fileNameToolTip: String?
+
+    private func updateToolTip() {
+        toolTip = options.showsTooltips ? fileNameToolTip : nil
+    }
 
     private func updateAccessibilityValue() {
-        setAccessibilityValue([
+        let labels = [topLabel, bottomLabel].filter { !$0.isHidden && !$0.stringValue.isEmpty }.map(\.stringValue)
+        let extras = (indexLayer.isHidden || indexText.isEmpty ? [] : [indexText]) + labels
+        setAccessibilityValue((extras + [
             ratingDescription, flagDescription, colorLabel == .none ? nil : String(localized: "\(colorLabel.title) label"), copyName.map { String(localized: "Virtual copy \($0)") }, infoValue.map { $0.symbol != nil ? String(localized: "Video, \($0.text)") : $0.text }, stackInfo.map { $0.isTop ? String(localized: "Top of a stack of \($0.count)") : String(localized: "In a stack") },
-        ].compactMap { $0 }.joined(separator: ", "))
+        ].compactMap { $0 }).joined(separator: ", "))
     }
 
     struct InfoBadge: Equatable {
@@ -356,13 +510,15 @@ final class PhotoGridCellView: NSView {
     }
 
     private func updateAppearance() {
+        colorIndexNumber()
         let selected = isSelected || isHighlighted
         let appearance = effectiveAppearance
         appearance.performAsCurrentDrawingAppearance {
             var background = selected ? GridColors.selectedCell(for: appearance) : GridColors.cell(for: appearance)
-            if colorLabel != .none {
+            if colorLabel != .none, options.showsExtras, options.tintsWithLabelColors {
                 // The label color over the cell color, stronger when selected.
-                background = background.blended(withFraction: selected ? 0.55 : 0.4, of: colorLabel.color) ?? background
+                let fraction = options.labelTint.fraction + (selected ? GridViewOptions.Tint.selectedBoost : 0)
+                background = background.blended(withFraction: fraction, of: colorLabel.color) ?? background
             }
             // The members of an open stack are tinted, as in Lightroom.
             if let info = stackInfo, !info.isCollapsed, info.count > 1 {

@@ -110,7 +110,8 @@ final class GridViewController: NSViewController, NSCollectionViewDelegate, NSFe
             let item = collectionView.makeItem(withIdentifier: PhotoGridItem.identifier, for: indexPath)
             if let item = item as? PhotoGridItem, let photo = try? context.existingObject(with: objectID) as? Photo {
                 item.configure(with: photo, thumbnails: thumbnails, isMissing: availability.isMissing(photo.id),
-                               publishError: self?.publishGroups?.errors[objectID])
+                               publishError: self?.publishGroups?.errors[objectID],
+                               options: ViewOptions.shared.grid, index: self?.indexNumber(at: indexPath))
             }
             return item
         }
@@ -152,6 +153,10 @@ final class GridViewController: NSViewController, NSCollectionViewDelegate, NSFe
         collectionView.registerForDraggedTypes([.pixelLoupePhotos])
         updateHoverTracking()
         NotificationCenter.default.addObserver(
+            self, selector: #selector(viewOptionsDidChange(_:)),
+            name: ViewOptions.didChangeNotification, object: ViewOptions.shared
+        )
+        NotificationCenter.default.addObserver(
             self, selector: #selector(contextObjectsDidChange(_:)),
             name: .NSManagedObjectContextObjectsDidChange, object: context
         )
@@ -192,8 +197,7 @@ final class GridViewController: NSViewController, NSCollectionViewDelegate, NSFe
                   let photo = try? store.viewContext.existingObject(with: objectID) as? Photo,
                   photo.id == id,
                   let item = collectionView.item(at: indexPath) as? PhotoGridItem else { continue }
-            item.configure(with: photo, thumbnails: store.thumbnails, isMissing: store.availability.isMissing(photo.id), reloadThumbnail: true,
-                           publishError: publishGroups?.errors[objectID])
+            configure(item, with: photo, at: indexPath, reloadThumbnail: true)
         }
     }
 
@@ -379,6 +383,7 @@ final class GridViewController: NSViewController, NSCollectionViewDelegate, NSFe
         shownScope = state.filter.scope
         dataSource.apply(snapshot, animatingDifferences: animated && view.window != nil)
         refreshPublishDecorations()
+        refreshIndexNumbers()
         updateScopePhotoCount(shown: snapshot.numberOfItems)
         state.photoOrder = snapshot.itemIdentifiers
 
@@ -450,8 +455,7 @@ final class GridViewController: NSViewController, NSCollectionViewDelegate, NSFe
             guard let id = dataSource.itemIdentifier(for: indexPath), changed.contains(id),
                   let item = collectionView.item(at: indexPath) as? PhotoGridItem,
                   let photo = try? store.viewContext.existingObject(with: id) as? Photo else { continue }
-            item.configure(with: photo, thumbnails: store.thumbnails, isMissing: store.availability.isMissing(photo.id),
-                           publishError: publishGroups?.errors[id])
+            configure(item, with: photo, at: indexPath)
         }
     }
 
@@ -461,8 +465,42 @@ final class GridViewController: NSViewController, NSCollectionViewDelegate, NSFe
             guard let id = dataSource.itemIdentifier(for: indexPath),
                   let photo = try? store.viewContext.existingObject(with: id) as? Photo,
                   let item = collectionView.item(at: indexPath) as? PhotoGridItem else { continue }
-            item.configure(with: photo, thumbnails: store.thumbnails, isMissing: store.availability.isMissing(photo.id),
-                           publishError: publishGroups?.errors[id])
+            configure(item, with: photo, at: indexPath)
+        }
+    }
+
+    // MARK: - View Options
+
+    private func configure(_ item: PhotoGridItem, with photo: Photo, at indexPath: IndexPath, reloadThumbnail: Bool = false) {
+        item.configure(with: photo, thumbnails: store.thumbnails, isMissing: store.availability.isMissing(photo.id),
+                       reloadThumbnail: reloadThumbnail, publishError: publishGroups?.errors[photo.objectID],
+                       options: ViewOptions.shared.grid, index: indexNumber(at: indexPath))
+    }
+
+    /// The photo's place among those the grid shows, from 1, counting through a publish service's groups.
+    private func indexNumber(at indexPath: IndexPath) -> Int {
+        (0..<indexPath.section).reduce(indexPath.item + 1) { $0 + collectionView.numberOfItems(inSection: $1) }
+    }
+
+    /// Photos arriving, leaving or moving renumber the cells that stay.
+    private func refreshIndexNumbers() {
+        guard ViewOptions.shared.grid.showsIndexNumber else { return }
+        for indexPath in collectionView.indexPathsForVisibleItems() {
+            (collectionView.item(at: indexPath) as? PhotoGridItem)?.cellView.setIndex(indexNumber(at: indexPath))
+        }
+    }
+
+    /// View Options changed: resize the cells, keeping the active photo where it was, and redraw them.
+    @objc private func viewOptionsDidChange(_ notification: Notification) {
+        holdSelectionPosition()
+        updateItemSize()
+        restoreSelectionPosition()
+        heldPosition = nil
+        for indexPath in collectionView.indexPathsForVisibleItems() {
+            guard let id = dataSource.itemIdentifier(for: indexPath),
+                  let photo = try? store.viewContext.existingObject(with: id) as? Photo,
+                  let item = collectionView.item(at: indexPath) as? PhotoGridItem else { continue }
+            configure(item, with: photo, at: indexPath)
         }
     }
 
@@ -484,7 +522,7 @@ final class GridViewController: NSViewController, NSCollectionViewDelegate, NSFe
             state.thumbnailSizeStops = GridSizing.sizeStops(availableWidth: available, spacing: layout.minimumInteritemSpacing,
                                                             in: LibraryState.thumbnailSizeRange)
         }
-        let size = NSSize(width: width, height: width + PhotoGridItem.footerHeight)
+        let size = NSSize(width: width, height: width + ViewOptions.shared.grid.extraHeight)
         guard size != layout.itemSize else { return }
         layout.itemSize = size
         layout.invalidateLayout()
