@@ -104,6 +104,7 @@ import AppKit
     @objc optional func revealInFinder(_ sender: Any?)
     @objc optional func showSettings(_ sender: Any?)
     @objc optional func showKeyboardShortcuts(_ sender: Any?)
+    @objc optional func showViewOptions(_ sender: Any?)
     @objc optional func openSupportPage(_ sender: Any?)
     @objc optional func showWatermarkEditor(_ sender: Any?)
     @objc optional func showCatalogSettings(_ sender: Any?)
@@ -434,6 +435,8 @@ enum MainMenu {
         // = and - (Lightroom's thumbnail size keys) are single-key shortcuts handled by the window.
         menu.addItem(item(String(localized: "Larger Thumbnails"), #selector(PixelLoupeActions.increaseThumbnailSize(_:))))
         menu.addItem(item(String(localized: "Smaller Thumbnails"), #selector(PixelLoupeActions.decreaseThumbnailSize(_:))))
+        // ⌘J, as in Lightroom.
+        menu.addItem(item(String(localized: "View Options…"), #selector(PixelLoupeActions.showViewOptions(_:)), "j"))
         menu.addItem(.separator())
         menu.addItem(item(String(localized: "Toggle Sidebar"), #selector(NSSplitViewController.toggleSidebar(_:)), "s", modifiers: [.command, .control]))
         // \, Lightroom's Library Filter bar key; handled by the window in Library (Develop's Before Only
