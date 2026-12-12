@@ -153,6 +153,12 @@ final class DevelopViewController: NSViewController, MTKViewDelegate {
     }
     private var displayedPhotoID: NSManagedObjectID?
     private var loadTask: Task<Void, Never>?
+    /// The original of the Super Resolution result shown, for View ▸ Before/After ▸ Original/Super Resolution.
+    private var comparison: (source: DevelopSource, adjustments: PhotoAdjustments)?
+    private var comparisonTask: Task<Void, Never>?
+    private var superResolutionObserver: NSObjectProtocol?
+    /// Where its line is, as a fraction of the photo's visible width.
+    private var comparisonDivider: CGFloat = 0.5
 
     init(store: CatalogStore, state: LibraryState) {
         self.store = store
@@ -214,10 +220,19 @@ final class DevelopViewController: NSViewController, MTKViewDelegate {
         maskOverlay.isHidden = true
         retouchOverlay.isHidden = true
         removeOverlay.isHidden = true
-        for view in [metalView!, beforeAfterOverlay, zoomClickView, loupeOverlay, cropOverlay, focusOverlay, maskOverlay, retouchOverlay, removeOverlay, fringePicker, whiteBalancePicker, gradingPicker, infoLabel, messageLabel, locateButton, spinner] as [NSView] {
+        for view in [metalView!, zoomClickView, beforeAfterOverlay, loupeOverlay, cropOverlay, focusOverlay, maskOverlay, retouchOverlay, removeOverlay, fringePicker, whiteBalancePicker, gradingPicker, infoLabel, messageLabel, locateButton, spinner] as [NSView] {
             view.translatesAutoresizingMaskIntoConstraints = false
             previewContainer.addSubview(view)
         }
+        beforeAfterOverlay.onDrag = { [weak self] fraction in
+            guard let self else { return }
+            comparisonDivider = fraction.clamped(to: 0...1)
+            metalView.needsDisplay = true
+        }
+        // Right-clicking the photo offers Enhance, as in Lightroom; the catalog window handles it.
+        let photoMenu = NSMenu()
+        photoMenu.addItem(MainMenu.enhanceItem())
+        zoomClickView.menu = photoMenu
         // Redraw the preview when the theme or Matte Color changes.
         previewContainer.onMatteChange = { [weak self] in self?.metalView.needsDisplay = true }
 
@@ -350,6 +365,9 @@ final class DevelopViewController: NSViewController, MTKViewDelegate {
                 retouchOverlay.zoomDidChange()
             case .beforeAfter:
                 metalView.needsDisplay = true
+                updateSuperResolutionStatus()
+            case .importStatus:
+                updateSuperResolutionStatus()
             case .focusPoints:
                 loadFocusPoints()
                 metalView.needsDisplay = true
@@ -1472,8 +1490,14 @@ final class DevelopViewController: NSViewController, MTKViewDelegate {
     private var skyModelObserver: NSObjectProtocol?
     private var denoiseObservers: [NSObjectProtocol] = []
 
-    /// Redraws when AI Denoise's model arrives (the photo is then denoised) or a photo has been denoised (RAW-316).
+    /// Redraws when AI Denoise's model arrives (the photo is then denoised) or a photo has been denoised (RAW-316), and
+    /// keeps the Super Resolution section up with its model's download (RAW-317).
     private func observeDenoise() {
+        superResolutionObserver = NotificationCenter.default.addObserver(
+            forName: SuperResolutionModel.didChange, object: nil, queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated { self?.updateSuperResolutionStatus() }
+        }
         denoiseObservers = [DenoiseStore.didDenoise, DenoiseModel.didChange].map { name in
             NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
                 MainActor.assumeIsolated {
@@ -2535,6 +2559,7 @@ final class DevelopViewController: NSViewController, MTKViewDelegate {
             displayedPhotoID = nil
             presetsPanel.photo = nil
             source = nil
+            endComparison()
             loadFocusPoints()
             loupeSource = nil
             placeholder = nil
@@ -2542,6 +2567,7 @@ final class DevelopViewController: NSViewController, MTKViewDelegate {
             presetsPanel.isEditingEnabled = false
             panel.display(PhotoAdjustments(), asShotWhiteBalance: (6500, 0))
             panel.denoiseStatus = nil
+            panel.superResolutionView.status = nil
             lensContext = nil
             lensPanel.isEditingEnabled = false
             lensPanel.display(.init(), status: .unavailable, catalog: LensCatalog())
@@ -2574,6 +2600,7 @@ final class DevelopViewController: NSViewController, MTKViewDelegate {
         removeSelectedID = nil
         source = nil
         loupeSource = nil
+        endComparison()
         placeholder = (store.standardPreviews.cachedImage(for: photo.id) ?? store.thumbnails.cachedImage(for: photo.id))
             .map { CIImage(cgImage: $0) }
         adjustments = photo.adjustments
@@ -2598,6 +2625,7 @@ final class DevelopViewController: NSViewController, MTKViewDelegate {
         clearLightingStatus()
         showLens()
         panel.cameraModel = photo.cameraModel
+        loadSuperResolutionStatus()
         presetsPanel.photo = .init(cameraModel: photo.cameraModel)
         infoLabel.stringValue = [
             photo.fileName,
@@ -2661,12 +2689,74 @@ final class DevelopViewController: NSViewController, MTKViewDelegate {
             // masks need has been found (a render off the main thread may have found it without saying so).
             if state.developTool == .mask { showMasks() }
             metalView.needsDisplay = true
+            loadComparison(for: id)
 
             // The loupe's full-resolution decoder isn't needed to show the photo; load it after.
             let loupe = await Self.loadSource(location)
             guard displayedPhotoID == id else { return }
             loupeSource = loupe?.source
             placeholder = nil
+            metalView.needsDisplay = true
+        }
+    }
+
+    /// The defaults key listing the Super Resolution results whose comparison has been shown once.
+    static let comparisonShownKey = "superResolutionComparisonShown"
+
+    /// What the Super Resolution section says about the photo, less what changes while it's shown.
+    private func loadSuperResolutionStatus() {
+        guard let id = displayedPhotoID, let photo = try? store.viewContext.existingObject(with: id) as? Photo, !photo.isVideo,
+              let job = PhotoEditing(store: store).enhanceJobs([id]).first
+        else {
+            panel.superResolutionView.status = nil
+            return
+        }
+        var status = SuperResolutionPanelStatus(name: job.url.lastPathComponent, width: job.width, height: job.height, problem: job.problem)
+        if case .alreadyEnhanced = job.problem { status.isResult = true }
+        panel.superResolutionView.status = status
+        updateSuperResolutionStatus()
+    }
+
+    /// The parts of the section that change: the model's download, a running Enhance and the comparison.
+    private func updateSuperResolutionStatus() {
+        guard var status = panel.superResolutionView.status else { return }
+        status.model = SuperResolutionModel.shared.state
+        status.progress = state.mergeKind == .superResolution
+            ? state.mergeStatus.map { Double($0.completed) / Double(max($0.total, 1)) } : nil
+        status.isBusy = state.mergeStatus != nil
+        status.hasOriginal = comparison != nil
+        status.isComparing = state.beforeAfter == .original
+        panel.superResolutionView.status = status
+    }
+
+    private func endComparison() {
+        comparisonTask?.cancel()
+        comparison = nil
+        comparisonDivider = 0.5
+        if state.beforeAfter == .original { state.beforeAfter = nil }
+    }
+
+    /// Opens the original of the Super Resolution result `id`, if it's one and the original is there. The first time a
+    /// result is opened, the two are shown with the line between them.
+    private func loadComparison(for id: NSManagedObjectID) {
+        guard let photo = try? store.viewContext.existingObject(with: id) as? Photo, let sourceID = photo.enhancedSourceID else { return }
+        let request = NSFetchRequest<Photo>(entityName: "Photo")
+        request.predicate = NSPredicate(format: "id == %@", sourceID as CVarArg)
+        request.fetchLimit = 1
+        guard let original = try? store.viewContext.fetch(request).first else { return }
+        let location = PhotoSourceLocation(original: original.fileURL)
+        let adjustments = original.adjustments, uuid = photo.id.uuidString
+        comparisonTask = Task { [weak self] in
+            let loaded = await Self.loadSource(location)
+            guard let self, !Task.isCancelled, displayedPhotoID == id, let original = loaded?.source else { return }
+            comparison = (original, adjustments)
+            updateSuperResolutionStatus()
+            var shown = Defaults.store.stringArray(forKey: Self.comparisonShownKey) ?? []
+            if !shown.contains(uuid), ![.crop, .mask, .remove, .retouch].contains(state.developTool) {
+                shown.append(uuid)
+                Defaults.store.set(shown, forKey: Self.comparisonShownKey)
+                state.beforeAfter = .original
+            }
             metalView.needsDisplay = true
         }
     }
@@ -2861,10 +2951,21 @@ final class DevelopViewController: NSViewController, MTKViewDelegate {
             let beforeAdjustments = shownAdjustments.before
             // The photo at `scale` from `source`: as edited, before the edits, or split between them.
             func photo(from source: DevelopSource, scale: CGFloat, showing content: BeforeAfterContent) -> CIImage {
+                if content == .original, let comparison = self.comparison {
+                    // The original at twice the scale has as many pixels as the result at this one.
+                    var settings = shownAdjustments
+                    if !settings.whiteBalance.isActive { settings.whiteBalance = comparison.adjustments.whiteBalance }
+                    settings.denoise = comparison.adjustments.denoise
+                    settings.lens.enableProfileCorrections = comparison.adjustments.lens.enableProfileCorrections
+                    let enlargement = source.nativeSize.width / max(comparison.source.nativeSize.width, 1)
+                    return comparison.source.image(with: settings, scale: scale * enlargement,
+                                                   geometry: cropping ? .straightenedOnly : .cropped)
+                }
                 let after = source.image(with: shownAdjustments, scale: scale, geometry: cropping ? .straightenedOnly : .cropped)
                 guard content != .after else { return after }
                 return content.compose(before: source.image(with: beforeAdjustments, scale: scale, geometry: .cropped), after: after)
             }
+            let comparison = beforeAfter == .original ? comparison : nil
             let content: BeforeAfterContent = switch beforeAfter {
             case .beforeOnly?: .before
             case .split?: .split
@@ -2983,6 +3084,20 @@ final class DevelopViewController: NSViewController, MTKViewDelegate {
                         before: points(before.intersection(panes.before), backingScale), after: points(rect.intersection(panes.after), backingScale)
                     )
                     // The zoom animation moves one photo; side by side, both just change.
+                    pendingZoomAnimation = false
+                    zoomAnimation = nil
+                } else if comparison != nil {
+                    // Both placed alike, the original over the result left of the line.
+                    let beneath = output
+                    _ = place(photo(from: source, scale: previewScale, showing: .original), showing: .original, in: bounds)
+                    let original = output
+                    output = beneath
+                    rect = place(afterImage, showing: .after, in: bounds)
+                    let shown = rect.intersection(bounds)
+                    let dividerX = (shown.minX + shown.width * comparisonDivider).rounded()
+                    let left = CGRect(x: bounds.minX, y: bounds.minY, width: max(dividerX - bounds.minX, 0), height: bounds.height)
+                    output = original.cropped(to: left).composited(over: output)
+                    newArrangement = .original(photo: points(shown, backingScale), dividerX: dividerX / backingScale)
                     pendingZoomAnimation = false
                     zoomAnimation = nil
                 } else {

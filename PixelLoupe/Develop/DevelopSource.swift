@@ -92,6 +92,8 @@ nonisolated final class DevelopSource {
         if SupportedImageTypes.isRaw(url), let raw = CIRAWFilter(imageURL: url), let output = raw.outputImage {
             isRaw = true
             rawFilter = raw
+            // A Super Resolution DNG renders as its original does, with the original's engine settings (RAW-317).
+            SuperResolutionInfo.read(from: url)?.apply(to: raw)
             rawDefaults = RawDefaults(raw, lensCorrection: raw.isLensCorrectionSupported && raw.isLensCorrectionEnabled)
             baseImage = nil
             nativeSize = output.extent.size
@@ -368,6 +370,49 @@ nonisolated final class DevelopSource {
         defer { rawFilter.linearSpaceFilter = nil }
         guard let output = rawFilter.outputImage, !output.extent.isEmpty else { return nil }
         return capture.captured
+    }
+
+    /// The photo as Super Resolution upscales it (RAW-317): a RAW file's linear decode at full size with `adjustments`'
+    /// white balance, AI Denoise and built-in lens profile, and the engine's sharpening, but no exposure or tone, which
+    /// stay editable on the result. Sharpening comes before the upscale: on the larger photo it does next to nothing,
+    /// and the model has little to work with in an unsharpened decode. in linear Rec. 2020, after the camera's orientation. Nil for files the engine doesn't decode.
+    /// Waits for Denoise's pixels, so call it off the main thread.
+    func superResolutionInput(_ adjustments: PhotoAdjustments) -> (image: CIImage, info: SuperResolutionInfo, baselineExposure: Double)? {
+        guard let rawDefaults, !isSmartPreview else { return nil }
+        let denoised = denoiser.denoised(for: self, adjustments: adjustments, waiting: true)
+        // Set aside what the decode below changes, so the info records the original's rendering.
+        guard let engine = CIRAWFilter(imageURL: url) else { return nil }
+        SuperResolutionInfo.read(from: url)?.apply(to: engine)
+        let info = SuperResolutionInfo(engine)
+        let baselineExposure = Double(engine.baselineExposure)
+
+        engine.scaleFactor = 1
+        let whiteBalance = adjustments.whiteBalance
+        engine.neutralTemperature = whiteBalance.isActive
+            ? Float(whiteBalance.temperature ?? Double(rawDefaults.neutralTemperature)) : rawDefaults.neutralTemperature
+        engine.neutralTint = whiteBalance.isActive ? Float(whiteBalance.tint ?? Double(rawDefaults.neutralTint)) : rawDefaults.neutralTint
+        engine.exposure = 0
+        engine.baselineExposure = 0
+        engine.boostAmount = 0
+        engine.shadowBias = 0
+        engine.localToneMapAmount = 0
+        engine.isGamutMappingEnabled = false
+        // As the photo renders: the engine's own sharpening, unless the pipeline's takes its place (which then stays on
+        // the result).
+        if adjustments.sharpen.isActive {
+            if engine.isSharpnessSupported { engine.sharpnessAmount = 0 }
+            if engine.isDetailSupported { engine.detailAmount = 0 }
+        }
+        if engine.isLensCorrectionSupported { engine.isLensCorrectionEnabled = isBuiltInLensProfileApplied(adjustments) }
+        if let denoised {
+            if engine.isLuminanceNoiseReductionSupported { engine.luminanceNoiseReductionAmount = 0 }
+            if engine.isColorNoiseReductionSupported { engine.colorNoiseReductionAmount = 0 }
+            engine.linearSpaceFilter = DenoiseStageFilter(
+                denoised: denoised, strength: PhotoAdjustments.Denoise.strength(adjustments.denoise.amount), next: nil
+            )
+        }
+        guard let output = engine.outputImage, !output.extent.isEmpty, !output.extent.isInfinite else { return nil }
+        return (output, info, baselineExposure)
     }
 
     /// The camera the file says it's from: a camera profile's hue/saturation map is for its own camera only.

@@ -63,6 +63,8 @@ final class AdjustmentsPanelViewController: NSViewController {
         didSet { if denoiseStatus != oldValue { refreshDenoiseNote?() } }
     }
     private var refreshDenoiseNote: (() -> Void)?
+    /// The Super Resolution section's content.
+    let superResolutionView = SuperResolutionPanelView()
 
     private let stack = NSStackView()
     /// The other panels' views in embedded sections (``addEmbeddedSection(_:symbol:content:atTop:)``).
@@ -329,6 +331,7 @@ final class AdjustmentsPanelViewController: NSViewController {
         buildNoiseReduction()
         buildSharpen()
         buildDenoise()
+        buildSuperResolution()
         buildVignette()
         buildEffects()
         buildTransform()
@@ -1719,6 +1722,17 @@ final class AdjustmentsPanelViewController: NSViewController {
             bar.toolTip = text
         }
         refreshers.append { [weak self] in self?.refreshDenoiseNote?() }
+    }
+
+    /// Super Resolution (RAW-317), under Denoise. Not an adjustment: it makes a new photo, so it has no switch or Reset.
+    private func buildSuperResolution() {
+        let section = AdjustmentSectionView(title: String(localized: "Super Resolution"), symbolName: "arrow.up.left.and.arrow.down.right",
+                                            hasToggle: false, scope: scopeName)
+        stack.addArrangedSubview(section)
+        section.widthAnchor.constraint(equalTo: stack.widthAnchor, constant: -(stack.edgeInsets.left + stack.edgeInsets.right)).isActive = true
+        section.addControl(superResolutionView)
+        section.addHeaderAccessory(superResolutionView.progressBar)
+        embeddedContent.append(superResolutionView)
     }
 
     /// How far the Denoise section's progress bar is filled, or nil to hide it: while it's applied and the model is

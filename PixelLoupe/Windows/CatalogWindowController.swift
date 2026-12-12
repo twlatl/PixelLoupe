@@ -1238,6 +1238,8 @@ final class CatalogWindowController: NSWindowController, NSWindowDelegate, NSToo
             return exportTask == nil && window?.attachedSheet == nil && !state.selectedPhotoIDs.isEmpty
         case #selector(cancelExport(_:)):
             return exportTask != nil
+        case #selector(enhancePhotos(_:)):
+            return mergeTask == nil && window?.attachedSheet == nil && !state.selectedPhotoIDs.isEmpty
         case #selector(photoMergeHDR(_:)), #selector(photoMergePanorama(_:)),
              #selector(photoMergeHDRWithPreviousSettings(_:)), #selector(photoMergePanoramaWithPreviousSettings(_:)),
              #selector(photoMergeHDRPanorama(_:)):
@@ -1332,6 +1334,10 @@ final class CatalogWindowController: NSWindowController, NSWindowDelegate, NSToo
             (item as? NSMenuItem)?.state = state.mode == .develop && view != nil && state.beforeAfter == view ? .on : .off
             // \ belongs to Show Filter Bar in Library.
             if view == .beforeOnly { (item as? NSMenuItem)?.keyEquivalent = state.mode == .develop ? "\\" : "" }
+            // Original/Super Resolution is for Super Resolution results.
+            if view == .original {
+                return !typing && state.mode == .develop && editing.photos(state.selectedPhotoIDs).first?.enhancedSourceID != nil
+            }
             return !typing && state.mode == .develop && !state.selectedPhotoIDs.isEmpty
         case #selector(whiteBalanceSelector(_:)):
             // Shown with W in the menu; disabled while typing so the key reaches the text field.

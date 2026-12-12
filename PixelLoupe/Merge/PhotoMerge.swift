@@ -8,6 +8,8 @@ nonisolated enum PhotoMergeKind: Sendable {
     case panorama
     case hdrPanorama
     case focusStack
+    /// Not a merge: Enhance's Super Resolution (RAW-317), which shares the merges' progress and Cancel.
+    case superResolution
 
     /// What the merged file adds to the earliest photo's name, as Lightroom names them:
     /// `IMG_0001-HDR.dng`, `IMG_0001-Pano.dng`, `IMG_0001-HDR-Pano.dng` (and `IMG_0001-Focus.dng`,
@@ -18,6 +20,7 @@ nonisolated enum PhotoMergeKind: Sendable {
         case .panorama: "Pano"
         case .hdrPanorama: "HDR-Pano"
         case .focusStack: "Focus"
+        case .superResolution: SuperResolution.suffix
         }
     }
 
@@ -28,6 +31,7 @@ nonisolated enum PhotoMergeKind: Sendable {
         case .panorama: String(localized: "Merging Panorama")
         case .hdrPanorama: String(localized: "Merging HDR Panorama")
         case .focusStack: String(localized: "Merging Focus Stack")
+        case .superResolution: String(localized: "Enhancing")
         }
     }
 
@@ -37,6 +41,7 @@ nonisolated enum PhotoMergeKind: Sendable {
         case .panorama: String(localized: "Cancel Panorama Merge")
         case .hdrPanorama: String(localized: "Cancel HDR Panorama Merge")
         case .focusStack: String(localized: "Cancel Focus Stack Merge")
+        case .superResolution: String(localized: "Cancel Enhance")
         }
     }
 }

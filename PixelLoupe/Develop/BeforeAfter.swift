@@ -12,6 +12,8 @@ enum BeforeAfterView: Int, CaseIterable {
     case beforeOnly
     /// One photo, before left of a line down the middle and after right of it (⇧Y).
     case split
+    /// A Super Resolution result against its original enlarged the ordinary way, with a line to drag (RAW-317).
+    case original
 
     var title: String {
         switch self {
@@ -19,6 +21,7 @@ enum BeforeAfterView: Int, CaseIterable {
         case .topBottom: String(localized: "Top/Bottom")
         case .beforeOnly: String(localized: "Before Only")
         case .split: String(localized: "Split Screen")
+        case .original: String(localized: "Original/Super Resolution")
         }
     }
 
@@ -41,7 +44,7 @@ enum BeforeAfterView: Int, CaseIterable {
                 CGRect(x: bounds.minX, y: bounds.maxY - height, width: bounds.width, height: height),
                 CGRect(x: bounds.minX, y: bounds.minY, width: bounds.width, height: height)
             )
-        case .beforeOnly, .split:
+        case .beforeOnly, .split, .original:
             return nil
         }
     }
@@ -53,11 +56,13 @@ enum BeforeAfterContent {
     case before
     /// Before left of the middle, after right of it.
     case split
+    /// The original of a Super Resolution result, placed like it and shown left of the draggable line.
+    case original
 
     /// `before` and `after` (the same photo rendered alike) combined as this content. `before` is
     /// stretched to `after`'s extent if it differs, so the halves of a split always line up.
     func compose(before: CIImage, after: CIImage) -> CIImage {
-        guard self != .after else { return after }
+        guard self != .after, self != .original else { return after }
         var before = before
         let extent = after.extent
         if before.extent != extent, !before.extent.isEmpty, !extent.isEmpty, !extent.isInfinite {
@@ -93,6 +98,8 @@ final class BeforeAfterOverlayView: NSView {
         /// `photo` is the visible part of the photo; the line is at `dividerX`.
         case split(photo: CGRect, dividerX: CGFloat)
         case beforeOnly(photo: CGRect)
+        /// The original left of a line that can be dragged, the Super Resolution result right of it.
+        case original(photo: CGRect, dividerX: CGFloat)
     }
 
     var arrangement: Arrangement? {
@@ -103,13 +110,20 @@ final class BeforeAfterOverlayView: NSView {
         }
     }
 
+    /// Where the draggable line was dragged to, as a fraction of the photo's visible width.
+    var onDrag: ((CGFloat) -> Void)?
+
     private let beforeLabel = BeforeAfterLabel(title: String(localized: "Before"))
     private let afterLabel = BeforeAfterLabel(title: String(localized: "After"))
+    private let originalLabel = BeforeAfterLabel(title: String(localized: "Original"))
+    private let enhancedLabel = BeforeAfterLabel(title: String(localized: "Super Resolution"))
+    /// How far from the draggable line a click still takes hold of it.
+    private static let grabWidth: CGFloat = 8
     private static let inset: CGFloat = 10
 
     override init(frame: NSRect) {
         super.init(frame: frame)
-        for label in [beforeLabel, afterLabel] {
+        for label in [beforeLabel, afterLabel, originalLabel, enhancedLabel] {
             label.isHidden = true
             addSubview(label)
         }
@@ -119,15 +133,58 @@ final class BeforeAfterOverlayView: NSView {
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
 
-    override func hitTest(_ point: NSPoint) -> NSView? { nil }
+    /// Only the draggable line takes clicks; everything else goes to the photo beneath.
+    override func hitTest(_ point: NSPoint) -> NSView? {
+        guard let grabRect, grabRect.contains(convert(point, from: superview)) else { return nil }
+        return self
+    }
+
+    private var grabRect: CGRect? {
+        guard case .original(let photo, let dividerX)? = arrangement else { return nil }
+        return CGRect(x: dividerX - Self.grabWidth, y: photo.minY, width: Self.grabWidth * 2, height: photo.height)
+    }
+
+    override func resetCursorRects() {
+        if let grabRect { addCursorRect(grabRect, cursor: .columnResize) }
+    }
+
+    override func mouseDown(with event: NSEvent) { drag(event) }
+    override func mouseDragged(with event: NSEvent) { drag(event) }
+
+    private func drag(_ event: NSEvent) {
+        guard case .original(let photo, _)? = arrangement, photo.width > 0 else { return }
+        onDrag?((convert(event.locationInWindow, from: nil).x - photo.minX) / photo.width)
+    }
+
+    // VoiceOver moves the line in tenths.
+    override func accessibilityPerformIncrement() -> Bool { nudge(0.1) }
+    override func accessibilityPerformDecrement() -> Bool { nudge(-0.1) }
+
+    private func nudge(_ step: CGFloat) -> Bool {
+        guard case .original(let photo, let dividerX)? = arrangement, photo.width > 0 else { return false }
+        onDrag?((dividerX - photo.minX) / photo.width + step)
+        return true
+    }
 
     /// The labels shown (for tests).
     var shownLabels: [String] {
-        [beforeLabel, afterLabel].filter { !$0.isHidden }.map(\.title)
+        [beforeLabel, afterLabel, originalLabel, enhancedLabel].filter { !$0.isHidden }.map(\.title)
     }
 
     override func layout() {
         super.layout()
+        if case .original = arrangement {
+            beforeLabel.isHidden = true
+            afterLabel.isHidden = true
+            setAccessibilityElement(true)
+            setAccessibilityRole(.slider)
+            setAccessibilityLabel(String(localized: "Original and Super Resolution divider"))
+        } else {
+            originalLabel.isHidden = true
+            enhancedLabel.isHidden = true
+            setAccessibilityElement(false)
+        }
+        window?.invalidateCursorRects(for: self)
         switch arrangement {
         case .sideBySide(let before, let after)?:
             place(beforeLabel, topLeftOf: before)
@@ -138,6 +195,9 @@ final class BeforeAfterOverlayView: NSView {
         case .beforeOnly(let photo)?:
             place(beforeLabel, topLeftOf: photo)
             afterLabel.isHidden = true
+        case .original(let photo, let dividerX)?:
+            place(originalLabel, topLeftOf: CGRect(x: photo.minX, y: photo.minY, width: max(dividerX - photo.minX, 0), height: photo.height))
+            place(enhancedLabel, topRightOf: CGRect(x: dividerX, y: photo.minY, width: max(photo.maxX - dividerX, 0), height: photo.height))
         case nil:
             beforeLabel.isHidden = true
             afterLabel.isHidden = true
@@ -161,13 +221,25 @@ final class BeforeAfterOverlayView: NSView {
     }
 
     override func draw(_ dirtyRect: NSRect) {
-        guard case .split(let photo, let dividerX)? = arrangement, photo.minX <= dividerX, dividerX <= photo.maxX else { return }
+        let shown: (CGRect, CGFloat)? = switch arrangement {
+        case .split(let photo, let dividerX)?, .original(let photo, let dividerX)?: (photo, dividerX)
+        default: nil
+        }
+        guard let (photo, dividerX) = shown, photo.minX <= dividerX, dividerX <= photo.maxX else { return }
         // White with a dark edge, so the line shows on any photo in either appearance.
         let line = CGRect(x: dividerX - 1, y: photo.minY, width: 2, height: photo.height)
         NSColor.black.withAlphaComponent(0.35).setFill()
         line.insetBy(dx: -1, dy: 0).fill()
         NSColor.white.setFill()
         line.fill()
+        // A grip on the line that can be dragged.
+        if case .original? = arrangement {
+            let grip = CGRect(x: dividerX - 5, y: photo.midY - 18, width: 10, height: 36)
+            let path = NSBezierPath(roundedRect: grip, xRadius: 5, yRadius: 5)
+            path.fill()
+            NSColor.black.withAlphaComponent(0.35).setStroke()
+            path.stroke()
+        }
     }
 }
 

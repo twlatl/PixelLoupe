@@ -660,6 +660,7 @@ final class GridViewController: NSViewController, NSCollectionViewDelegate, NSFe
             menu.addItem(NSMenuItem(title: String(localized: "Set Copy as Master"), action: #selector(PixelLoupeActions.setCopyAsMaster(_:)), keyEquivalent: ""))
         }
         // Handled by the catalog window, like Photo ▸ Photo Merge.
+        menu.addItem(MainMenu.enhanceItem())
         menu.addItem(MainMenu.photoMergeItem())
         menu.addItem(MainMenu.editInItem())
         menu.addItem(.separator())
