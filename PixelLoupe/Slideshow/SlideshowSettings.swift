@@ -229,6 +229,17 @@ nonisolated struct SlideshowSettings: Codable, Equatable, Sendable {
         revealsInFinder = value(.revealsInFinder, defaults.revealsInFinder)
     }
 
+    /// "Ken Burns · Alternate", or the standard transition's name.
+    var transitionSummary: String {
+        guard transitionMode == .kenBurns else { return transitionStyle.title }
+        let zoomName = switch zoom {
+        case .zoomIn: String(localized: "Zoom In")
+        case .zoomOut: String(localized: "Zoom Out")
+        case .alternate: String(localized: "Alternate")
+        }
+        return String(localized: "Ken Burns") + " · " + zoomName
+    }
+
     /// The video's size in pixels: the resolution is the shorter side. Both sides are even, as video encoders want.
     var outputSize: CGSize {
         let short = CGFloat(resolution.rawValue), ratio = aspect.ratio

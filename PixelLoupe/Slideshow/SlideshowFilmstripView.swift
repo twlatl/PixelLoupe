@@ -129,8 +129,10 @@ final class SlideshowFilmstripView: NSView, NSCollectionViewDataSource, NSCollec
     func collectionView(_ collectionView: NSCollectionView, itemForRepresentedObjectAt indexPath: IndexPath) -> NSCollectionViewItem {
         let item = collectionView.makeItem(withIdentifier: SlideshowFilmstripItem.identifier, for: indexPath)
         if let item = item as? SlideshowFilmstripItem, model.slides.indices.contains(indexPath.item) {
-            item.show(model.slides[indexPath.item], number: indexPath.item + 1, seconds: model.settings.slideDuration,
-                      thumbnails: thumbnails)
+            let next: String? = indexPath.item == model.slides.count - 1 ? nil
+                : model.settings.transitionMode == .kenBurns ? "arrow.up.left.and.arrow.down.right" : "arrow.right"
+            item.show(model.slides[indexPath.item], number: indexPath.item + 1, seconds: model.slideDuration,
+                      transitionSymbol: next, thumbnails: thumbnails)
         }
         return item
     }
@@ -171,7 +173,12 @@ final class SlideshowFilmstripView: NSView, NSCollectionViewDataSource, NSCollec
 /// A slide in the strip: its thumbnail, number and seconds.
 final class SlideshowFilmstripItem: NSCollectionViewItem {
     static let identifier = NSUserInterfaceItemIdentifier("SlideshowFilmstripItem")
-    static let size = NSSize(width: 128, height: 100)
+    /// The card, and after it room for the transition's symbol.
+    static let size = NSSize(width: 148, height: 100)
+    private static let symbolWidth: CGFloat = 20
+
+    private let card = NSView()
+    private let transition = NSImageView()
 
     private let thumbnail = NSImageView()
     private let numberLabel = NSTextField(labelWithString: "")
@@ -181,8 +188,21 @@ final class SlideshowFilmstripItem: NSCollectionViewItem {
 
     override func loadView() {
         let view = NSView()
-        view.wantsLayer = true
-        view.layer?.cornerRadius = 8
+        card.wantsLayer = true
+        card.layer?.cornerRadius = 8
+        transition.contentTintColor = .tertiaryLabelColor
+        for subview in [card, transition] as [NSView] {
+            subview.translatesAutoresizingMaskIntoConstraints = false
+            view.addSubview(subview)
+        }
+        NSLayoutConstraint.activate([
+            card.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            card.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -Self.symbolWidth),
+            card.topAnchor.constraint(equalTo: view.topAnchor),
+            card.bottomAnchor.constraint(equalTo: view.bottomAnchor),
+            transition.centerXAnchor.constraint(equalTo: view.trailingAnchor, constant: -Self.symbolWidth / 2 + 4),
+            transition.centerYAnchor.constraint(equalTo: view.centerYAnchor),
+        ])
         thumbnail.imageScaling = .scaleProportionallyUpOrDown
         for label in [numberLabel, secondsLabel] {
             label.font = .monospacedDigitSystemFont(ofSize: NSFont.smallSystemFontSize, weight: .regular)
@@ -190,15 +210,15 @@ final class SlideshowFilmstripItem: NSCollectionViewItem {
         }
         for subview in [thumbnail, numberLabel, secondsLabel] as [NSView] {
             subview.translatesAutoresizingMaskIntoConstraints = false
-            view.addSubview(subview)
+            card.addSubview(subview)
         }
         NSLayoutConstraint.activate([
-            thumbnail.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 6),
-            thumbnail.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -6),
-            thumbnail.topAnchor.constraint(equalTo: view.topAnchor, constant: 6),
+            thumbnail.leadingAnchor.constraint(equalTo: card.leadingAnchor, constant: 6),
+            thumbnail.trailingAnchor.constraint(equalTo: card.trailingAnchor, constant: -6),
+            thumbnail.topAnchor.constraint(equalTo: card.topAnchor, constant: 6),
             thumbnail.bottomAnchor.constraint(equalTo: numberLabel.topAnchor, constant: -4),
             numberLabel.leadingAnchor.constraint(equalTo: thumbnail.leadingAnchor),
-            numberLabel.bottomAnchor.constraint(equalTo: view.bottomAnchor, constant: -6),
+            numberLabel.bottomAnchor.constraint(equalTo: card.bottomAnchor, constant: -6),
             secondsLabel.trailingAnchor.constraint(equalTo: thumbnail.trailingAnchor),
             secondsLabel.bottomAnchor.constraint(equalTo: numberLabel.bottomAnchor),
         ])
@@ -206,7 +226,8 @@ final class SlideshowFilmstripItem: NSCollectionViewItem {
         updateBackground()
     }
 
-    func show(_ photo: ContactSheetPhoto, number: Int, seconds: Double, thumbnails: ThumbnailStore) {
+    func show(_ photo: ContactSheetPhoto, number: Int, seconds: Double, transitionSymbol: String?, thumbnails: ThumbnailStore) {
+        transition.image = transitionSymbol.flatMap { NSImage(systemSymbolName: $0, accessibilityDescription: nil) }
         numberLabel.stringValue = "\(number)"
         secondsLabel.stringValue = String(localized: "\(seconds, specifier: "%.1f") s")
         view.setAccessibilityElement(true)
@@ -234,14 +255,10 @@ final class SlideshowFilmstripItem: NSCollectionViewItem {
     private func updateBackground() {
         guard isViewLoaded else { return }
         view.effectiveAppearance.performAsCurrentDrawingAppearance {
-            view.layer?.backgroundColor = (isSelected ? NSColor.selectedContentBackgroundColor : .quaternarySystemFill).cgColor
+            card.layer?.backgroundColor = (isSelected ? NSColor.unemphasizedSelectedContentBackgroundColor
+                                                      : .quaternarySystemFill).cgColor
+            card.layer?.borderColor = NSColor.secondaryLabelColor.cgColor
         }
-        if isSelected {
-            view.effectiveAppearance.performAsCurrentDrawingAppearance {
-                view.layer?.backgroundColor = NSColor.unemphasizedSelectedContentBackgroundColor.cgColor
-                view.layer?.borderColor = NSColor.secondaryLabelColor.cgColor
-            }
-        }
-        view.layer?.borderWidth = isSelected ? 2 : 0
+        card.layer?.borderWidth = isSelected ? 2 : 0
     }
 }

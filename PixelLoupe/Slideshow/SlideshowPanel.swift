@@ -72,8 +72,7 @@ struct SlideshowPanel: View {
     private var transitionsSection: some View {
         let settings = model.settings
         let isKenBurns = settings.transitionMode == .kenBurns
-        let summary = isKenBurns ? String(localized: "Ken Burns") : settings.transitionStyle.title
-        return section("Transitions", id: "transitions", summary: summary) {
+        return section("Transitions", id: "transitions", summary: settings.transitionSummary) {
             Picker("Transition Type", selection: $model.settings.transitionMode) {
                 Text("Standard").tag(SlideshowSettings.TransitionMode.standard)
                 Text("Ken Burns").tag(SlideshowSettings.TransitionMode.kenBurns)

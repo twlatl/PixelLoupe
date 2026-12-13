@@ -355,7 +355,10 @@ again (it's then **Stop Slideshow**) to stop.
 Window ▸ Slideshow (`⌃⌥⌘S`) opens a window that lays out a slideshow to save as a video. **Photos** starts as the
 current selection (the selected photos when several are selected, otherwise every photo in the grid) and can be changed
 to any collection or smart collection. Videos are left out. In the filmstrip, drag to reorder, press `⌫` to remove, and
-use **Add Photos** to add the main window's selection.
+use **Add Photos** to add the main window's selection. `Space` plays and pauses the preview, and `←` / `→` step.
+
+Transitions are **Standard** (Cross Dissolve, Dip to Black, Push, Wipe or a cut) or **Ken Burns**, which zooms and pans
+each photo as it dissolves to the next; with **Pan Toward Faces** it closes in on the faces it finds.
 
 The sidebar sets the transitions, how long each slide shows, the title, date and caption under each photo and their
 font, and the video's resolution, aspect ratio, frame rate and format. **Fit** shows each photo whole and **Fill** crops

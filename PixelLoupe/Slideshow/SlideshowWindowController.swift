@@ -17,14 +17,32 @@ final class SlideshowWindowController: NSWindowController, NSWindowDelegate, NST
     private var texts: [UUID: CIImage?] = [:]
     private var textSettings: SlideshowSettings?
     private var textFrame = CGSize.zero
+    /// Ticks while playing, in step with the display.
+    private var displayLink: CADisplayLink?
+    private var lastTick: CFTimeInterval?
     var onClose: (() -> Void)?
+
+    /// Space plays and pauses, ← and → step, when nothing that has the keys wants them.
+    private final class Window: NSWindow {
+        var model: SlideshowModel?
+
+        override func keyDown(with event: NSEvent) {
+            guard let model else { return super.keyDown(with: event) }
+            switch event.specialKey {
+            case .leftArrow?: model.step(by: -1)
+            case .rightArrow?: model.step(by: 1)
+            default:
+                if event.charactersIgnoringModifiers == " " { model.togglePlay() } else { super.keyDown(with: event) }
+            }
+        }
+    }
 
     init(library: SlideshowLibrary, thumbnails: ThumbnailStore, defaults: UserDefaults = Defaults.store) {
         self.thumbnails = thumbnails
         model = SlideshowModel(library: library, defaults: defaults)
         filmstrip = SlideshowFilmstripView(model: model, thumbnails: thumbnails)
 
-        let window = NSWindow(
+        let window = Window(
             contentRect: NSRect(x: 0, y: 0, width: 1280, height: 820),
             styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: true
         )
@@ -33,6 +51,7 @@ final class SlideshowWindowController: NSWindowController, NSWindowDelegate, NST
         window.isReleasedWhenClosed = false
         window.identifier = NSUserInterfaceItemIdentifier("slideshow")
         window.setAccessibilityIdentifier("slideshow")
+        window.model = model
         super.init(window: window)
         window.delegate = self
 
@@ -55,6 +74,8 @@ final class SlideshowWindowController: NSWindowController, NSWindowDelegate, NST
         model.onSettingsChange = { [weak self] in self?.settingsChanged() }
         model.onSlidesChange = { [weak self] in self?.slidesChanged() }
         model.onIndexChange = { [weak self] in self?.indexChanged() }
+        model.onTimeChange = { [weak self] in self?.preview.needsDisplay = true }
+        model.onPlayingChange = { [weak self] in self?.playingChanged() }
         settingsChanged()
     }
 
@@ -185,16 +206,42 @@ final class SlideshowWindowController: NSWindowController, NSWindowDelegate, NST
 
     /// The preview's frame at `size` pixels, asking for the photos it and its neighbours need.
     private func frame(size: CGSize) -> CIImage {
-        let settings = model.settings
+        let settings = model.settings, slides = model.slides
         let layout = SlideshowLayout(settings: settings, frame: size)
-        guard let slide = model.currentSlide else { return SlideshowRenderer.black(size) }
-        let count = model.slides.count
-        let near = [0, 1, -1].map { model.slides[SlideshowPlaylist.index(after: model.index, by: $0, count: count)] }
-        photos.load(near.map { (photo: $0, edge: layout.renderEdge(aspect: $0.aspect, zoom: 1)) })
-        let image = photos.image(for: slide.id)
-            ?? thumbnails.cachedImage(for: slide.id).map { CIImage(cgImage: $0) }
-        let aspect = image.map { $0.extent.width / max($0.extent.height, 1) } ?? slide.aspect
-        return SlideshowRenderer.slide(photo: image, aspect: aspect, text: text(for: slide, layout: layout), layout: layout)
+        guard !slides.isEmpty else { return SlideshowRenderer.black(size) }
+        let zoom = settings.transitionMode == .kenBurns ? SlideshowMotion.maximumZoom : 1
+        // The one on screen first, then what's coming, so it's there when playback reaches it.
+        let near = [0, -1, 1, 2].map { slides[SlideshowPlaylist.index(after: model.index, by: $0, count: slides.count)] }
+        photos.load(near.map { (photo: $0, edge: layout.renderEdge(aspect: $0.aspect, zoom: zoom)) })
+        return SlideshowRenderer.frame(
+            at: model.time, timeline: model.timeline, slides: slides, settings: settings, layout: layout,
+            picture: { index in
+                let id = slides[index].id
+                return SlideshowRenderer.Picture(
+                    image: photos.image(for: id) ?? thumbnails.cachedImage(for: id).map { CIImage(cgImage: $0) },
+                    focus: photos.focus(for: id))
+            },
+            text: { text(for: slides[$0], layout: layout) })
+    }
+
+    // MARK: Playback
+
+    private func playingChanged() {
+        if model.isPlaying {
+            lastTick = nil
+            let link = preview.displayLink(target: self, selector: #selector(tick(_:)))
+            link.add(to: .main, forMode: .common)
+            displayLink = link
+        } else {
+            displayLink?.invalidate()
+            displayLink = nil
+        }
+    }
+
+    @objc private func tick(_ link: CADisplayLink) {
+        let last = lastTick ?? link.timestamp
+        lastTick = link.timestamp
+        model.advance(by: link.timestamp - last)
     }
 
     private func text(for slide: ContactSheetPhoto, layout: SlideshowLayout) -> CIImage? {
@@ -225,6 +272,7 @@ final class SlideshowWindowController: NSWindowController, NSWindowDelegate, NST
     }
 
     func windowWillClose(_ notification: Notification) {
+        model.pause()
         photos.cancel()
         onClose?()
     }

@@ -1,23 +1,34 @@
 import SwiftUI
 
-/// Under the preview: stepping and scrubbing through the slides.
+/// Under the preview: playing, stepping and scrubbing through the slideshow.
 struct SlideshowTransportBar: View {
     var model: SlideshowModel
 
     var body: some View {
         let count = model.slides.count
-        let each = model.settings.slideDuration
         HStack(spacing: 14) {
             Button("Previous slide", systemImage: "backward.end.fill") { model.step(by: -1) }
                 .accessibilityIdentifier("slideshowPrevious")
+            Button(model.isPlaying ? "Pause" : "Play", systemImage: model.isPlaying ? "pause.fill" : "play.fill") {
+                model.togglePlay()
+            }
+            .imageScale(.large)
+            .accessibilityIdentifier("slideshowPlay")
             Button("Next slide", systemImage: "forward.end.fill") { model.step(by: 1) }
                 .accessibilityIdentifier("slideshowNext")
-            Text(verbatim: SlideshowModel.time(Double(model.index) * each)).monospacedDigit().foregroundStyle(.secondary)
+            Text(verbatim: SlideshowModel.time(model.time)).monospacedDigit().foregroundStyle(.secondary)
             MonochromeSliderView(
-                value: Binding(get: { Double(model.index) }, set: { model.show(Int($0.rounded())) }),
-                range: 0...Double(max(count - 1, 1)), showsTicks: false,
+                value: Binding(get: { model.time }, set: { model.seek(to: $0) }),
+                range: 0...max(model.duration, 1), showsTicks: false,
                 label: String(localized: "Slideshow position"), identifier: "slideshowPosition")
             Text(verbatim: SlideshowModel.time(model.duration)).monospacedDigit().foregroundStyle(.secondary)
+            Text(verbatim: model.settings.transitionSummary)
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 3)
+                .overlay(Capsule().strokeBorder(.separator))
         }
         .labelStyle(.iconOnly)
         .buttonStyle(.borderless)

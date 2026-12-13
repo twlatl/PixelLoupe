@@ -6,6 +6,8 @@ import Foundation
 final class SlideshowPhotoCache {
     private struct Entry {
         let image: CIImage
+        /// The middle of the faces in it, in fractions from the bottom left.
+        let focus: CGPoint?
         let edge: CGFloat
     }
 
@@ -19,6 +21,8 @@ final class SlideshowPhotoCache {
     private static let queue = RenderQueue(label: "net.pixegen.PixelLoupe.render.slideshow")
 
     func image(for id: UUID) -> CIImage? { entries[id]?.image }
+
+    func focus(for id: UUID) -> CGPoint? { entries[id]?.focus }
 
     /// Keeps the photos in `wanted` (most urgent first), rendering those missing or too small for their long edge,
     /// and forgets the rest.
@@ -36,11 +40,13 @@ final class SlideshowPhotoCache {
             if failed.contains(id) || (entries[id]?.edge ?? 0) >= enough || (loading[id]?.edge ?? 0) >= enough { continue }
             loading[id]?.task.cancel()
             let task = Task { [weak self] in
-                let image = try? await Self.queue.run { Self.render(photo, edge: edge) }
+                let rendered = try? await Self.queue.run {
+                    Self.render(photo, edge: edge).map { (image: $0, focus: Self.focus(in: $0)) }
+                }
                 guard let self, !Task.isCancelled else { return }
                 loading[id] = nil
-                if let image {
-                    entries[id] = Entry(image: CIImage(cgImage: image), edge: edge)
+                if let rendered = rendered ?? nil {
+                    entries[id] = Entry(image: CIImage(cgImage: rendered.image), focus: rendered.focus, edge: edge)
                 } else {
                     failed.insert(id)
                 }
@@ -53,6 +59,14 @@ final class SlideshowPhotoCache {
     func cancel() {
         for job in loading.values { job.task.cancel() }
         loading = [:]
+    }
+
+    /// The middle of all the faces in `image`, in fractions from the bottom left; nil when there are none. The same
+    /// on-device detector as the Lighting tool's. Blocks: call it off the main thread.
+    nonisolated static func focus(in image: CGImage) -> CGPoint? {
+        guard let faces = FaceStore.detectWithVision(image), let first = faces.first else { return nil }
+        let all = faces.dropFirst().reduce(first.bounds) { $0.union($1.bounds) }
+        return CGPoint(x: all.midX, y: all.midY)
     }
 
     /// The photo with its edits, `edge` pixels on its long edge (never enlarged), from its Smart Preview when the
