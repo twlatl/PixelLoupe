@@ -128,6 +128,7 @@ Developer ID, as notarization requires. The disk image is APFS with LZFSE compre
 | `PixelLoupe/Library` | Library module: sidebar, filter bar, grid, bottom toolbar |
 | `PixelLoupe/Develop` | Develop module, adjustment model and render pipeline |
 | `PixelLoupe/Develop/Panel` | Adjust panel and its controls |
+| `PixelLoupe/SuperResolution` | Enhance ▸ Super Resolution: the model, the tiled upscaler and the files it writes |
 | `PixelLoupe/Merge` | Photo Merge: the HDR, panorama and focus stack merges, their sheets, and the Linear DNG writer |
 | `PixelLoupe/Slideshow` | Video slideshows: the window, frame layout and drawing |
 | `PixelLoupe/ContactSheet` | Contact Sheet: its window, page layout, preview and PDF writer |
@@ -159,11 +160,13 @@ Developer ID, as notarization requires. The disk image is APFS with LZFSE compre
 | `F` | View the photo full screen (`Esc` returns to the grid) |
 | `←` / `→` | Previous / next photo while enlarged, full screen or in Develop (filmstrip); next candidate in Compare; next photo in Survey |
 | `=` / `-` | Larger / smaller thumbnails |
-| `⌘J` | View ▸ View Options…: a floating window of what the Library grid's cells show: label color tint and its strength, tooltips, flags, an index number and a label above and below each photo (`Esc` or `⌘W` closes it) |
+| `⌘J` | View ▸ View Options…: a floating window of what the Library grid's cells show: compact or expanded cells, header and labels, flags, stars, color label and rotate buttons you can click, thumbnail badges, an index number, tint and tooltips (`Esc` or `⌘W` closes it) |
+| `J` | In the grid: compact cells / expanded cells / no extras |
 | `⌘U` | Auto Light (Develop) |
 | `⌘G` / `⇧⌘G` | Group the selected photos into a stack / unstack (Photo ▸ Stacking) |
 | `S` / `⇧S` | Collapse or expand the stack of the selected photo / move the selected photo to the top of its stack |
 | `⌘'` | Create Virtual Copy (Photo menu; a copy keeps the master's file but has its own edits, rating, flag, label and keywords) |
+| `⌃⌥I` | Photo ▸ Enhance… (Super Resolution for the selected photos) |
 | `⌃H` | Photo Merge ▸ HDR… (the selected bracketed RAW photos) |
 | `⌃⇧H` | Photo Merge ▸ HDR with Previous Settings: merges the HDR straight away with the last options, without the preview (hold Shift in the menu) |
 | `⌃M` | Photo Merge ▸ Panorama… (the selected overlapping RAW photos) |
@@ -1109,6 +1112,19 @@ Video is shown as in Lightroom but disabled: PixelLoupe doesn't import video yet
 the last export's settings and File ▸ Export with Preset uses a preset directly. Exports run in the background, a few
 photos at a time, with progress and Cancel in the Library's bottom bar. Presets are shared by every catalog, in
 `~/Library/Application Support/PixelLoupe/Export Presets`.
+
+## Enhance: Super Resolution
+
+Photo ▸ Enhance… (`⌃⌥I`, also in the right-click menus of the grid and the Develop photo, and in the Develop panel's
+Super Resolution section under Denoise) makes a photo with 2 or 4 times the pixels with an on-device model. A RAW photo becomes a Linear DNG (compressed with JPEG XL), a JPEG a JPEG and a TIFF a 16-bit TIFF,
+named `<name>-Enhanced-SR` beside the original and stacked on top of it, with a copy of its edits, rating, label and
+keywords. White balance, AI Denoise and the camera's built-in lens profile are made where the pixels are decoded, so
+they're in the new file's pixels and reset on it. The result can have up to 128 megapixels, so the original up to 64 at 2× and 32 at 4×.
+Opening a result in Develop shows it against the original enlarged the ordinary way, with a line to drag between them
+(View ▸ Before/After ▸ Original/Super Resolution).
+
+The model is [Real-ESRGAN](https://github.com/xinntao/Real-ESRGAN)'s 2× network (BSD-3), converted by
+`Scripts/convert-superresolution-model.py`.
 
 ## Photo Merge: HDR
 

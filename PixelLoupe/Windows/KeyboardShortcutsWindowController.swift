@@ -50,6 +50,7 @@ enum ShortcutGuide {
             ShortcutEntry("← / →", String(localized: "Previous / next photo")),
             ShortcutEntry("= / -", String(localized: "Larger / smaller thumbnails")),
             ShortcutEntry("⌘J", String(localized: "View Options: what the grid’s cells show")),
+            ShortcutEntry("J", String(localized: "In the grid: compact cells / expanded cells / no extras")),
             ShortcutEntry(String(localized: "Shift-click"), String(localized: "Select every photo between the last one clicked and this one (⌘⇧-click adds the range)")),
             ShortcutEntry("C", String(localized: "Compare the two selected photos (C or Esc to leave)")),
             ShortcutEntry("N", String(localized: "Survey: every selected photo side by side (N or Esc to leave)")),
@@ -82,6 +83,7 @@ enum ShortcutGuide {
             ShortcutEntry("⌘⌫", String(localized: "Delete Rejected Photos")),
         ]),
         ShortcutSection(title: String(localized: "Photo Merge"), entries: [
+            ShortcutEntry("⌃⌥I", String(localized: "Enhance…")),
             ShortcutEntry("⌃H", String(localized: "HDR…")),
             ShortcutEntry("⌃⇧H", String(localized: "HDR with Previous Settings")),
             ShortcutEntry("⌃M", String(localized: "Panorama…")),

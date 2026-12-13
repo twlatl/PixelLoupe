@@ -24,6 +24,8 @@ nonisolated final class Photo: NSManagedObject {
     /// shows. Kept up to date by ``DuplicateDetection``.
     @NSManaged var hasDuplicate: Bool
     @NSManaged var editDate: Date
+    /// The photo a Super Resolution result was made from (model v23, RAW-317); nil for every other photo.
+    @NSManaged var enhancedSourceID: UUID?
     @NSManaged var rating: Int16
     @NSManaged var flag: Int16
     /// Color label (model v6): see ``ColorLabel``. 0 is none.

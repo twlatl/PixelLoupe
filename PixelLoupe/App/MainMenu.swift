@@ -77,6 +77,9 @@ import AppKit
     @objc optional func removeFromStack(_ sender: Any?)
     @objc optional func collapseAllStacks(_ sender: Any?)
     @objc optional func expandAllStacks(_ sender: Any?)
+    @objc optional func enhancePhotos(_ sender: Any?)
+    @objc optional func enhanceFromPanel(_ sender: Any?)
+    @objc optional func compareWithOriginal(_ sender: Any?)
     @objc optional func photoMergeHDR(_ sender: Any?)
     @objc optional func photoMergeHDRWithPreviousSettings(_ sender: Any?)
     @objc optional func photoMergePanorama(_ sender: Any?)
@@ -178,6 +181,11 @@ enum MainMenu {
         mainMenu.addItem(submenuItem(helpMenu))
         NSApp.helpMenu = helpMenu
         return mainMenu
+    }
+
+    /// Photo ▸ Enhance…, also in the grid's and Develop's context menus, with Lightroom's shortcut.
+    static func enhanceItem() -> NSMenuItem {
+        item(String(localized: "Enhance…"), #selector(PixelLoupeActions.enhancePhotos(_:)), "i", modifiers: [.control, .option])
     }
 
     /// Photo ▸ Photo Merge, also in the grid's context menu, with Lightroom's shortcuts: ⌃H for HDR and
@@ -361,6 +369,7 @@ enum MainMenu {
         stacking.addItem(item(String(localized: "Collapse All Stacks"), #selector(PixelLoupeActions.collapseAllStacks(_:))))
         stacking.addItem(item(String(localized: "Expand All Stacks"), #selector(PixelLoupeActions.expandAllStacks(_:))))
         menu.addItem(submenuItem(stacking))
+        menu.addItem(enhanceItem())
         menu.addItem(photoMergeItem())
         menu.addItem(editInItem())
         menu.addItem(.separator())
@@ -476,6 +485,7 @@ enum MainMenu {
             case .topBottom: ("y", .option)
             case .beforeOnly: ("\\", [])
             case .split: ("y", .shift)
+            case .original: ("", [])
             }
             menu.addItem(item(view.title, #selector(PixelLoupeActions.showBeforeAfter(_:)), key, modifiers: modifiers, tag: view.rawValue))
         }

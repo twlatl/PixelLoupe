@@ -7,7 +7,7 @@ import CoreData
 /// `NSCollectionViewDiffableDataSource`, so imports, filter changes and re-sorting animate
 /// without reloading the whole grid. Rows are batch-faulted to keep memory flat for large catalogs.
 final class GridViewController: NSViewController, NSCollectionViewDelegate, NSFetchedResultsControllerDelegate,
-                                NSMenuItemValidation, PhotoCollectionViewDelegate {
+                                NSMenuItemValidation, PhotoCollectionViewDelegate, PhotoGridCellActions {
     private let store: CatalogStore
     private let state: LibraryState
     private let collectionView = PhotoCollectionView()
@@ -112,6 +112,7 @@ final class GridViewController: NSViewController, NSCollectionViewDelegate, NSFe
                 item.configure(with: photo, thumbnails: thumbnails, isMissing: availability.isMissing(photo.id),
                                publishError: self?.publishGroups?.errors[objectID],
                                options: ViewOptions.shared.grid, index: self?.indexNumber(at: indexPath))
+                item.cellView.actions = self
             }
             return item
         }
@@ -475,6 +476,30 @@ final class GridViewController: NSViewController, NSCollectionViewDelegate, NSFe
         item.configure(with: photo, thumbnails: store.thumbnails, isMissing: store.availability.isMissing(photo.id),
                        reloadThumbnail: reloadThumbnail, publishError: publishGroups?.errors[photo.objectID],
                        options: ViewOptions.shared.grid, index: indexNumber(at: indexPath))
+        item.cellView.actions = self
+    }
+
+    // MARK: - Clickable items
+
+    /// A click on a cell's flag, stars, color label or rotate button applies to the whole selection when the
+    /// cell is part of it, as in Lightroom, and otherwise to its photo alone.
+    func photoCell(_ cell: PhotoGridCellView, perform action: PhotoGridCellAction) {
+        guard let id = cell.photoObjectID, let photo = try? store.viewContext.existingObject(with: id) as? Photo else { return }
+        let ids = state.selectedPhotoIDs.contains(id) ? state.selectedPhotoIDs : [id]
+        switch action {
+        case .toggleFlag:
+            editing.setFlag(photo.photoFlag == .unflagged ? .picked : .unflagged, for: ids)
+        case .setRating(let rating):
+            editing.setRating(rating, for: ids)
+        case .setColorLabel(let label):
+            editing.setColorLabel(label, for: ids)
+        case .rotate(let change):
+            editing.apply(change, to: ids)
+        case .showBadge(let badge):
+            state.selectedPhotoIDs = [id]
+            let windows = NSApp.orderedWindows.lazy.compactMap { $0.windowController as? CatalogWindowController }
+            windows.first?.showBadge(badge, of: photo, from: cell)
+        }
     }
 
     /// The photo's place among those the grid shows, from 1, counting through a publish service's groups.
@@ -484,7 +509,7 @@ final class GridViewController: NSViewController, NSCollectionViewDelegate, NSFe
 
     /// Photos arriving, leaving or moving renumber the cells that stay.
     private func refreshIndexNumbers() {
-        guard ViewOptions.shared.grid.showsIndexNumber else { return }
+        guard ViewOptions.shared.grid.showsIndex else { return }
         for indexPath in collectionView.indexPathsForVisibleItems() {
             (collectionView.item(at: indexPath) as? PhotoGridItem)?.cellView.setIndex(indexNumber(at: indexPath))
         }
@@ -698,6 +723,7 @@ final class GridViewController: NSViewController, NSCollectionViewDelegate, NSFe
             menu.addItem(NSMenuItem(title: String(localized: "Set Copy as Master"), action: #selector(PixelLoupeActions.setCopyAsMaster(_:)), keyEquivalent: ""))
         }
         // Handled by the catalog window, like Photo ▸ Photo Merge.
+        menu.addItem(MainMenu.enhanceItem())
         menu.addItem(MainMenu.photoMergeItem())
         menu.addItem(MainMenu.editInItem())
         menu.addItem(.separator())
