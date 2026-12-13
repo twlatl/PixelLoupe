@@ -76,7 +76,7 @@ nonisolated struct SlideshowSettings: Codable, Equatable, Sendable {
 
         var title: String {
             switch self {
-            case .light: String(localized: "Light")
+            case .light: String(localized: "fontWeight.light", defaultValue: "Light", comment: "A font weight")
             case .regular: String(localized: "Regular")
             case .medium: String(localized: "Medium")
             case .semibold: String(localized: "Semibold")
