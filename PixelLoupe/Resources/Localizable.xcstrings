@@ -1029,8 +1029,6 @@
           }
         }
       }
-<<<<<<< Updated upstream
-=======
     },
     "“%@” already has Super Resolution." : {
       "extractionState" : "manual",
@@ -159972,7 +159970,6 @@
           }
         }
       }
->>>>>>> Stashed changes
     }
   },
   "version" : "1.0"
