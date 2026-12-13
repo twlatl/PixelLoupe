@@ -49,6 +49,7 @@ enum ShortcutGuide {
             ShortcutEntry("F", String(localized: "View the photo full screen (Esc returns to the grid)")),
             ShortcutEntry("← / →", String(localized: "Previous / next photo")),
             ShortcutEntry("= / -", String(localized: "Larger / smaller thumbnails")),
+            ShortcutEntry("⌘J", String(localized: "View Options: what the grid’s cells show")),
             ShortcutEntry(String(localized: "Shift-click"), String(localized: "Select every photo between the last one clicked and this one (⌘⇧-click adds the range)")),
             ShortcutEntry("C", String(localized: "Compare the two selected photos (C or Esc to leave)")),
             ShortcutEntry("N", String(localized: "Survey: every selected photo side by side (N or Esc to leave)")),
