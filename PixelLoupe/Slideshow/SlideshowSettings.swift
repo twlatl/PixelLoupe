@@ -1,4 +1,5 @@
 import CoreGraphics
+import CoreText
 import Foundation
 
 /// Everything the Slideshow window's sidebar chooses (RAW-339). Remembered as last used; the slideshow's name and
@@ -57,22 +58,18 @@ nonisolated struct SlideshowSettings: Codable, Equatable, Sendable {
         }
     }
 
-    enum Typeface: String, Codable, CaseIterable, Sendable {
-        case sfPro, newYork, helveticaNeue, avenirNext, futura, georgia, didot
+    /// The system's own faces, which aren't among the installed families.
+    static let systemTypeface = "SF Pro"
+    static let serifTypeface = "New York"
 
-        /// Font names aren't translated.
-        var title: String {
-            switch self {
-            case .sfPro: "SF Pro"
-            case .newYork: "New York"
-            case .helveticaNeue: "Helvetica Neue"
-            case .avenirNext: "Avenir Next"
-            case .futura: "Futura"
-            case .georgia: "Georgia"
-            case .didot: "Didot"
-            }
-        }
-    }
+    /// Every font the system has: its own two, then each installed family by name.
+    static let typefaces: [String] = {
+        let own = [systemTypeface, serifTypeface]
+        let families = (CTFontManagerCopyAvailableFontFamilyNames() as? [String]) ?? []
+        return own + families
+            .filter { !$0.hasPrefix(".") && !own.contains($0) }
+            .sorted { $0.localizedStandardCompare($1) == .orderedAscending }
+    }()
 
     enum Weight: String, Codable, CaseIterable, Sendable {
         case light, regular, medium, semibold, bold
@@ -167,6 +164,7 @@ nonisolated struct SlideshowSettings: Codable, Equatable, Sendable {
         }
     }
 
+    static let black = Color(red: 0, green: 0, blue: 0)
     static let fontSizeRange = 18.0...96.0
     static let transitionRange = 0.2...2.0
     static let durationRange = 1.0...15.0
@@ -183,11 +181,18 @@ nonisolated struct SlideshowSettings: Codable, Equatable, Sendable {
     var showsCaption = true
     var alignment = Alignment.center
     var dateStyle = DateStyle.medium
-    var typeface = Typeface.sfPro
+    /// A font family's name, or one of the system's two. Font names aren't translated.
+    var typeface = SlideshowSettings.systemTypeface
     var weight = Weight.semibold
     /// The title's size in pixels in a 1080p frame.
     var fontSize = 44.0
     var textColor = Color.white
+    /// Around the photo and behind the text.
+    var backgroundColor = SlideshowSettings.black
+    /// Filling, the text can sit on a box over the photo instead of under it.
+    var showsTextBackground = false
+    var textBackgroundColor = SlideshowSettings.black
+    var roundsTextBackground = false
     var resolution = Resolution.fullHD
     var aspect = Aspect.widescreen
     var frameRate = FrameRate.video
@@ -222,10 +227,15 @@ nonisolated struct SlideshowSettings: Codable, Equatable, Sendable {
         showsCaption = value(.showsCaption, defaults.showsCaption)
         alignment = value(.alignment, defaults.alignment)
         dateStyle = value(.dateStyle, defaults.dateStyle)
-        typeface = value(.typeface, defaults.typeface)
+        let family = value(.typeface, defaults.typeface)
+        typeface = Self.typefaces.contains(family) ? family : defaults.typeface
         weight = value(.weight, defaults.weight)
         fontSize = clamped(.fontSize, defaults.fontSize, Self.fontSizeRange)
         textColor = value(.textColor, defaults.textColor)
+        backgroundColor = value(.backgroundColor, defaults.backgroundColor)
+        showsTextBackground = value(.showsTextBackground, defaults.showsTextBackground)
+        textBackgroundColor = value(.textBackgroundColor, defaults.textBackgroundColor)
+        roundsTextBackground = value(.roundsTextBackground, defaults.roundsTextBackground)
         resolution = value(.resolution, defaults.resolution)
         aspect = value(.aspect, defaults.aspect)
         frameRate = value(.frameRate, defaults.frameRate)
@@ -236,6 +246,9 @@ nonisolated struct SlideshowSettings: Codable, Equatable, Sendable {
         fadesAudio = value(.fadesAudio, defaults.fadesAudio)
         loopsAudio = value(.loopsAudio, defaults.loopsAudio)
     }
+
+    /// Whether the text sits on a box over the photo: only when filling.
+    var overlaysText: Bool { scaling == .fill && showsTextBackground }
 
     /// "Ken Burns · Alternate", or the standard transition's name.
     var transitionSummary: String {

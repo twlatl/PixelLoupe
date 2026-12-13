@@ -1,4 +1,5 @@
 import AppKit
+import SwiftUI
 
 /// The Slideshow window's slides in order. Click one to show it, drag to reorder, ⌫ to remove, and Add Photos at
 /// the end adds the main window's selection.
@@ -8,12 +9,9 @@ final class SlideshowFilmstripView: NSView, NSCollectionViewDataSource, NSCollec
     private let model: SlideshowModel
     private let thumbnails: ThumbnailStore
     private let collectionView = StripCollectionView()
-    private let addButton = NSButton()
     private var dragged = IndexSet()
     /// Off while the video is written: the slides can be looked through but not changed.
-    var isEnabled = true {
-        didSet { addButton.isEnabled = isEnabled }
-    }
+    var isEnabled = true
 
     private final class StripCollectionView: NSCollectionView {
         var onDelete: (() -> Void)?
@@ -59,15 +57,7 @@ final class SlideshowFilmstripView: NSView, NSCollectionViewDataSource, NSCollec
         scrollView.autohidesScrollers = true
         scrollView.drawsBackground = false
 
-        addButton.title = String(localized: "Add Photos")
-        addButton.image = NSImage(systemSymbolName: "plus", accessibilityDescription: nil)
-        addButton.imagePosition = .imageAbove
-        addButton.bezelStyle = .flexiblePush
-        addButton.toolTip = String(localized: "Add the photos selected in the main window")
-        addButton.target = self
-        addButton.action = #selector(addPhotos(_:))
-        addButton.setAccessibilityIdentifier("slideshowAddPhotos")
-
+        let addButton = NSHostingView(rootView: SlideshowAddPhotosTile(model: model))
         for view in [scrollView, addButton] as [NSView] {
             view.translatesAutoresizingMaskIntoConstraints = false
             addSubview(view)
@@ -80,7 +70,7 @@ final class SlideshowFilmstripView: NSView, NSCollectionViewDataSource, NSCollec
             addButton.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -16),
             addButton.centerYAnchor.constraint(equalTo: scrollView.centerYAnchor),
             addButton.widthAnchor.constraint(equalToConstant: 96),
-            addButton.heightAnchor.constraint(equalToConstant: 96),
+            addButton.heightAnchor.constraint(equalToConstant: SlideshowFilmstripItem.size.height),
         ])
     }
 
@@ -100,10 +90,6 @@ final class SlideshowFilmstripView: NSView, NSCollectionViewDataSource, NSCollec
         guard !collectionView.selectionIndexPaths.contains(path) else { return }
         collectionView.selectionIndexPaths = [path]
         collectionView.animator().scrollToItems(at: [path], scrollPosition: .nearestVerticalEdge)
-    }
-
-    @objc private func addPhotos(_ sender: Any?) {
-        model.addSelection()
     }
 
     @objc private func removeSelected(_ sender: Any?) {
@@ -172,6 +158,30 @@ final class SlideshowFilmstripView: NSView, NSCollectionViewDataSource, NSCollec
         model.move(dragged, to: indexPath.item)
         dragged = []
         return true
+    }
+}
+
+/// The tile after the last slide, which adds the main window's selection.
+private struct SlideshowAddPhotosTile: View {
+    var model: SlideshowModel
+
+    var body: some View {
+        Button {
+            model.addSelection()
+        } label: {
+            VStack(spacing: 6) {
+                Image(systemName: "plus.circle").font(.title).accessibilityHidden(true)
+                Text("Add Photos").font(.subheadline)
+            }
+            .foregroundStyle(.secondary)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 8))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(model.isExporting)
+        .help("Add the photos selected in the main window")
+        .accessibilityIdentifier("slideshowAddPhotos")
     }
 }
 

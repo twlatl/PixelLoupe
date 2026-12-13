@@ -7,15 +7,17 @@ struct SlideshowTransportBar: View {
     var body: some View {
         let count = model.slides.count
         HStack(spacing: 14) {
-            Button("Previous slide", systemImage: "backward.end.fill") { model.step(by: -1) }
-                .accessibilityIdentifier("slideshowPrevious")
+            Button("Go to Start", systemImage: "backward.end.fill") { model.seek(to: 0) }
+                .help("Go to Start")
+                .accessibilityIdentifier("slideshowStart")
             Button(model.isPlaying ? "Pause" : "Play", systemImage: model.isPlaying ? "pause.fill" : "play.fill") {
                 model.togglePlay()
             }
             .imageScale(.large)
             .accessibilityIdentifier("slideshowPlay")
-            Button("Next slide", systemImage: "forward.end.fill") { model.step(by: 1) }
-                .accessibilityIdentifier("slideshowNext")
+            Button("Go to End", systemImage: "forward.end.fill") { model.seek(to: model.duration) }
+                .help("Go to End")
+                .accessibilityIdentifier("slideshowEnd")
             Text(verbatim: SlideshowModel.time(model.time)).monospacedDigit().foregroundStyle(.secondary)
             MonochromeSliderView(
                 value: Binding(get: { model.time }, set: { model.seek(to: $0) }),

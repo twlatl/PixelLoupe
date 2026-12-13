@@ -1,7 +1,7 @@
 import AppKit
 import CoreImage
 
-/// Draws a slideshow's frames: black, the photo where `SlideshowLayout` puts it, and its text underneath. The
+/// Draws a slideshow's frames: the background, the photo where `SlideshowLayout` puts it, and its text underneath. The
 /// window's preview and the exported video are both made here, so they match.
 nonisolated enum SlideshowRenderer {
     /// What's written under a photo: its title, and the date and caption on one line (wrapping to two). Empty
@@ -17,7 +17,7 @@ nonisolated enum SlideshowRenderer {
         return (title, detail.isEmpty ? nil : detail)
     }
 
-    static func font(_ typeface: SlideshowSettings.Typeface, _ weight: SlideshowSettings.Weight, size: CGFloat) -> NSFont {
+    static func font(_ typeface: String, _ weight: SlideshowSettings.Weight, size: CGFloat) -> NSFont {
         let weight: NSFont.Weight = switch weight {
         case .light: .light
         case .regular: .regular
@@ -26,22 +26,28 @@ nonisolated enum SlideshowRenderer {
         case .bold: .bold
         }
         let system = NSFont.systemFont(ofSize: size, weight: weight)
-        switch typeface {
-        case .sfPro:
-            return system
-        case .newYork:
+        if typeface == SlideshowSettings.systemTypeface { return system }
+        if typeface == SlideshowSettings.serifTypeface {
             return system.fontDescriptor.withDesign(.serif).flatMap { NSFont(descriptor: $0, size: size) } ?? system
-        default:
-            // The family's nearest weight: not every one has all five.
-            let descriptor = NSFontDescriptor(fontAttributes: [
-                .family: typeface.title,
-                .traits: [NSFontDescriptor.TraitKey.weight: weight.rawValue],
-            ])
-            return NSFont(descriptor: descriptor, size: size) ?? system
         }
+        // The family's upright face nearest the weight: not every one has all five.
+        func distance(_ face: NSFontDescriptor) -> CGFloat {
+            let traits = face.object(forKey: .traits) as? [NSFontDescriptor.TraitKey: Any]
+            let faceWeight = traits?[.weight] as? CGFloat ?? 0
+            let slanted: CGFloat = face.symbolicTraits.contains(.italic) ? 10 : 0
+            let squeezed: CGFloat = face.symbolicTraits.isDisjoint(with: [.condensed, .expanded]) ? 0 : 1
+            return abs(faceWeight - weight.rawValue) + slanted + squeezed
+        }
+        let faces = NSFontDescriptor(fontAttributes: [.family: typeface]).matchingFontDescriptors(withMandatoryKeys: [.family])
+        let nearest = faces.min { distance($0) < distance($1) }
+        return nearest.flatMap { NSFont(descriptor: $0, size: size) } ?? system
     }
 
-    /// The text under a photo, placed in the frame; nil when there's none.
+    static func cgColor(_ color: SlideshowSettings.Color) -> CGColor {
+        CGColor(srgbRed: color.red, green: color.green, blue: color.blue, alpha: 1)
+    }
+
+    /// The text of a slide, placed in the frame, on its box when it's over the photo; nil when there's none.
     static func text(for photo: ContactSheetPhoto, settings: SlideshowSettings, layout: SlideshowLayout) -> CIImage? {
         let (title, detail) = lines(for: photo, settings: settings)
         let band = layout.textBand
@@ -61,27 +67,61 @@ nonisolated enum SlideshowRenderer {
         case .center: .center
         case .trailing: .right
         }
-        let width = band.width - 2 * layout.textInset
-        // Lines are placed from the top down, so a photo without a title has its date where the title would be.
-        var top = layout.textBottom + layout.detailHeight + layout.textGap + layout.titleHeight
-        func draw(_ string: String, size: CGFloat, weight: SlideshowSettings.Weight, height: CGFloat, wraps: Bool) {
+        func attributed(_ string: String, size: CGFloat, weight: SlideshowSettings.Weight, wraps: Bool) -> NSAttributedString {
             let style = paragraph.mutableCopy() as! NSMutableParagraphStyle
             style.lineBreakMode = wraps ? .byWordWrapping : .byTruncatingTail
             let color = settings.textColor
-            let attributed = NSAttributedString(string: string, attributes: [
+            return NSAttributedString(string: string, attributes: [
                 .font: font(settings.typeface, weight, size: size),
                 .foregroundColor: NSColor(srgbRed: color.red, green: color.green, blue: color.blue, alpha: 1),
                 .paragraphStyle: style,
             ])
-            attributed.draw(with: CGRect(x: layout.textInset, y: top - height, width: width, height: height),
-                            options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine])
-            top -= height + layout.textGap
         }
+        let drawing: NSString.DrawingOptions = [.usesLineFragmentOrigin, .truncatesLastVisibleLine]
+        var parts: [(string: NSAttributedString, height: CGFloat)] = []
         if let title {
-            draw(title, size: layout.titleSize, weight: settings.weight, height: layout.titleHeight, wraps: false)
+            parts.append((attributed(title, size: layout.titleSize, weight: settings.weight, wraps: false), layout.titleHeight))
         }
         if let detail {
-            draw(detail, size: layout.detailSize, weight: .regular, height: layout.detailHeight, wraps: settings.showsCaption)
+            parts.append((attributed(detail, size: layout.detailSize, weight: .regular, wraps: settings.showsCaption),
+                          layout.detailHeight))
+        }
+
+        var left = layout.textInset
+        var width = band.width - 2 * layout.textInset
+        // Lines are placed from the top down, so a photo without a title has its date where the title would be.
+        var top = layout.textBottom + layout.detailHeight + layout.textGap + layout.titleHeight
+        if layout.overlaysText {
+            // The box is as wide and tall as its words, on the side they're aligned to.
+            let padding = layout.textPadding
+            let room = max(1, width - 2 * padding)
+            var widest: CGFloat = 0
+            for index in parts.indices {
+                let used = parts[index].string.boundingRect(with: CGSize(width: room, height: parts[index].height),
+                                                            options: drawing)
+                widest = max(widest, min(ceil(used.width), room))
+                parts[index].height = min(ceil(used.height), parts[index].height)
+            }
+            let height = parts.map(\.height).reduce(0, +) + layout.textGap * CGFloat(parts.count - 1)
+            // A point to spare, so measuring and drawing wrap alike.
+            let size = CGSize(width: min(widest + 1, room) + 2 * padding, height: height + 2 * padding)
+            let x: CGFloat = switch settings.alignment {
+            case .leading: left
+            case .center: (band.width - size.width) / 2
+            case .trailing: band.width - layout.textInset - size.width
+            }
+            let box = CGRect(origin: CGPoint(x: x.rounded(), y: layout.textBottom), size: size)
+            let radius = settings.roundsTextBackground ? min(padding, box.height / 2) : 0
+            context.addPath(CGPath(roundedRect: box, cornerWidth: radius, cornerHeight: radius, transform: nil))
+            context.setFillColor(cgColor(settings.textBackgroundColor))
+            context.fillPath()
+            left = box.minX + padding
+            width = box.width - 2 * padding
+            top = box.maxY - padding
+        }
+        for part in parts {
+            part.string.draw(with: CGRect(x: left, y: top - part.height, width: width, height: part.height), options: drawing)
+            top -= part.height + layout.textGap
         }
         return context.makeImage().map { CIImage(cgImage: $0) }
     }
@@ -101,11 +141,16 @@ nonisolated enum SlideshowRenderer {
         CIImage(color: CIColor.black).cropped(to: CGRect(origin: .zero, size: frame))
     }
 
-    /// One slide: `photo` (at any size, `aspect` wide) and its text on black. Without a photo (still loading) only the
+    /// The frame with nothing on it.
+    static func background(_ layout: SlideshowLayout) -> CIImage {
+        CIImage(color: CIColor(cgColor: cgColor(layout.background))).cropped(to: CGRect(origin: .zero, size: layout.frame))
+    }
+
+    /// One slide: `photo` (at any size, `aspect` wide) and its text on the background. Without a photo (still loading) only the
     /// text shows.
     static func slide(photo: CIImage?, aspect: CGFloat, motion: SlideshowMotion = .still, text: CIImage?,
                       layout: SlideshowLayout) -> CIImage {
-        var result = black(layout.frame)
+        var result = background(layout)
         if let photo, photo.extent.width > 0, photo.extent.height > 0 {
             let target = layout.photoRect(aspect: aspect)
             let visible = visibleRect(image: photo.extent.size, aspect: target.width / max(target.height, 1), motion: motion)
@@ -166,7 +211,7 @@ nonisolated enum SlideshowRenderer {
     /// The slideshow's frame at `time`. `picture` and `text` give slide `index`'s.
     static func frame(at time: Double, timeline: SlideshowTimeline, slides: [ContactSheetPhoto], settings: SlideshowSettings,
                       layout: SlideshowLayout, picture: (Int) -> Picture, text: (Int) -> CIImage?) -> CIImage {
-        guard !slides.isEmpty, slides.count == timeline.count else { return black(layout.frame) }
+        guard !slides.isEmpty, slides.count == timeline.count else { return background(layout) }
         func composed(_ index: Int) -> CIImage {
             let photo = picture(index)
             let aspect = photo.image.map { $0.extent.width / max($0.extent.height, 1) } ?? slides[index].aspect

@@ -13,6 +13,7 @@ struct SlideshowPanel: View {
     var body: some View {
         Form {
             photosSection
+            backgroundSection
             transitionsSection
             durationSection
             textSection
@@ -72,6 +73,13 @@ struct SlideshowPanel: View {
         }
     }
 
+    private var backgroundSection: some View {
+        section("Background", id: "background", summary: "") {
+            ColorPicker("Background Color", selection: color(\.backgroundColor), supportsOpacity: false)
+                .accessibilityIdentifier("slideshowBackgroundColor")
+        }
+    }
+
     private var transitionsSection: some View {
         let settings = model.settings
         let isKenBurns = settings.transitionMode == .kenBurns
@@ -82,6 +90,8 @@ struct SlideshowPanel: View {
             }
             .pickerStyle(.segmented)
             .labelsHidden()
+            .fixedSize()
+            .frame(maxWidth: .infinity, alignment: .center)
             .accessibilityIdentifier("slideshowTransitionMode")
             if isKenBurns {
                 Picker("Zoom", selection: $model.settings.zoom) {
@@ -146,7 +156,7 @@ struct SlideshowPanel: View {
             settings.showsDate ? String(localized: "Date") : nil,
             settings.showsCaption ? String(localized: "Caption") : nil,
         ].compactMap(\.self).joined(separator: ", ")
-        return section("Text Under Image", id: "text", summary: shown.isEmpty ? String(localized: "Off") : shown) {
+        return section("Text", id: "text", summary: shown.isEmpty ? String(localized: "Off") : shown) {
             HStack(spacing: 14) {
                 Toggle("Title", isOn: $model.settings.showsTitle)
                 Toggle("Date", isOn: $model.settings.showsDate)
@@ -170,14 +180,23 @@ struct SlideshowPanel: View {
                 }
             }
             .disabled(!settings.showsDate)
+            if settings.scaling == .fill {
+                Toggle("Text Background", isOn: $model.settings.showsTextBackground)
+                    .tint(switchTint)
+                if settings.showsTextBackground {
+                    ColorPicker("Text Background Color", selection: color(\.textBackgroundColor), supportsOpacity: false)
+                    Toggle("Rounded Corners", isOn: $model.settings.roundsTextBackground)
+                        .toggleStyle(.checkbox)
+                }
+            }
         }
     }
 
     private var fontSection: some View {
         let points = String(localized: "\(Int(model.settings.fontSize)) pt")
-        return section("Font", id: "font", summary: "\(model.settings.typeface.title) \(points)") {
+        return section("Font", id: "font", summary: "\(model.settings.typeface) \(points)") {
             Picker("Typeface", selection: $model.settings.typeface) {
-                ForEach(SlideshowSettings.Typeface.allCases, id: \.self) { Text(verbatim: $0.title).tag($0) }
+                ForEach(SlideshowSettings.typefaces, id: \.self) { Text(verbatim: $0).tag($0) }
             }
             Picker("Weight", selection: $model.settings.weight) {
                 ForEach(SlideshowSettings.Weight.allCases, id: \.self) { Text($0.title).tag($0) }
@@ -191,7 +210,8 @@ struct SlideshowPanel: View {
                     swatch(.white, String(localized: "White"))
                     swatch(SlideshowSettings.Color(red: 0.84, green: 0.84, blue: 0.84), String(localized: "Light grey"))
                     swatch(SlideshowSettings.Color(red: 0.56, green: 0.56, blue: 0.58), String(localized: "Grey"))
-                    ColorPicker("Custom color", selection: textColor, supportsOpacity: false)
+                    swatch(SlideshowSettings.black, String(localized: "Black"))
+                    ColorPicker("Custom color", selection: color(\.textColor), supportsOpacity: false)
                         .labelsHidden()
                 }
             }
@@ -201,11 +221,11 @@ struct SlideshowPanel: View {
         }
     }
 
-    private var textColor: Binding<Color> {
+    private func color(_ keyPath: WritableKeyPath<SlideshowSettings, SlideshowSettings.Color>) -> Binding<Color> {
         Binding {
-            Color(nsColor: model.settings.textColor.nsColor)
+            Color(nsColor: model.settings[keyPath: keyPath].nsColor)
         } set: {
-            model.settings.textColor = SlideshowSettings.Color(NSColor($0))
+            model.settings[keyPath: keyPath] = SlideshowSettings.Color(NSColor($0))
         }
     }
 

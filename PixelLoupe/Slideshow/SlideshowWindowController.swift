@@ -228,7 +228,7 @@ final class SlideshowWindowController: NSWindowController, NSWindowDelegate, NST
     private func frame(size: CGSize) -> CIImage {
         let settings = model.settings, slides = model.slides
         let layout = SlideshowLayout(settings: settings, frame: size)
-        guard !slides.isEmpty else { return SlideshowRenderer.black(size) }
+        guard !slides.isEmpty else { return SlideshowRenderer.background(layout) }
         let zoom = settings.transitionMode == .kenBurns ? SlideshowMotion.maximumZoom : 1
         // The one on screen first, then what's coming, so it's there when playback reaches it.
         let near = [0, -1, 1, 2].map { slides[SlideshowPlaylist.index(after: model.index, by: $0, count: slides.count)] }

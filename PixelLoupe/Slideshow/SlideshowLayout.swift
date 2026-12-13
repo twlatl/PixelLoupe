@@ -19,11 +19,18 @@ nonisolated struct SlideshowLayout: Equatable, Sendable {
     let textGap: CGFloat
     let textInset: CGFloat
     let textBottom: CGFloat
+    /// Around the words on a text box over the photo.
+    let textPadding: CGFloat
+    /// The text is on a box over the photo, which has the whole frame.
+    let overlaysText: Bool
+    let background: SlideshowSettings.Color
     private let scaling: SlideshowSettings.Scaling
 
     init(settings: SlideshowSettings, frame: CGSize) {
         self.frame = frame
         scaling = settings.scaling
+        overlaysText = settings.overlaysText
+        background = settings.backgroundColor
         let scale = min(frame.width, frame.height) / 1080
         titleSize = CGFloat(settings.fontSize) * scale
         detailSize = titleSize * 0.55
@@ -33,9 +40,12 @@ nonisolated struct SlideshowLayout: Equatable, Sendable {
         textInset = (frame.width * 0.06).rounded()
         textBottom = (frame.height * 0.035).rounded()
         let hasText = titleHeight + detailHeight > 0
-        let bandHeight = hasText ? min(frame.height / 2, (frame.height * 0.015).rounded() + titleHeight + textGap + detailHeight + textBottom) : 0
+        textPadding = (titleSize * 0.4).rounded()
+        let above = settings.overlaysText ? 2 * textPadding : (frame.height * 0.015).rounded()
+        let bandHeight = hasText ? min(frame.height / 2, above + titleHeight + textGap + detailHeight + textBottom) : 0
         textBand = CGRect(x: 0, y: 0, width: frame.width, height: bandHeight)
-        var area = CGRect(x: 0, y: bandHeight, width: frame.width, height: frame.height - bandHeight)
+        let under = settings.overlaysText ? 0 : bandHeight
+        var area = CGRect(x: 0, y: under, width: frame.width, height: frame.height - under)
         if settings.scaling == .fit {
             // A small black margin, except below, where the text band already stands off.
             let margin = (frame.height * 0.05).rounded()
