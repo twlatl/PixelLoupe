@@ -129,6 +129,7 @@ Developer ID, as notarization requires. The disk image is APFS with LZFSE compre
 | `PixelLoupe/Develop` | Develop module, adjustment model and render pipeline |
 | `PixelLoupe/Develop/Panel` | Adjust panel and its controls |
 | `PixelLoupe/Merge` | Photo Merge: the HDR, panorama and focus stack merges, their sheets, and the Linear DNG writer |
+| `PixelLoupe/Slideshow` | Video slideshows: the window, frame layout and drawing |
 | `PixelLoupe/ContactSheet` | Contact Sheet: its window, page layout, preview and PDF writer |
 | `PixelLoupe/WebGallery` | Web Gallery: its window, HTML pages and stylesheet, preview and folder writer |
 | `PixelLoupe/Windows` | Welcome, About, new-catalog and catalog windows |
@@ -204,6 +205,7 @@ Developer ID, as notarization requires. The disk image is APFS with LZFSE compre
 | `N` | Survey: every selected photo side by side; `N` or `Esc` to leave |
 | `⌘Return` | Impromptu Slideshow of the selected photos (or every photo in the grid) on this display; `Esc` or `⌘Return` stops, `Space` pauses, `←` / `→` step |
 | `⌥⇧⌘Return` | Slideshow on the secondary display while you keep working (again to stop) |
+| `⌃⌥⌘S` | Slideshow: a window that makes a video slideshow of the selected photos, every photo in the grid, or a collection (see [Video slideshows](#video-slideshows)) |
 | `⌃⌥⌘C` | Contact Sheet: a window laying out the selected photos (or every photo in the grid) on pages, saved as a PDF with Generate… (see [Contact sheets](#contact-sheets)) |
 | `⌃⌥⌘W` | Web Gallery: a window laying out the selected photos (or every photo in the grid) as web pages (see [Web galleries](#web-galleries)) |
 
@@ -347,6 +349,17 @@ next over 1 second; the slideshow repeats until you stop it. `Esc` or `⌘Return
 With a second display, Window ▸ Secondary Display ▸ Slideshow (`⌥⇧⌘Return`, also in the toolbar's display menu)
 plays the slideshow on the secondary display while the main window stays in front for you to keep working. Choose it
 again (it's then **Stop Slideshow**) to stop.
+
+## Video slideshows
+
+Window ▸ Slideshow (`⌃⌥⌘S`) opens a window that lays out a slideshow to save as a video. **Photos** starts as the
+current selection (the selected photos when several are selected, otherwise every photo in the grid) and can be changed
+to any collection or smart collection. Videos are left out. In the filmstrip, drag to reorder, press `⌫` to remove, and
+use **Add Photos** to add the main window's selection.
+
+The sidebar sets the transitions, how long each slide shows, the title, date and caption under each photo and their
+font, and the video's resolution, aspect ratio, frame rate and format. **Fit** shows each photo whole and **Fill** crops
+it to the frame above the text. The settings are remembered; slideshows aren't saved in the catalog.
 
 ## Contact sheets
 
