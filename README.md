@@ -159,6 +159,7 @@ Developer ID, as notarization requires. The disk image is APFS with LZFSE compre
 | `F` | View the photo full screen (`Esc` returns to the grid) |
 | `←` / `→` | Previous / next photo while enlarged, full screen or in Develop (filmstrip); next candidate in Compare; next photo in Survey |
 | `=` / `-` | Larger / smaller thumbnails |
+| `⌘J` | View ▸ View Options…: a floating window of what the Library grid's cells show: label color tint and its strength, tooltips, flags, an index number and a label above and below each photo (`Esc` or `⌘W` closes it) |
 | `⌘U` | Auto Light (Develop) |
 | `⌘G` / `⇧⌘G` | Group the selected photos into a stack / unstack (Photo ▸ Stacking) |
 | `S` / `⇧S` | Collapse or expand the stack of the selected photo / move the selected photo to the top of its stack |
