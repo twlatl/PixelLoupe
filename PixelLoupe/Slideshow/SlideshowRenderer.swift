@@ -126,6 +126,13 @@ nonisolated enum SlideshowRenderer {
         return context.makeImage().map { CIImage(cgImage: $0) }
     }
 
+    /// The graphic where it goes in a frame `frame` pixels in size; nil when there's none or it can't be read.
+    static func graphic(_ settings: SlideshowSettings, frame: CGSize, images: LogoImages = .shared) -> CIImage? {
+        guard let name = settings.graphic.imageName else { return nil }
+        return WatermarkRenderer.placement(settings.graphic, imageURL: images.url(named: name), photoSize: frame)?
+            .image.cropped(to: CGRect(origin: .zero, size: frame))
+    }
+
     /// The part of an image (`size` pixels) with the shape `aspect` that `motion` shows: as large as fits, divided
     /// by the zoom, around the motion's center but never past an edge.
     static func visibleRect(image size: CGSize, aspect: CGFloat, motion: SlideshowMotion = .still) -> CGRect {
@@ -208,10 +215,13 @@ nonisolated enum SlideshowRenderer {
         var focus: CGPoint?
     }
 
-    /// The slideshow's frame at `time`. `picture` and `text` give slide `index`'s.
+    /// The slideshow's frame at `time`. `picture` and `text` give slide `index`'s. The graphic stays put on top,
+    /// through transitions.
     static func frame(at time: Double, timeline: SlideshowTimeline, slides: [ContactSheetPhoto], settings: SlideshowSettings,
-                      layout: SlideshowLayout, picture: (Int) -> Picture, text: (Int) -> CIImage?) -> CIImage {
-        guard !slides.isEmpty, slides.count == timeline.count else { return background(layout) }
+                      layout: SlideshowLayout, graphic: CIImage?, picture: (Int) -> Picture,
+                      text: (Int) -> CIImage?) -> CIImage {
+        func marked(_ image: CIImage) -> CIImage { graphic?.composited(over: image) ?? image }
+        guard !slides.isEmpty, slides.count == timeline.count else { return marked(background(layout)) }
         func composed(_ index: Int) -> CIImage {
             let photo = picture(index)
             let aspect = photo.image.map { $0.extent.width / max($0.extent.height, 1) } ?? slides[index].aspect
@@ -223,8 +233,8 @@ nonisolated enum SlideshowRenderer {
             return slide(photo: photo.image, aspect: aspect, motion: motion, text: text(index), layout: layout)
         }
         let index = timeline.index(at: time)
-        guard let progress = timeline.transition(at: time) else { return composed(index) }
-        return transition(from: composed(index - 1), to: composed(index), progress: progress, settings: settings,
-                          frame: layout.frame)
+        guard let progress = timeline.transition(at: time) else { return marked(composed(index)) }
+        return marked(transition(from: composed(index - 1), to: composed(index), progress: progress, settings: settings,
+                                 frame: layout.frame))
     }
 }

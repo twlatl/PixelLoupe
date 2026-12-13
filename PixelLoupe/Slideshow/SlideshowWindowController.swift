@@ -19,6 +19,8 @@ final class SlideshowWindowController: NSWindowController, NSWindowDelegate, NST
     private var texts: [UUID: CIImage?] = [:]
     private var textSettings: SlideshowSettings?
     private var textFrame = CGSize.zero
+    /// The graphic placed in the frame lately drawn.
+    private var graphic: (settings: WatermarkSettings, frame: CGSize, image: CIImage?)?
     /// What the filmstrip writes on every slide, to reload it only when that changes.
     private var stripLabels = ""
     /// Ticks while playing, in step with the display.
@@ -228,13 +230,18 @@ final class SlideshowWindowController: NSWindowController, NSWindowDelegate, NST
     private func frame(size: CGSize) -> CIImage {
         let settings = model.settings, slides = model.slides
         let layout = SlideshowLayout(settings: settings, frame: size)
-        guard !slides.isEmpty else { return SlideshowRenderer.background(layout) }
+        let overlay = graphic(layout: layout)
+        guard !slides.isEmpty else {
+            let background = SlideshowRenderer.background(layout)
+            return overlay?.composited(over: background) ?? background
+        }
         let zoom = settings.transitionMode == .kenBurns ? SlideshowMotion.maximumZoom : 1
         // The one on screen first, then what's coming, so it's there when playback reaches it.
         let near = [0, -1, 1, 2].map { slides[SlideshowPlaylist.index(after: model.index, by: $0, count: slides.count)] }
         photos.load(near.map { (photo: $0, edge: layout.renderEdge(aspect: $0.aspect, zoom: zoom)) })
         return SlideshowRenderer.frame(
             at: model.time, timeline: model.timeline, slides: slides, settings: settings, layout: layout,
+            graphic: overlay,
             picture: { index in
                 let id = slides[index].id
                 return SlideshowRenderer.Picture(
@@ -242,6 +249,13 @@ final class SlideshowWindowController: NSWindowController, NSWindowDelegate, NST
                     focus: photos.focus(for: id))
             },
             text: { text(for: slides[$0], layout: layout) })
+    }
+
+    private func graphic(layout: SlideshowLayout) -> CIImage? {
+        if let graphic, graphic.settings == model.settings.graphic, graphic.frame == layout.frame { return graphic.image }
+        let image = SlideshowRenderer.graphic(model.settings, frame: layout.frame)
+        graphic = (model.settings.graphic, layout.frame, image)
+        return image
     }
 
     // MARK: Playback

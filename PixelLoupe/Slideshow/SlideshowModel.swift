@@ -1,4 +1,5 @@
 import Foundation
+import ImageIO
 import Observation
 
 /// Where a slideshow's photos come from.
@@ -55,6 +56,9 @@ final class SlideshowModel {
     /// The name of a file that couldn't be used as music.
     var unreadableAudio: String?
     @ObservationIgnored private var trackTask: Task<Void, Never>?
+
+    /// The name of a file that couldn't be used as the graphic.
+    private(set) var unreadableGraphic: String?
 
     /// While the video is written: how much is done (0…1).
     var progress: Double?
@@ -124,6 +128,29 @@ final class SlideshowModel {
         self.track = track
         seekToIndex()
         onSettingsChange?()
+    }
+
+    /// Takes `url`'s PNG or JPEG as the graphic, keeping a copy of it.
+    func chooseGraphic(_ url: URL, images: LogoImages = .shared) {
+        guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
+              CGImageSourceCreateImageAtIndex(source, 0, nil) != nil,
+              let name = try? images.importImage(from: url) else {
+            unreadableGraphic = url.lastPathComponent
+            return
+        }
+        unreadableGraphic = nil
+        var changed = settings
+        changed.graphic.imageName = name
+        changed.graphicFileName = url.lastPathComponent
+        settings = changed
+    }
+
+    func removeGraphic() {
+        unreadableGraphic = nil
+        var changed = settings
+        changed.graphic.imageName = nil
+        changed.graphicFileName = nil
+        settings = changed
     }
 
     var timeline: SlideshowTimeline {

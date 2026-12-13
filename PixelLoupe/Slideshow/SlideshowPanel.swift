@@ -16,6 +16,7 @@ struct SlideshowPanel: View {
             backgroundSection
             transitionsSection
             durationSection
+            graphicSection
             textSection
             fontSection
             outputSection
@@ -147,6 +148,124 @@ struct SlideshowPanel: View {
             return String(localized: "Each slide runs \(model.slideDuration, specifier: "%.1f") s to match \(length)")
         }
         return String(localized: "Match total length to the audio (\(length))")
+    }
+
+    /// The graphic watermark's controls: the file, its opacity, size, inset, anchor and rotation.
+    private var graphicSection: some View {
+        let graphic = model.settings.graphic
+        let hasGraphic = graphic.imageName != nil
+        let fileName = model.settings.graphicFileName ?? String(localized: "Graphic")
+        return section("Graphic", id: "graphic", summary: hasGraphic ? fileName : String(localized: "None")) {
+            if hasGraphic {
+                HStack {
+                    Image(systemName: "photo").foregroundStyle(.secondary).accessibilityHidden(true)
+                    Text(verbatim: fileName).lineLimit(1).truncationMode(.middle)
+                    Spacer()
+                    Button("Replace…", action: chooseGraphicFile)
+                    Button("Remove graphic", systemImage: "xmark.circle.fill") { model.removeGraphic() }
+                        .labelStyle(.iconOnly)
+                        .buttonStyle(.borderless)
+                        .accessibilityIdentifier("slideshowRemoveGraphic")
+                }
+                LabeledContent("Opacity") {
+                    percentSlider($model.settings.graphic.opacity, in: 0...100, label: String(localized: "Opacity"))
+                }
+                Picker("Size", selection: $model.settings.graphic.size) {
+                    Text("Proportional").tag(WatermarkSettings.Size.proportional)
+                    Text("Fit").tag(WatermarkSettings.Size.fit)
+                    Text("Fill").tag(WatermarkSettings.Size.fill)
+                }
+                if graphic.size == .proportional {
+                    LabeledContent("Scale") {
+                        percentSlider($model.settings.graphic.proportionalSize, in: 1...100,
+                                      label: String(localized: "Scale"))
+                    }
+                }
+                LabeledContent("Horizontal Inset") {
+                    percentSlider($model.settings.graphic.horizontalInset, in: 0...50,
+                                  label: String(localized: "Horizontal Inset"))
+                }
+                LabeledContent("Vertical Inset") {
+                    percentSlider($model.settings.graphic.verticalInset, in: 0...50,
+                                  label: String(localized: "Vertical Inset"))
+                }
+                LabeledContent("Anchor") { anchorGrid }
+                LabeledContent("Rotate") {
+                    HStack {
+                        Button("Rotate Clockwise", systemImage: "rotate.right") { rotateGraphic(by: 3) }
+                        Button("Rotate Counterclockwise", systemImage: "rotate.left") { rotateGraphic(by: 1) }
+                    }
+                    .labelStyle(.iconOnly)
+                }
+            } else {
+                VStack(spacing: 6) {
+                    Image(systemName: "photo").font(.title2).foregroundStyle(.secondary).accessibilityHidden(true)
+                    Text("Drop an image here")
+                    Button("Choose Image…", action: chooseGraphicFile)
+                        .accessibilityIdentifier("slideshowChooseGraphic")
+                    Text("PNG or JPEG").font(.subheadline).foregroundStyle(.secondary)
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 6)
+            }
+            if let name = model.unreadableGraphic {
+                Text("“\(name)” can't be read.")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .dropDestination(for: URL.self) { urls, _ in
+            guard let url = urls.first(where: { url in
+                UTType(filenameExtension: url.pathExtension).map { type in
+                    LogoImages.contentTypes.contains { type.conforms(to: $0) }
+                } == true
+            }) else { return false }
+            model.chooseGraphic(url)
+            return true
+        }
+    }
+
+    /// Where the graphic sits: a corner, an edge's middle or the center.
+    private var anchorGrid: some View {
+        let anchors = WatermarkSettings.Anchor.allCases
+        return Grid(horizontalSpacing: 6, verticalSpacing: 4) {
+            ForEach(0..<3, id: \.self) { row in
+                GridRow {
+                    ForEach(anchors[(row * 3)..<(row * 3 + 3)], id: \.self) { anchor in
+                        let isChosen = model.settings.graphic.anchor == anchor
+                        Button {
+                            model.settings.graphic.anchor = anchor
+                        } label: {
+                            Image(systemName: isChosen ? "largecircle.fill.circle" : "circle")
+                                .foregroundStyle(isChosen ? AnyShapeStyle(switchTint) : AnyShapeStyle(.secondary))
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(String(localized: "Anchor \(anchor.rawValue)"))
+                        .accessibilityAddTraits(isChosen ? .isSelected : [])
+                        .accessibilityIdentifier("slideshowGraphicAnchor.\(anchor.rawValue)")
+                    }
+                }
+            }
+        }
+    }
+
+    /// Turns the graphic by quarter turns counterclockwise.
+    private func rotateGraphic(by turns: Int) {
+        model.settings.graphic.quarterTurns = (model.settings.graphic.quarterTurns + turns) % 4
+    }
+
+    private func percentSlider(_ value: Binding<Double>, in range: ClosedRange<Double>, label: String) -> some View {
+        slider(value, in: range, step: 1, label: label, value: "\(Int(value.wrappedValue))%")
+    }
+
+    private func chooseGraphicFile() {
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = LogoImages.contentTypes
+        panel.message = String(localized: "Choose a PNG or JPG image for the slideshow.")
+        guard let window = NSApp.keyWindow else { return }
+        panel.beginSheetModal(for: window) { response in
+            if response == .OK, let url = panel.url { model.chooseGraphic(url) }
+        }
     }
 
     private var textSection: some View {

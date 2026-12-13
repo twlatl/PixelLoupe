@@ -368,6 +368,10 @@ Under **Audio**, drop or choose a music file (MP3, M4A, WAV, AIFF; not copy-prot
 and goes into the video, trimmed to the slideshow or looped, with a fade in and out. **Fit Slideshow to Music** shares
 the track's length among the slides, no less than a second each.
 
+Under **Graphic**, drop or choose a PNG or JPEG, such as a logo, to lay over every frame. Like a graphic watermark it
+has an opacity, a size (proportional, fit or fill), horizontal and vertical insets, one of nine anchor points and
+quarter-turn rotation.
+
 The sidebar sets the background color, the transitions, how long each slide shows, the title, date and caption under each photo and their
 font, and the video's resolution, aspect ratio, frame rate and format. **Fit** shows each photo whole and **Fill** crops
 it to the frame above the text,

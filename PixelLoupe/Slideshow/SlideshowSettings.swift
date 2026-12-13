@@ -165,6 +165,11 @@ nonisolated struct SlideshowSettings: Codable, Equatable, Sendable {
     }
 
     static let black = Color(red: 0, green: 0, blue: 0)
+    static let noGraphic: WatermarkSettings = {
+        var graphic = WatermarkSettings()
+        graphic.style = .graphic
+        return graphic
+    }()
     static let fontSizeRange = 18.0...96.0
     static let transitionRange = 0.2...2.0
     static let durationRange = 1.0...15.0
@@ -193,6 +198,11 @@ nonisolated struct SlideshowSettings: Codable, Equatable, Sendable {
     var showsTextBackground = false
     var textBackgroundColor = SlideshowSettings.black
     var roundsTextBackground = false
+    /// A PNG or JPEG laid over every frame, placed as a graphic watermark is (relative to the video's frame). Its
+    /// `imageName` is the copy in `LogoImages`; nil for no graphic.
+    var graphic = SlideshowSettings.noGraphic
+    /// The chosen file's own name, for the sidebar.
+    var graphicFileName: String?
     var resolution = Resolution.fullHD
     var aspect = Aspect.widescreen
     var frameRate = FrameRate.video
@@ -236,6 +246,8 @@ nonisolated struct SlideshowSettings: Codable, Equatable, Sendable {
         showsTextBackground = value(.showsTextBackground, defaults.showsTextBackground)
         textBackgroundColor = value(.textBackgroundColor, defaults.textBackgroundColor)
         roundsTextBackground = value(.roundsTextBackground, defaults.roundsTextBackground)
+        graphic = value(.graphic, defaults.graphic)
+        graphicFileName = try? container.decodeIfPresent(String.self, forKey: .graphicFileName)
         resolution = value(.resolution, defaults.resolution)
         aspect = value(.aspect, defaults.aspect)
         frameRate = value(.frameRate, defaults.frameRate)
