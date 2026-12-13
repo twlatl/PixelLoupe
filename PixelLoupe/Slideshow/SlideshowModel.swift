@@ -50,6 +50,12 @@ final class SlideshowModel {
     /// How many videos the source has, which a slideshow leaves out.
     private(set) var skippedVideos = 0
 
+    /// The music, which belongs to this window: it isn't remembered.
+    private(set) var track: SlideshowTrack?
+    /// The name of a file that couldn't be used as music.
+    var unreadableAudio: String?
+    @ObservationIgnored private var trackTask: Task<Void, Never>?
+
     /// While the video is written: how much is done (0…1).
     var progress: Double?
     var isExporting: Bool { progress != nil }
@@ -72,8 +78,53 @@ final class SlideshowModel {
 
     var currentSlide: ContactSheetPhoto? { slides.indices.contains(index) ? slides[index] : nil }
 
-    /// How long each slide shows.
-    var slideDuration: Double { settings.slideDuration }
+    /// The shortest slide Fit Slideshow to Music makes.
+    nonisolated static let shortestFittedSlide = 1.0
+
+    var isFittedToMusic: Bool { settings.fitsToMusic && track != nil && !slides.isEmpty }
+
+    /// Whether there are too many slides for them to fit the music.
+    var isMusicTooShort: Bool {
+        guard isFittedToMusic, let track else { return false }
+        return track.duration / Double(slides.count) < Self.shortestFittedSlide
+    }
+
+    /// How long each slide shows: as set, or the music shared among them.
+    var slideDuration: Double {
+        guard isFittedToMusic, let track else { return settings.slideDuration }
+        return max(Self.shortestFittedSlide, track.duration / Double(slides.count))
+    }
+
+    var mix: SlideshowMix? {
+        track.map {
+            SlideshowMix(volume: settings.volume, fades: settings.fadesAudio, loops: settings.loopsAudio,
+                         duration: duration, trackDuration: $0.duration)
+        }
+    }
+
+    /// Takes `url` as the music, once it has been read.
+    func chooseAudio(_ url: URL) {
+        trackTask?.cancel()
+        unreadableAudio = nil
+        trackTask = Task { [weak self] in
+            do {
+                let track = try await SlideshowTrack.load(url)
+                guard !Task.isCancelled else { return }
+                self?.setTrack(track)
+            } catch is CancellationError {
+            } catch {
+                self?.unreadableAudio = url.lastPathComponent
+            }
+        }
+    }
+
+    func setTrack(_ track: SlideshowTrack?) {
+        if track == nil { trackTask?.cancel() }
+        pause()
+        self.track = track
+        seekToIndex()
+        onSettingsChange?()
+    }
 
     var timeline: SlideshowTimeline {
         SlideshowTimeline(count: slides.count, slideDuration: slideDuration, settings: settings)

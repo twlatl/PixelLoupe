@@ -193,6 +193,10 @@ nonisolated struct SlideshowSettings: Codable, Equatable, Sendable {
     var frameRate = FrameRate.video
     var format = Format.h264
     var revealsInFinder = true
+    var fitsToMusic = false
+    var volume = 0.8
+    var fadesAudio = true
+    var loopsAudio = false
 
     init() {}
 
@@ -227,6 +231,10 @@ nonisolated struct SlideshowSettings: Codable, Equatable, Sendable {
         frameRate = value(.frameRate, defaults.frameRate)
         format = value(.format, defaults.format)
         revealsInFinder = value(.revealsInFinder, defaults.revealsInFinder)
+        fitsToMusic = value(.fitsToMusic, defaults.fitsToMusic)
+        volume = clamped(.volume, defaults.volume, 0...1)
+        fadesAudio = value(.fadesAudio, defaults.fadesAudio)
+        loopsAudio = value(.loopsAudio, defaults.loopsAudio)
     }
 
     /// "Ken Burns · Alternate", or the standard transition's name.

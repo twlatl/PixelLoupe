@@ -11,6 +11,7 @@ nonisolated enum SlideshowExporter {
         var slides: [ContactSheetPhoto]
         var settings: SlideshowSettings
         var slideDuration: Double
+        var track: SlideshowTrack?
     }
 
     enum Failure: LocalizedError {
@@ -88,27 +89,59 @@ nonisolated enum SlideshowExporter {
             pixelFormatType: CVPixelFormatType(rawValue: kCVPixelFormatType_32BGRA),
             size: CVImageSize(width: Int(size.width), height: Int(size.height)), compatibility: .metalTexture)
         let receiver = writer.inputPixelBufferReceiver(for: video, pixelBufferAttributes: attributes)
+        var audio: (samples: SlideshowSamples, receiver: AVAssetWriterInput.SampleBufferReceiver)?
+        if let track = job.track {
+            let mix = SlideshowMix(volume: job.settings.volume, fades: job.settings.fadesAudio,
+                                   loops: job.settings.loopsAudio,
+                                   duration: Double(source.frameCount) / Double(source.framesPerSecond),
+                                   trackDuration: track.duration)
+            let input = AVAssetWriterInput(mediaType: .audio, outputSettings: SlideshowSamples.outputSettings)
+            guard writer.canAdd(input) else { throw Failure.unwritable(nil) }
+            audio = (try SlideshowSamples(track: track, mix: mix), writer.inputReceiver(for: input))
+        }
         try writer.start()
         writer.startSession(atSourceTime: .zero)
+        let sound = audio.map(Handover.init), pictures = Handover(value: receiver)
         do {
-            guard let pool = receiver.pixelBufferPool else { throw Failure.unwritable(writer.error?.localizedDescription) }
-            let fps = source.framesPerSecond
-            for frame in 0..<source.frameCount {
-                try Task.checkCancellation()
-                let buffer = try await queue.run { Result { try source.buffer(frame: frame, from: pool) } }.get()
-                try await receiver.append(buffer, with: CMTime(value: CMTimeValue(frame), timescale: CMTimeScale(fps)))
-                if frame % max(1, fps / 3) == 0 {
-                    await progress(Double(frame) / Double(source.frameCount))
+            // Side by side: the writer takes each as the other catches up.
+            try await withThrowingTaskGroup(of: Void.self) { group in
+                if let sound {
+                    group.addTask {
+                        while let sample = try sound.value.samples.next() {
+                            try Task.checkCancellation()
+                            try await sound.value.receiver.append(sample)
+                        }
+                        sound.value.receiver.finish()
+                    }
                 }
+                group.addTask {
+                    let receiver = pictures.value
+                    guard let pool = receiver.pixelBufferPool else { throw Failure.unwritable(nil) }
+                    let fps = source.framesPerSecond
+                    for frame in 0..<source.frameCount {
+                        try Task.checkCancellation()
+                        let buffer = try await queue.run { Result { try source.buffer(frame: frame, from: pool) } }.get()
+                        try await receiver.append(buffer, with: CMTime(value: CMTimeValue(frame), timescale: CMTimeScale(fps)))
+                        if frame % max(1, fps / 3) == 0 {
+                            await progress(Double(frame) / Double(source.frameCount))
+                        }
+                    }
+                    receiver.finish()
+                }
+                try await group.waitForAll()
             }
-            receiver.finish()
-            writer.endSession(atSourceTime: CMTime(value: CMTimeValue(source.frameCount), timescale: CMTimeScale(fps)))
+            writer.endSession(atSourceTime: CMTime(value: CMTimeValue(source.frameCount), timescale: CMTimeScale(source.framesPerSecond)))
             await writer.finishWriting()
             guard writer.status == .completed else { throw Failure.unwritable(writer.error?.localizedDescription) }
         } catch {
             writer.cancelWriting()
             throw error
         }
+    }
+
+    /// Hands a value to the one task that uses it from then on.
+    private struct Handover<Value>: @unchecked Sendable {
+        let value: Value
     }
 
     /// Draws the video's frames. Only used on the export's render queue, one frame at a time.

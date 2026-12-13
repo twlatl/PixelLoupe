@@ -1,5 +1,6 @@
 import AppKit
 import SwiftUI
+import UniformTypeIdentifiers
 
 /// The Slideshow window's sidebar: the photos, transitions, timing, text, font, video format and name.
 struct SlideshowPanel: View {
@@ -18,6 +19,7 @@ struct SlideshowPanel: View {
             fontSection
             outputSection
             saveSection
+            audioSection
         }
         .formStyle(.grouped)
         .disabled(model.isExporting)
@@ -105,7 +107,7 @@ struct SlideshowPanel: View {
     }
 
     private var durationSection: some View {
-        let seconds = String(localized: "\(model.settings.slideDuration, specifier: "%.1f") s")
+        let seconds = String(localized: "\(model.slideDuration, specifier: "%.1f") s")
         return section("Slide Duration", id: "duration", summary: String(localized: "\(seconds) per slide")) {
             LabeledContent("Each Slide") {
                 HStack {
@@ -116,7 +118,25 @@ struct SlideshowPanel: View {
                         .labelsHidden()
                 }
             }
+            .disabled(model.isFittedToMusic)
+            Toggle(isOn: $model.settings.fitsToMusic) {
+                Text("Fit Slideshow to Music")
+                Text(verbatim: fitNote)
+            }
+            .tint(switchTint)
+            .disabled(model.track == nil)
+            .accessibilityIdentifier("slideshowFitToMusic")
         }
+    }
+
+    private var fitNote: String {
+        guard let track = model.track else { return String(localized: "Choose an audio file first") }
+        let length = SlideshowModel.time(track.duration)
+        if model.isMusicTooShort { return String(localized: "Too many slides to fit \(length): each runs 1 s") }
+        if model.isFittedToMusic {
+            return String(localized: "Each slide runs \(model.slideDuration, specifier: "%.1f") s to match \(length)")
+        }
+        return String(localized: "Match total length to the audio (\(length))")
     }
 
     private var textSection: some View {
@@ -244,6 +264,87 @@ struct SlideshowPanel: View {
             LabeledContent("Saves as") {
                 Text(verbatim: file).lineLimit(1).truncationMode(.middle)
             }
+        }
+    }
+
+    private var audioSection: some View {
+        section("Audio", id: "audio", summary: model.track?.name ?? String(localized: "None")) {
+            if let track = model.track {
+                HStack {
+                    Image(systemName: "music.note").foregroundStyle(.secondary).accessibilityHidden(true)
+                    VStack(alignment: .leading) {
+                        Text(verbatim: track.name).lineLimit(1).truncationMode(.middle)
+                        Text(verbatim: track.summary).font(.subheadline).foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    Button("Replace…", action: chooseAudioFile)
+                    Button("Remove audio", systemImage: "xmark.circle.fill") { model.setTrack(nil) }
+                        .labelStyle(.iconOnly)
+                        .buttonStyle(.borderless)
+                        .accessibilityIdentifier("slideshowRemoveAudio")
+                }
+                waveform(track)
+                LabeledContent("Volume") {
+                    HStack {
+                        Image(systemName: "speaker.fill").foregroundStyle(.secondary).accessibilityHidden(true)
+                        MonochromeSliderView(value: $model.settings.volume, range: 0...1, showsTicks: false,
+                                             label: String(localized: "Volume"))
+                        Image(systemName: "speaker.wave.3.fill").foregroundStyle(.secondary).accessibilityHidden(true)
+                    }
+                }
+                Toggle("Fade In & Out", isOn: $model.settings.fadesAudio)
+                    .tint(switchTint)
+                Toggle("Loop If Shorter Than Slideshow", isOn: $model.settings.loopsAudio)
+                    .tint(switchTint)
+            } else {
+                VStack(spacing: 6) {
+                    Image(systemName: "music.note").font(.title2).foregroundStyle(.secondary).accessibilityHidden(true)
+                    Text("Drop an audio file here")
+                    Button("Choose Audio File…", action: chooseAudioFile)
+                        .accessibilityIdentifier("slideshowChooseAudio")
+                    Text("MP3, M4A, WAV or AIFF").font(.subheadline).foregroundStyle(.secondary)
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 6)
+            }
+            if let name = model.unreadableAudio {
+                Text("“\(name)” can't be used. Copy-protected songs can't be read.")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .dropDestination(for: URL.self) { urls, _ in
+            guard let url = urls.first(where: { UTType(filenameExtension: $0.pathExtension)?.conforms(to: .audio) == true })
+            else { return false }
+            model.chooseAudio(url)
+            return true
+        }
+    }
+
+    /// The track's loudness, filled in as far as playback has got through it.
+    private func waveform(_ track: SlideshowTrack) -> some View {
+        let played = (model.mix?.trackTime(at: model.time) ?? track.duration) / max(track.duration, 0.001)
+        return HStack(alignment: .center, spacing: 2) {
+            ForEach(Array(track.waveform.enumerated()), id: \.offset) { bar, level in
+                Capsule()
+                    .fill(Double(bar) / Double(track.waveform.count) < played ? AnyShapeStyle(.primary)
+                          : AnyShapeStyle(.tertiary))
+                    .frame(height: max(3, CGFloat(level) * 28))
+                    .frame(maxWidth: .infinity)
+            }
+        }
+        .frame(height: 30)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Waveform of the audio file")
+    }
+
+    private func chooseAudioFile() {
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [.audio]
+        panel.allowsMultipleSelection = false
+        guard let window = NSApp.keyWindow else { return }
+        panel.beginSheetModal(for: window) { response in
+            if response == .OK, let url = panel.url { model.chooseAudio(url) }
         }
     }
 

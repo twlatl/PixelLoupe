@@ -1,4 +1,5 @@
 import AppKit
+import AVFAudio
 import SwiftUI
 import UniformTypeIdentifiers
 
@@ -18,9 +19,13 @@ final class SlideshowWindowController: NSWindowController, NSWindowDelegate, NST
     private var texts: [UUID: CIImage?] = [:]
     private var textSettings: SlideshowSettings?
     private var textFrame = CGSize.zero
+    /// What the filmstrip writes on every slide, to reload it only when that changes.
+    private var stripLabels = ""
     /// Ticks while playing, in step with the display.
     private var displayLink: CADisplayLink?
     private var lastTick: CFTimeInterval?
+    /// Plays the music along with the preview.
+    private var player: AVAudioPlayer?
     private(set) var exportTask: Task<Void, Never>?
     var onClose: (() -> Void)?
 
@@ -76,7 +81,10 @@ final class SlideshowWindowController: NSWindowController, NSWindowDelegate, NST
         model.onSettingsChange = { [weak self] in self?.settingsChanged() }
         model.onSlidesChange = { [weak self] in self?.slidesChanged() }
         model.onIndexChange = { [weak self] in self?.indexChanged() }
-        model.onTimeChange = { [weak self] in self?.preview.needsDisplay = true }
+        model.onTimeChange = { [weak self] in
+            self?.preview.needsDisplay = true
+            self?.syncAudio()
+        }
         model.onPlayingChange = { [weak self] in self?.playingChanged() }
         settingsChanged()
     }
@@ -184,7 +192,16 @@ final class SlideshowWindowController: NSWindowController, NSWindowDelegate, NST
     private func settingsChanged() {
         scalingControl.selectedSegment = model.settings.scaling == .fill ? 1 : 0
         preview.frameAspect = model.settings.aspect.ratio
-        filmstrip.reload()
+        if player?.url != model.track?.url {
+            player?.stop()
+            player = model.track.flatMap { try? AVAudioPlayer(contentsOf: $0.url) }
+        }
+        syncAudio()
+        let labels = "\(model.slideDuration) \(model.settings.transitionMode.rawValue)"
+        if labels != stripLabels {
+            stripLabels = labels
+            filmstrip.reload()
+        }
         updateSubtitle()
         preview.needsDisplay = true
     }
@@ -239,6 +256,22 @@ final class SlideshowWindowController: NSWindowController, NSWindowDelegate, NST
             displayLink?.invalidate()
             displayLink = nil
         }
+        syncAudio()
+    }
+
+    /// Keeps the music where playback is, at the volume it has there.
+    private func syncAudio() {
+        guard let player else { return }
+        guard model.isPlaying, let mix = model.mix, let time = mix.trackTime(at: model.time) else {
+            player.pause()
+            return
+        }
+        player.numberOfLoops = mix.loops ? -1 : 0
+        player.volume = mix.gain(at: model.time)
+        // Only when it has drifted or playback jumped: setting it every tick would stutter.
+        let drift = abs(player.currentTime - time)
+        if !player.isPlaying || (drift > 0.25 && drift < mix.trackDuration - 0.25) { player.currentTime = time }
+        if !player.isPlaying { player.play() }
     }
 
     @objc private func tick(_ link: CADisplayLink) {
@@ -315,7 +348,12 @@ final class SlideshowWindowController: NSWindowController, NSWindowDelegate, NST
     /// Writes the video next to `url` and moves it into place once it's complete, so a cancelled or failed run
     /// leaves nothing behind (and an existing file as it was).
     func write(_ slides: [ContactSheetPhoto], settings: SlideshowSettings, to url: URL) {
-        let job = SlideshowExporter.Job(slides: slides, settings: settings, slideDuration: model.slideDuration)
+        // Slides left out as unreadable still share the music's length among those that are left.
+        let fitted = model.isFittedToMusic ? model.track.map {
+            max(SlideshowModel.shortestFittedSlide, $0.duration / Double(slides.count))
+        } : nil
+        let job = SlideshowExporter.Job(slides: slides, settings: settings, slideDuration: fitted ?? model.slideDuration,
+                                        track: model.track)
         model.progress = 0
         setEditingEnabled(false)
         exportTask = Task { [weak self] in

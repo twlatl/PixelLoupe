@@ -363,6 +363,10 @@ each photo as it dissolves to the next; with **Pan Toward Faces** it closes in o
 **Export Slideshow** saves an MP4 (H.264 or HEVC), MOV (ProRes 422) or M4V. Offline photos are rendered from their
 Smart Previews; any with neither are listed so you can go on without them.
 
+Under **Audio**, drop or choose a music file (MP3, M4A, WAV, AIFF; not copy-protected songs). It plays with the preview
+and goes into the video, trimmed to the slideshow or looped, with a fade in and out. **Fit Slideshow to Music** shares
+the track's length among the slides, no less than a second each.
+
 The sidebar sets the transitions, how long each slide shows, the title, date and caption under each photo and their
 font, and the video's resolution, aspect ratio, frame rate and format. **Fit** shows each photo whole and **Fill** crops
 it to the frame above the text. The settings are remembered; slideshows aren't saved in the catalog.
