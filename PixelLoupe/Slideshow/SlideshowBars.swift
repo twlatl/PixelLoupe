@@ -42,25 +42,35 @@ struct SlideshowFooter: View {
     var model: SlideshowModel
     var cancel: () -> Void
     var export: () -> Void
+    var cancelExport: () -> Void
 
     var body: some View {
         let settings = model.settings
         let estimate = ByteCountFormatter.string(fromByteCount: settings.estimatedBytes(seconds: model.duration), countStyle: .file)
         HStack(spacing: 12) {
-            Text("\(model.slides.count) slides · \(SlideshowModel.time(model.duration)) · \(settings.resolution.shortTitle) \(settings.format.shortTitle) · about \(estimate)")
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-                .lineLimit(1)
-                .accessibilityIdentifier("slideshowSummary")
-            Spacer()
-            Button("Cancel", action: cancel)
-                .keyboardShortcut(.cancelAction)
-                .accessibilityIdentifier("slideshowCancel")
-            Button("Export Slideshow", action: export)
-                .keyboardShortcut(.defaultAction)
-                .disabled(model.slides.isEmpty)
-                .tint(Accent.tint)
-                .accessibilityIdentifier("slideshowExport")
+            if let progress = model.progress {
+                ProgressView(value: progress) { Text("Exporting…") }
+                    .tint(Accent.tint)
+                    .accessibilityIdentifier("slideshowProgress")
+                Button("Cancel", action: cancelExport)
+                    .keyboardShortcut(.cancelAction)
+                    .accessibilityIdentifier("slideshowCancelExport")
+            } else {
+                Text("\(model.slides.count) slides · \(SlideshowModel.time(model.duration)) · \(settings.resolution.shortTitle) \(settings.format.shortTitle) · about \(estimate)")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .accessibilityIdentifier("slideshowSummary")
+                Spacer()
+                Button("Cancel", action: cancel)
+                    .keyboardShortcut(.cancelAction)
+                    .accessibilityIdentifier("slideshowCancel")
+                Button("Export Slideshow", action: export)
+                    .keyboardShortcut(.defaultAction)
+                    .disabled(model.slides.isEmpty)
+                    .tint(Accent.tint)
+                    .accessibilityIdentifier("slideshowExport")
+            }
         }
         .controlSize(.large)
         .padding(.horizontal, 20)

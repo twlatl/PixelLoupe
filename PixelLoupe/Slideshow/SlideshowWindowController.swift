@@ -1,5 +1,6 @@
 import AppKit
 import SwiftUI
+import UniformTypeIdentifiers
 
 /// Window ▸ Slideshow (⌃⌥⌘S): settings on the left, the preview and its slides on the right, and Export Slideshow
 /// to make a video of them (RAW-339). Not Impromptu Slideshow, which just plays the photos on the screen.
@@ -20,6 +21,7 @@ final class SlideshowWindowController: NSWindowController, NSWindowDelegate, NST
     /// Ticks while playing, in step with the display.
     private var displayLink: CADisplayLink?
     private var lastTick: CFTimeInterval?
+    private(set) var exportTask: Task<Void, Never>?
     var onClose: (() -> Void)?
 
     /// Space plays and pauses, ← and → step, when nothing that has the keys wants them.
@@ -91,7 +93,8 @@ final class SlideshowWindowController: NSWindowController, NSWindowDelegate, NST
         let sidebar = hosted(SlideshowPanel(model: model))
         let transport = hosted(SlideshowTransportBar(model: model))
         let footer = hosted(SlideshowFooter(
-            model: model, cancel: { [weak self] in self?.close() }, export: { [weak self] in self?.export() }))
+            model: model, cancel: { [weak self] in self?.close() }, export: { [weak self] in self?.export() },
+            cancelExport: { [weak self] in self?.exportTask?.cancel() }))
         func separator() -> NSBox {
             let box = NSBox()
             box.boxType = .separator
@@ -267,12 +270,96 @@ final class SlideshowWindowController: NSWindowController, NSWindowDelegate, NST
         return "\(safe).\(format.fileExtension)"
     }
 
-    private func export() {
-        NSSound.beep()
+    /// Says which photos can't be read and asks whether to go on without them, then asks where to save.
+    func export() {
+        guard exportTask == nil, let window, window.attachedSheet == nil, !model.slides.isEmpty else { return }
+        model.pause()
+        let slides = model.slides
+        Task { [weak self] in
+            let missing = Set(await SlideshowExporter.unreadable(slides).map(\.id))
+            guard let self, window.attachedSheet == nil else { return }
+            let readable = slides.filter { !missing.contains($0.id) }
+            guard !missing.isEmpty else { return chooseDestination(for: readable) }
+            let names = slides.filter { missing.contains($0.id) }.map(\.fileName)
+            let alert = NSAlert()
+            alert.messageText = readable.isEmpty ? String(localized: "None of the photos can be read.")
+                : String(localized: "\(names.count) photos can't be read.")
+            alert.informativeText = String(localized: "Their originals are offline and they have no Smart Preview:")
+                + "\n" + names.prefix(10).joined(separator: "\n") + (names.count > 10 ? "\n…" : "")
+            if !readable.isEmpty { alert.addButton(withTitle: String(localized: "Continue Without Them")) }
+            alert.addButton(withTitle: String(localized: "Cancel"))
+            alert.beginSheetModal(for: window) { [weak self] response in
+                guard !readable.isEmpty, response == .alertFirstButtonReturn else { return }
+                self?.chooseDestination(for: readable)
+            }
+        }
+    }
+
+    private func chooseDestination(for slides: [ContactSheetPhoto]) {
+        guard let window else { return }
+        let settings = model.settings
+        let panel = NSSavePanel()
+        if let type = UTType(filenameExtension: settings.format.fileExtension) { panel.allowedContentTypes = [type] }
+        panel.nameFieldStringValue = Self.fileName(model.name, format: settings.format)
+        panel.directoryURL = FileManager.default.urls(for: .moviesDirectory, in: .userDomainMask).first
+        panel.canCreateDirectories = true
+        // After the alert's sheet has gone, when there was one.
+        DispatchQueue.main.async { [weak self] in
+            panel.beginSheetModal(for: window) { [weak self] response in
+                guard response == .OK, let url = panel.url else { return }
+                self?.write(slides, settings: settings, to: url)
+            }
+        }
+    }
+
+    /// Writes the video next to `url` and moves it into place once it's complete, so a cancelled or failed run
+    /// leaves nothing behind (and an existing file as it was).
+    func write(_ slides: [ContactSheetPhoto], settings: SlideshowSettings, to url: URL) {
+        let job = SlideshowExporter.Job(slides: slides, settings: settings, slideDuration: model.slideDuration)
+        model.progress = 0
+        setEditingEnabled(false)
+        exportTask = Task { [weak self] in
+            let fileManager = FileManager.default
+            var temporaryFolder: URL?
+            // A long export mustn't be napped or slept through.
+            let activity = ProcessInfo.processInfo.beginActivity(options: .userInitiated, reason: "Exporting a slideshow")
+            defer { ProcessInfo.processInfo.endActivity(activity) }
+            do {
+                let folder = try fileManager.url(for: .itemReplacementDirectory, in: .userDomainMask, appropriateFor: url,
+                                                 create: true)
+                temporaryFolder = folder
+                let temporary = folder.appending(path: url.lastPathComponent)
+                try await SlideshowExporter.write(job, to: temporary) { done in
+                    if self?.model.progress != nil { self?.model.progress = done }
+                }
+                _ = try fileManager.replaceItemAt(url, withItemAt: temporary)
+                if settings.revealsInFinder { NSWorkspace.shared.activateFileViewerSelecting([url]) }
+            } catch is CancellationError {
+            } catch {
+                self?.showError(error)
+            }
+            if let temporaryFolder { try? fileManager.removeItem(at: temporaryFolder) }
+            self?.model.progress = nil
+            self?.setEditingEnabled(true)
+            self?.exportTask = nil
+        }
+    }
+
+    private func setEditingEnabled(_ enabled: Bool) {
+        scalingControl.isEnabled = enabled
+        filmstrip.isEnabled = enabled
+    }
+
+    private func showError(_ error: Error) {
+        let alert = NSAlert()
+        alert.messageText = String(localized: "The slideshow couldn't be exported.")
+        alert.informativeText = error.localizedDescription
+        if let window { alert.beginSheetModal(for: window) } else { alert.runModal() }
     }
 
     func windowWillClose(_ notification: Notification) {
         model.pause()
+        exportTask?.cancel()
         photos.cancel()
         onClose?()
     }

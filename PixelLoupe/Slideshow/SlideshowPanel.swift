@@ -20,6 +20,7 @@ struct SlideshowPanel: View {
             saveSection
         }
         .formStyle(.grouped)
+        .disabled(model.isExporting)
     }
 
     /// A section that folds away under its heading, which then says what's chosen.

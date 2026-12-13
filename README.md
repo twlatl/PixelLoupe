@@ -360,6 +360,9 @@ use **Add Photos** to add the main window's selection. `Space` plays and pauses 
 Transitions are **Standard** (Cross Dissolve, Dip to Black, Push, Wipe or a cut) or **Ken Burns**, which zooms and pans
 each photo as it dissolves to the next; with **Pan Toward Faces** it closes in on the faces it finds.
 
+**Export Slideshow** saves an MP4 (H.264 or HEVC), MOV (ProRes 422) or M4V. Offline photos are rendered from their
+Smart Previews; any with neither are listed so you can go on without them.
+
 The sidebar sets the transitions, how long each slide shows, the title, date and caption under each photo and their
 font, and the video's resolution, aspect ratio, frame rate and format. **Fit** shows each photo whole and **Fill** crops
 it to the frame above the text. The settings are remembered; slideshows aren't saved in the catalog.

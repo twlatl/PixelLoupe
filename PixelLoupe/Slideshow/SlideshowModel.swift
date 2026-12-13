@@ -50,6 +50,10 @@ final class SlideshowModel {
     /// How many videos the source has, which a slideshow leaves out.
     private(set) var skippedVideos = 0
 
+    /// While the video is written: how much is done (0…1).
+    var progress: Double?
+    var isExporting: Bool { progress != nil }
+
     @ObservationIgnored var onSettingsChange: (() -> Void)?
     @ObservationIgnored var onSlidesChange: (() -> Void)?
     @ObservationIgnored var onIndexChange: (() -> Void)?

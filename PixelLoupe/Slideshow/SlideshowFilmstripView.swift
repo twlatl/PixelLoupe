@@ -10,6 +10,10 @@ final class SlideshowFilmstripView: NSView, NSCollectionViewDataSource, NSCollec
     private let collectionView = StripCollectionView()
     private let addButton = NSButton()
     private var dragged = IndexSet()
+    /// Off while the video is written: the slides can be looked through but not changed.
+    var isEnabled = true {
+        didSet { addButton.isEnabled = isEnabled }
+    }
 
     private final class StripCollectionView: NSCollectionView {
         var onDelete: (() -> Void)?
@@ -103,12 +107,13 @@ final class SlideshowFilmstripView: NSView, NSCollectionViewDataSource, NSCollec
     }
 
     @objc private func removeSelected(_ sender: Any?) {
+        guard isEnabled else { return }
         model.remove(at: IndexSet(collectionView.selectionIndexPaths.map(\.item)))
     }
 
     func menuNeedsUpdate(_ menu: NSMenu) {
         menu.removeAllItems()
-        guard let window = collectionView.window else { return }
+        guard isEnabled, let window = collectionView.window else { return }
         let point = collectionView.convert(window.mouseLocationOutsideOfEventStream, from: nil)
         guard let path = collectionView.indexPathForItem(at: point) else { return }
         if !collectionView.selectionIndexPaths.contains(path) {
@@ -157,7 +162,7 @@ final class SlideshowFilmstripView: NSView, NSCollectionViewDataSource, NSCollec
     func collectionView(_ collectionView: NSCollectionView, validateDrop draggingInfo: any NSDraggingInfo,
                         proposedIndexPath: AutoreleasingUnsafeMutablePointer<NSIndexPath>,
                         dropOperation: UnsafeMutablePointer<NSCollectionView.DropOperation>) -> NSDragOperation {
-        guard draggingInfo.draggingSource as? NSCollectionView === collectionView else { return [] }
+        guard isEnabled, draggingInfo.draggingSource as? NSCollectionView === collectionView else { return [] }
         dropOperation.pointee = .before
         return .move
     }
