@@ -52,10 +52,14 @@ struct ViewOptionsView: View {
                         .fixedSize()
                         .disabled(!options.grid.tintsWithLabelColors)
                     }
+                    Toggle("Show clickable items on mouse over only", isOn: $options.grid.showsClickableOnHoverOnly)
                     Toggle("Show image info tooltips", isOn: $options.grid.showsTooltips)
                 }
                 section("Cell Icons") {
-                    Toggle("Flags", isOn: $options.grid.showsFlags)
+                    HStack(spacing: 40) {
+                        Toggle("Flags", isOn: $options.grid.showsFlags)
+                        Toggle("Thumbnail Badges", isOn: $options.grid.showsBadges)
+                    }
                 }
                 section("Compact Cell Extras") {
                     Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 8) {
@@ -66,12 +70,40 @@ struct ViewOptionsView: View {
                                 .disabled(!options.grid.showsTopLabel)
                         }
                         GridRow {
-                            Color.clear.gridCellUnsizedAxes([.horizontal, .vertical])
+                            Toggle("Rotation", isOn: $options.grid.showsRotationButtons)
                             Toggle("Bottom Label:", isOn: $options.grid.showsBottomLabel)
                             fieldPicker("Bottom label field", selection: $options.grid.bottomLabel)
                                 .disabled(!options.grid.showsBottomLabel)
                         }
                     }
+                }
+                section("Expanded Cell Extras") {
+                    Toggle("Index Number", isOn: $options.grid.showsExpandedIndexNumber)
+                    HStack {
+                        Toggle("Show Header with Labels:", isOn: $options.grid.showsHeaderLabels)
+                        Spacer()
+                        Button("Use Defaults") { options.grid.headerLabels = GridViewOptions.defaultHeaderLabels }
+                            .disabled(options.grid.headerLabels == GridViewOptions.defaultHeaderLabels)
+                    }
+                    Grid(horizontalSpacing: 12, verticalSpacing: 8) {
+                        GridRow {
+                            headerPicker("Top left header field", 0)
+                            headerPicker("Top right header field", 1)
+                        }
+                        GridRow {
+                            headerPicker("Bottom left header field", 2)
+                            headerPicker("Bottom right header field", 3)
+                        }
+                    }
+                    .padding(.leading, 20)
+                    .disabled(!options.grid.showsHeaderLabels)
+                    Toggle("Show Rating Footer", isOn: $options.grid.showsRatingFooter)
+                    VStack(alignment: .leading, spacing: 8) {
+                        Toggle("Include Color Label", isOn: $options.grid.includesColorLabel)
+                        Toggle("Include Rotation Buttons", isOn: $options.grid.includesRotationButtons)
+                    }
+                    .padding(.leading, 20)
+                    .disabled(!options.grid.showsRatingFooter)
                 }
             }
             .disabled(!options.grid.showsExtras)
@@ -88,6 +120,10 @@ struct ViewOptionsView: View {
         } label: {
             Text(title)
         }
+    }
+
+    private func headerPicker(_ title: LocalizedStringKey, _ index: Int) -> some View {
+        fieldPicker(title, selection: $options.grid.headerLabels[index])
     }
 
     private func fieldPicker(_ title: LocalizedStringKey, selection: Binding<PhotoLabelField>) -> some View {
