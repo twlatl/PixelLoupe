@@ -127,7 +127,7 @@ extension CatalogWindowController {
         case .panorama: startPanoramaMerge(ids, options: PanoramaMergeOptions.load())
         // No headless HDR Panorama, as in Lightroom.
         // Focus Stack starts from its own menu items.
-        case .hdrPanorama, .focusStack: break
+        case .hdrPanorama, .focusStack, .superResolution: break
         }
     }
 
@@ -275,7 +275,7 @@ extension CatalogWindowController {
     }
 
     /// Shows a note about the finished merge in the bottom bar for a few seconds.
-    private func showMergeNote(_ note: String) {
+    func showMergeNote(_ note: String) {
         let state = state
         state.mergeMessage = note
         Task { @MainActor in

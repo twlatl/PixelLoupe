@@ -135,9 +135,9 @@ struct MainMenuTests {
         let view = try #require(MainMenu.make().items.first { $0.title == "View" }?.submenu)
         let menu = try #require(view.items.first { $0.title == "Before/After" }?.submenu)
         let items = menu.items.map { ($0.title, $0.keyEquivalent, $0.keyEquivalentModifierMask, $0.tag) }
-        #expect(items.map(\.0) == ["Left/Right", "Top/Bottom", "Before Only", "Split Screen"])
-        #expect(items.map(\.1) == ["y", "y", "\\", "y"])
-        #expect(items.map(\.2) == [[], .option, [], .shift])
+        #expect(items.map(\.0) == ["Left/Right", "Top/Bottom", "Before Only", "Split Screen", "Original/Super Resolution"])
+        #expect(items.map(\.1) == ["y", "y", "\\", "y", ""])
+        #expect(items.map(\.2) == [[], .option, [], .shift, []])
         #expect(items.map(\.3) == BeforeAfterView.allCases.map(\.rawValue))
         #expect(menu.items.allSatisfy { $0.action == #selector(PixelLoupeActions.showBeforeAfter(_:)) })
     }

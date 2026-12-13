@@ -130,6 +130,10 @@
 	<string>https://github.com/twlatl/PixelLoupe/releases/download/models-nafnet-sidd-32-v1/Denoise-NAFNet-SIDD-32-v1.zip</string>
 	<key>PLDenoiseModelSHA256</key>
 	<string>df2d2754ed5400b9a2d57dc695d690348f89f6a8eb908be184f64b8748890330</string>
+	<key>PLSuperResolutionModelURL</key>
+	<string>https://github.com/twlatl/PixelLoupe/releases/download/models-realesrgan-x2-v1/SuperResolution-RealESRGAN-x2-v1.zip</string>
+	<key>PLSuperResolutionModelSHA256</key>
+	<string>25cbc5c61b192ce03dbcc17b48d861a2278e8c2ca714794615a4da424d820a47</string>
 	<key>SUFeedURL</key>
 	<string>https://github.com/twlatl/PixelLoupe/releases/latest/download/appcast.xml</string>
 	<key>SUPublicEDKey</key>

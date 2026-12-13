@@ -83,6 +83,7 @@ enum ShortcutGuide {
             ShortcutEntry("⌘⌫", String(localized: "Delete Rejected Photos")),
         ]),
         ShortcutSection(title: String(localized: "Photo Merge"), entries: [
+            ShortcutEntry("⌃⌥I", String(localized: "Enhance…")),
             ShortcutEntry("⌃H", String(localized: "HDR…")),
             ShortcutEntry("⌃⇧H", String(localized: "HDR with Previous Settings")),
             ShortcutEntry("⌃M", String(localized: "Panorama…")),

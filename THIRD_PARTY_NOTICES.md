@@ -104,6 +104,19 @@ material from others.
 - **Changes:** converted to Core ML by `Scripts/convert-denoise-model.py` (16-bit floats, fixed 512 × 512 input); the
   network's padding and LayerNorm are rewritten as plain operations so it converts, with the same results.
 
+### Real-ESRGAN upscaling model
+
+- **What:** the model Enhance's Super Resolution runs (RAW-317). It isn't in the app: it's downloaded the first time a
+  photo is enhanced, from the `models-realesrgan-x2-v1` release of this repository
+  (`SuperResolution-RealESRGAN-x2-v1.zip`, checked against the SHA-256 in `Config/Info.plist`), and kept in Application
+  Support.
+- **From:** [Real-ESRGAN](https://github.com/xinntao/Real-ESRGAN), "Real-ESRGAN: Training Real-World Blind
+  Super-Resolution with Pure Synthetic Data", © 2021 Xintao Wang; the RealESRGAN_x2plus weights from its v0.2.1
+  release.
+- **License:** [BSD 3-Clause License](https://github.com/xinntao/Real-ESRGAN/blob/master/LICENSE), included in the zip.
+- **Changes:** converted to Core ML by `Scripts/convert-superresolution-model.py` (16-bit floats, fixed 256 × 256
+  input); the weights are unchanged.
+
 ## Used but not bundled
 
 - **Adobe camera profiles and presets:** PixelLoupe reads profiles and Lightroom / Camera Raw presets that the user

@@ -63,3 +63,12 @@ tickets use. Where Lightroom has a name for something, PixelLoupe uses it.
   photo once, as the RAW engine decodes it, and Amount blends it in. The denoised pixels are kept in the app's caches
   (`DenoiseStore`, ADR 0005), not the catalog. *Not* an Enhanced DNG: Lightroom's Denoise writes a new file;
   PixelLoupe's doesn't. *Not* Noise Reduction, the RAW engine's own smoothing, which is off while Denoise is on.
+
+## Enhance
+
+- **Enhance**: Photo ▸ Enhance… (RAW-317), as Lightroom's. It offers Super Resolution only: Apple's RAW engine has no
+  counterpart of Lightroom's Raw Details.
+- **Super Resolution**: a new file with 2× or 4× the pixels (4× is twice the width and height, Lightroom's only size), made by an on-device model
+  (`SuperResolutionModel`) and stacked on its original: a Linear DNG for a RAW photo, a JPEG for a JPEG, a 16-bit
+  TIFF for a TIFF. The catalog records which photo it came from (`Photo.enhancedSourceID`), and a result can't be enhanced
+  again. *Not* AI Denoise, which is an edit on the same photo (`docs/adr/0008-super-resolution-files.md`).

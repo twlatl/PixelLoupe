@@ -36,6 +36,8 @@ nonisolated struct DNGMetadata: Sendable, Equatable {
     var focalLength = 0.0
     /// Stops added to the default rendering, on top of what the merge needs to keep highlights.
     var baselineExposure = 0.0
+    /// `DNGPrivateData`: what PixelLoupe needs to open the file as it was made (``SuperResolutionInfo``).
+    var privateData: [UInt8]? = nil
 }
 
 /// Writes ``LinearDNGImage``s as Linear DNG files (DNG 1.4, `LinearRaw`, 16-bit floating point), the
@@ -60,7 +62,9 @@ nonisolated enum LinearDNGWriter {
 
     /// Writes the DNG a row of tiles at a time (to a temporary file, moved into place when it's
     /// complete), so a large merge isn't held in memory twice more while it's saved.
-    static func write(_ image: LinearDNGImage, metadata: DNGMetadata, to url: URL) throws {
+    static func write(_ image: LinearDNGImage, metadata: DNGMetadata, to url: URL,
+                      jpegXL: JXLTileEncoder.Settings? = nil) throws {
+        if let jpegXL { return try writeCompressed(image, metadata: metadata, settings: jpegXL, to: url) }
         let layout = Layout(image: image, metadata: metadata)
         let temporary = url.deletingLastPathComponent().appending(path: ".\(UUID().uuidString)-\(url.lastPathComponent)")
         guard FileManager.default.createFile(atPath: temporary.path(percentEncoded: false), contents: nil) else {
@@ -81,6 +85,62 @@ nonisolated enum LinearDNGWriter {
             try? FileManager.default.removeItem(at: temporary)
             throw error
         }
+    }
+
+    /// The DNG with its tiles as 16-bit JPEG XL (DNG 1.7, as Smart Previews are stored), a small fraction of the
+    /// size. For an image already scaled to 0…1 (`headroom` set), such as Super Resolution's.
+    private static func writeCompressed(_ image: LinearDNGImage, metadata: DNGMetadata, settings: JXLTileEncoder.Settings,
+                                        to url: URL) throws {
+        guard let headroom = image.headroom else { throw CocoaError(.featureUnsupported) }
+        var samples = [UInt16](repeating: 0, count: image.pixels.count)
+        for i in samples.indices {
+            let value = Float(image.pixels[i]) * 65535
+            samples[i] = value > 0 ? UInt16(min(value + 0.5, 65535)) : 0
+        }
+        let tiles = try SmartPreviewWriter.encodeTiles(samples, width: image.width, height: image.height, settings: settings)
+
+        var ifd = directory(width: image.width, height: image.height, metadata: metadata, headroom: headroom)
+        ifd.add(259, short: [52546])  // JPEG XL
+        ifd.addTiles(offsets: tiles.offsets, counts: tiles.data.map { UInt32($0.count) })
+        ifd.add(50706, byte: [1, 7, 0, 0])
+        ifd.add(50707, byte: [1, 7, 0, 0])
+        ifd.add(50717, long: [65535])
+        ifd.add(52553, float: [settings.distance])
+        ifd.add(52554, long: [UInt32(settings.effort)])
+        ifd.add(52555, long: [UInt32(settings.decodingSpeed)])
+
+        var file = TIFFDirectory.prefix(ifd: ifd, exif: exif(for: metadata))
+        for tile in tiles.data {
+            file.append(tile)
+            if tile.count % 2 == 1 { file.append(0) }
+        }
+        try SmartPreviewWriter.replace(url, with: file)
+    }
+
+    /// The tags of the image directory that don't depend on how the pixels are stored.
+    private static func directory(width: Int, height: Int, metadata: DNGMetadata, headroom: Double) -> TIFFDirectory {
+        var ifd = TIFFDirectory()
+        ifd.add(254, long: [0])
+        ifd.add(256, long: [UInt32(width)])
+        ifd.add(257, long: [UInt32(height)])
+        ifd.add(258, short: [16, 16, 16])
+        ifd.add(262, short: [34892])  // LinearRaw
+        if let make = metadata.make { ifd.add(271, ascii: make) }
+        if let model = metadata.model { ifd.add(272, ascii: model) }
+        ifd.add(274, short: [1])
+        ifd.add(277, short: [3])
+        ifd.add(284, short: [1])
+        ifd.add(322, long: [UInt32(tileSize)])
+        ifd.add(323, long: [UInt32(tileSize)])
+        ifd.add(305, ascii: "PixelLoupe")
+        if let date = metadata.captureDate { ifd.add(306, ascii: exifDate(date, timeZone: metadata.timeZone)) }
+        ifd.add(50708, ascii: [metadata.make, metadata.model].compactMap { $0 }.joined(separator: " ").nonEmpty ?? "PixelLoupe HDR")
+        ifd.add(50721, srational: xyzToRec2020)
+        ifd.add(50728, rational: [1, 1, 1])
+        ifd.add(50730, srational: [metadata.baselineExposure + headroom])
+        if let data = metadata.privateData { ifd.add(50740, byte: data) }
+        ifd.add(50778, short: [21])  // D65
+        return ifd
     }
 
     /// The stops `BaselineExposure` adds back for pixels whose brightest value is `peak`.
@@ -123,32 +183,13 @@ nonisolated enum LinearDNGWriter {
             let tileBytes = tileBytes
             let tileOffsets = (0..<(tilesAcross * tilesDown)).map { UInt32($0 * tileBytes) }
 
-            var ifd = TIFFDirectory()
-            ifd.add(254, long: [0])
-            ifd.add(256, long: [UInt32(image.width)])
-            ifd.add(257, long: [UInt32(image.height)])
-            ifd.add(258, short: [16, 16, 16])
+            var ifd = LinearDNGWriter.directory(width: image.width, height: image.height, metadata: metadata, headroom: headroom)
             ifd.add(259, short: [1])
-            ifd.add(262, short: [34892])  // LinearRaw
-            if let make = metadata.make { ifd.add(271, ascii: make) }
-            if let model = metadata.model { ifd.add(272, ascii: model) }
-            ifd.add(274, short: [1])
-            ifd.add(277, short: [3])
-            ifd.add(284, short: [1])
-            ifd.add(322, long: [UInt32(tile)])
-            ifd.add(323, long: [UInt32(tile)])
             ifd.addTiles(offsets: tileOffsets, counts: Array(repeating: UInt32(tileBytes), count: tileOffsets.count))
-            ifd.add(305, ascii: "PixelLoupe")
-            if let date = metadata.captureDate { ifd.add(306, ascii: exifDate(date, timeZone: metadata.timeZone)) }
             ifd.add(339, short: [3, 3, 3])  // floating point
             ifd.add(50706, byte: [1, 4, 0, 0])
             ifd.add(50707, byte: [1, 4, 0, 0])
-            ifd.add(50708, ascii: [metadata.make, metadata.model].compactMap { $0 }.joined(separator: " ").nonEmpty ?? "PixelLoupe HDR")
             ifd.add(50717, long: [1])
-            ifd.add(50721, srational: xyzToRec2020)
-            ifd.add(50728, rational: [1, 1, 1])
-            ifd.add(50730, srational: [metadata.baselineExposure + headroom])
-            ifd.add(50778, short: [21])  // D65
 
             prefix = TIFFDirectory.prefix(ifd: ifd, exif: LinearDNGWriter.exif(for: metadata))
         }

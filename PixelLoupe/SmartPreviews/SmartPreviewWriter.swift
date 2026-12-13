@@ -180,7 +180,8 @@ nonisolated enum SmartPreviewWriter {
 
     /// The tiles of `samples`, each a JPEG XL codestream, with their offsets from the first one's start (each padded
     /// to an even length). Tiles at the right and bottom edges repeat the last column and row.
-    static func encodeTiles(_ samples: [UInt16], width: Int, height: Int) throws -> (data: [Data], offsets: [UInt32]) {
+    static func encodeTiles(_ samples: [UInt16], width: Int, height: Int,
+                            settings: JXLTileEncoder.Settings = tileSettings) throws -> (data: [Data], offsets: [UInt32]) {
         let tile = LinearDNGWriter.tileSize
         let across = (width + tile - 1) / tile, down = (height + tile - 1) / tile
         let results = Tiles(count: across * down)
@@ -196,7 +197,7 @@ nonisolated enum SmartPreviewWriter {
                     block[to + 2] = samples[from + 2]
                 }
             }
-            results.set(index, try? JXLTileEncoder.encode(block, width: tile, height: tile, settings: tileSettings))
+            results.set(index, try? JXLTileEncoder.encode(block, width: tile, height: tile, settings: settings))
         }
         var data: [Data] = [], offsets: [UInt32] = []
         var offset = 0
