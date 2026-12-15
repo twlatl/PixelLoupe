@@ -61,6 +61,14 @@ final class PhotoViewer: NSView {
         }
     }
 
+    /// Why the photo on show isn't at full quality yet: nothing of it to show, or a render on the way.
+    enum Loading: Equatable { case loading, rendering }
+
+    private(set) var loading: Loading? {
+        didSet { if loading != oldValue { onLoadingChange(loading) } }
+    }
+    var onLoadingChange: (Loading?) -> Void = { _ in }
+
     /// The user zoomed (a click) or panned: the new zoom, for the shared state.
     var onZoomChange: (PhotoZoom) -> Void = { _ in }
     /// The visible part of the photo (unit coordinates), or `nil` when all of it shows.
@@ -200,6 +208,7 @@ final class PhotoViewer: NSView {
         photoID = id
         renderedSize = 0
         requestedSize = 0
+        loading = nil
         loadTask?.cancel()
         zoomSourceTask?.cancel()
         zoomSource = nil
@@ -253,10 +262,13 @@ final class PhotoViewer: NSView {
         // through photos leaves at most the one rendering and the latest waiting (RAW-256).
         loadTask?.cancel()
         requestedSize = pixels
+        // A sharper render after a resize goes unmentioned; the first one, and one after an edit, don't.
+        if renderedSize == 0 { loading = imageLayer.contents == nil ? .loading : .rendering }
         loadTask = Task { [weak self] in
             if self?.imageLayer.contents == nil, let thumbnail = await thumbnails.image(for: uuid) {
                 guard let self, !Task.isCancelled, photoID == id else { return }
                 imageLayer.contents = thumbnail
+                if loading != nil { loading = .rendering }
             }
             // The Standard preview, a larger rendering, until the full render arrives (RAW-84).
             if showsPreview, let preview = await previews.image(for: uuid) {
@@ -266,6 +278,7 @@ final class PhotoViewer: NSView {
             let rendered = await PhotoRenderer.render(location, adjustments: adjustments, maxPixels: pixels, queue: queue)
             guard let self, !Task.isCancelled, photoID == id else { return }
             requestedSize = 0
+            loading = nil
             guard let rendered else { return }
             imageLayer.contents = rendered.image
             renderedSize = pixels
@@ -497,6 +510,14 @@ final class LoupeViewController: NSViewController {
     private let state: LibraryState
     private lazy var viewer = PhotoViewer(store: store, inset: 16)
     private let infoLabel = NSTextField(labelWithString: "")
+    private let overlay = LoupeInfoOverlayView()
+    private let message = LoupeMessageView()
+    /// The photo the overlay last appeared for, to tell a new photo from a change to this one.
+    private var overlayPhotoID: NSManagedObjectID?
+    private var briefTask: Task<Void, Never>?
+    private var labelTask: Task<Void, Never>?
+    /// How long "Show briefly when photo changes" shows the overlay.
+    private static let briefly = Duration.seconds(3)
 
     /// A photo to show instead of the selected one (the secondary window's Loupe – Live and Locked).
     var pinnedPhotoID: NSManagedObjectID? {
@@ -523,7 +544,7 @@ final class LoupeViewController: NSViewController {
         infoLabel.alignment = .center
         infoLabel.lineBreakMode = .byTruncatingMiddle
         infoLabel.setAccessibilityIdentifier("loupeInfo")
-        for view in [viewer, infoLabel] as [NSView] {
+        for view in [viewer, infoLabel, overlay, message] as [NSView] {
             view.translatesAutoresizingMaskIntoConstraints = false
             matte.addSubview(view)
         }
@@ -536,6 +557,11 @@ final class LoupeViewController: NSViewController {
             infoLabel.trailingAnchor.constraint(lessThanOrEqualTo: matte.trailingAnchor, constant: -16),
             infoLabel.centerXAnchor.constraint(equalTo: matte.centerXAnchor),
             infoLabel.bottomAnchor.constraint(equalTo: matte.bottomAnchor, constant: -8),
+            overlay.topAnchor.constraint(equalTo: viewer.topAnchor, constant: 24),
+            overlay.leadingAnchor.constraint(equalTo: viewer.leadingAnchor, constant: 28),
+            overlay.trailingAnchor.constraint(lessThanOrEqualTo: viewer.trailingAnchor, constant: -28),
+            message.centerXAnchor.constraint(equalTo: viewer.centerXAnchor),
+            message.bottomAnchor.constraint(equalTo: viewer.bottomAnchor, constant: -28),
         ])
         view = matte
     }
@@ -544,6 +570,11 @@ final class LoupeViewController: NSViewController {
         super.viewDidLoad()
         viewer.zoom = state.zoom
         viewer.showsFocusPoints = state.showsFocusPoints
+        viewer.onLoadingChange = { [weak self] _ in self?.updateMessage() }
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(viewOptionsDidChange(_:)),
+            name: ViewOptions.didChangeNotification, object: ViewOptions.shared
+        )
         viewer.onZoomChange = { [weak self] zoom in self?.state.zoom = zoom }
         viewer.onVisibleRectChange = { [weak self] rect in
             guard let self, state.presentation == .loupe, state.mode == .library else { return }
@@ -578,8 +609,10 @@ final class LoupeViewController: NSViewController {
         viewer.show(id)
         guard let photo = id.flatMap({ try? store.viewContext.existingObject(with: $0) as? Photo }) else {
             infoLabel.stringValue = ""
+            showOverlay(of: nil)
             return
         }
+        showOverlay(of: photo)
         let position = state.photoOrder.firstIndex(of: photo.objectID).map { String(localized: "\($0 + 1) of \(state.photoOrder.count)") }
         infoLabel.stringValue = [
             photo.fileName,
@@ -587,6 +620,67 @@ final class LoupeViewController: NSViewController {
             photo.photoFlag == .unflagged ? nil : photo.photoFlag.title,
             position,
         ].compactMap { $0 }.joined(separator: "   ·   ")
+        updateMessage()
+    }
+
+    @objc private func viewOptionsDidChange(_ notification: Notification) {
+        // Forget the photo, so turning "Show briefly" on shows what it does.
+        overlayPhotoID = nil
+        guard !view.isHiddenOrHasHiddenAncestor else { return }
+        refresh()
+    }
+
+    /// The loupe went away: the next time it shows, its photo is new to the overlay.
+    func didHide() {
+        overlayPhotoID = nil
+        briefTask?.cancel()
+    }
+
+    private func updateMessage() {
+        let message: String? = switch ViewOptions.shared.loupe.showsLoadingMessage ? viewer.loading : nil {
+        case .loading: String(localized: "Loading…")
+        case .rendering: String(localized: "Rendering…")
+        case nil: nil
+        }
+        self.message.show(message)
+    }
+
+    /// Fills in the info overlay and shows it: all the time, for a moment with a new photo, or not at all.
+    private func showOverlay(of photo: Photo?) {
+        labelTask?.cancel()
+        let options = ViewOptions.shared.loupe
+        guard let photo, !view.isHiddenOrHasHiddenAncestor, options.showsOverlay || options.showsBriefly else {
+            briefTask?.cancel()
+            overlay.isHidden = true
+            overlayPhotoID = nil
+            return
+        }
+        let fields = options.fields
+        let url = photo.fileURL
+        let file = PhotoFileFieldsCache.shared.cached(for: url)
+        overlay.show(fields.map { $0.text(for: photo, file: file) })
+        if file == nil, fields.contains(where: { $0.needsFile(for: photo) }) {
+            let id = photo.objectID
+            labelTask = Task { [weak self, weak photo] in
+                guard let file = await PhotoFileFieldsCache.shared.load(url), let self, let photo, !Task.isCancelled,
+                      shownPhotoID == id else { return }
+                overlay.show(fields.map { $0.text(for: photo, file: file) })
+            }
+        }
+        let isNew = photo.objectID != overlayPhotoID
+        overlayPhotoID = photo.objectID
+        if options.showsOverlay {
+            briefTask?.cancel()
+            overlay.isHidden = false
+        } else if isNew {
+            briefTask?.cancel()
+            overlay.isHidden = false
+            briefTask = Task { [weak self] in
+                try? await Task.sleep(for: Self.briefly)
+                guard !Task.isCancelled else { return }
+                self?.overlay.isHidden = true
+            }
+        }
     }
 }
 

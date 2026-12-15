@@ -59,6 +59,24 @@ struct ViewOptionsTests {
         #expect(options.showsExtras)
     }
 
+    @Test func iCyclesInfo1Info2AndOff() {
+        let off = LoupeViewOptions()
+        #expect(!off.showsOverlay && off.showsLoadingMessage)
+        let first = off.cycled
+        let second = first.cycled
+        #expect(first.showsOverlay && first.fields == LoupeViewOptions.defaultInfo1)
+        #expect(second.showsOverlay && second.fields == LoupeViewOptions.defaultInfo2)
+        #expect(!second.cycled.showsOverlay)
+    }
+
+    @Test func theOverlayShowsBrieflyOnlyWhileItIsOff() {
+        var options = LoupeViewOptions()
+        options.showsInfo1Briefly = true
+        #expect(options.showsBriefly)
+        options.showsOverlay = true
+        #expect(!options.showsBriefly)
+    }
+
     @Test func everyFieldIsInThePopUpOnce() {
         let listed = PhotoLabelField.groups.flatMap { $0 }
         #expect(listed.count == PhotoLabelField.allCases.count)

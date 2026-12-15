@@ -126,6 +126,69 @@ nonisolated struct GridViewOptions: Codable, Equatable, Sendable {
     var extraHeight: CGFloat { showsExtras ? headerHeight + footerHeight : 0 }
 }
 
+/// View ▸ View Options…, Loupe View: the info overlay and the loading message (RAW-345).
+nonisolated struct LoupeViewOptions: Codable, Equatable, Sendable {
+    enum Overlay: String, Codable, CaseIterable, Sendable {
+        case info1, info2
+
+        var title: String {
+            switch self {
+            case .info1: String(localized: "Info 1")
+            case .info2: String(localized: "Info 2")
+            }
+        }
+    }
+
+    /// Lightroom's starting lines for each overlay.
+    static let defaultInfo1: [PhotoLabelField] = [.fileNameAndCopyName, .captureDate, .currentDimensions]
+    static let defaultInfo2: [PhotoLabelField] = [.fileNameAndCopyName, .exposureAndISO, .lensSetting]
+
+    var showsOverlay = false
+    var overlay = Overlay.info1
+    var info1 = LoupeViewOptions.defaultInfo1
+    var info2 = LoupeViewOptions.defaultInfo2
+    var showsInfo1Briefly = false
+    var showsInfo2Briefly = false
+    var showsLoadingMessage = true
+
+    init() {}
+
+    init(from decoder: any Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        func read<Value: Decodable>(_ key: CodingKeys, into value: inout Value) {
+            if let saved = try? values.decodeIfPresent(Value.self, forKey: key) { value = saved }
+        }
+        read(.showsOverlay, into: &showsOverlay)
+        read(.overlay, into: &overlay)
+        read(.info1, into: &info1)
+        read(.info2, into: &info2)
+        read(.showsInfo1Briefly, into: &showsInfo1Briefly)
+        read(.showsInfo2Briefly, into: &showsInfo2Briefly)
+        read(.showsLoadingMessage, into: &showsLoadingMessage)
+        if info1.count != Self.defaultInfo1.count { info1 = Self.defaultInfo1 }
+        if info2.count != Self.defaultInfo2.count { info2 = Self.defaultInfo2 }
+    }
+
+    /// The chosen overlay's lines.
+    var fields: [PhotoLabelField] { overlay == .info1 ? info1 : info2 }
+    /// Whether the chosen overlay, while it's off, appears for a moment with each new photo.
+    var showsBriefly: Bool { !showsOverlay && (overlay == .info1 ? showsInfo1Briefly : showsInfo2Briefly) }
+
+    /// I: Info 1, Info 2, off, and round again.
+    var cycled: LoupeViewOptions {
+        var next = self
+        if !showsOverlay {
+            next.showsOverlay = true
+            next.overlay = .info1
+        } else if overlay == .info1 {
+            next.overlay = .info2
+        } else {
+            next.showsOverlay = false
+        }
+        return next
+    }
+}
+
 /// The app's view options, shared by every catalog. Changes are saved at once and broadcast with
 /// `didChangeNotification` so the grids redraw while View Options is open.
 @Observable
@@ -134,6 +197,7 @@ final class ViewOptions {
 
     static let didChangeNotification = Notification.Name("ViewOptionsDidChange")
     private static let gridKey = "LibraryViewOptionsGrid"
+    private static let loupeKey = "LibraryViewOptionsLoupe"
 
     var grid: GridViewOptions {
         didSet {
@@ -143,8 +207,18 @@ final class ViewOptions {
         }
     }
 
+    var loupe: LoupeViewOptions {
+        didSet {
+            guard loupe != oldValue else { return }
+            Defaults.store.set(try? JSONEncoder().encode(loupe), forKey: Self.loupeKey)
+            NotificationCenter.default.post(name: Self.didChangeNotification, object: self)
+        }
+    }
+
     private init() {
         grid = Self.storedGrid()
+        loupe = Defaults.store.data(forKey: Self.loupeKey).flatMap { try? JSONDecoder().decode(LoupeViewOptions.self, from: $0) }
+            ?? LoupeViewOptions()
     }
 
     static func storedGrid() -> GridViewOptions {
