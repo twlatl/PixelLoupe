@@ -373,11 +373,18 @@ and goes into the video, trimmed to the slideshow or looped, with a fade in and 
 the track's length among the slides, no less than a second each.
 
 Under **Graphic**, drop or choose a PNG or JPEG, such as a logo, to lay over every frame. Like a graphic watermark it
-has an opacity, a size (proportional, fit or fill), horizontal and vertical insets, one of nine anchor points and
-quarter-turn rotation.
+has an opacity, a size (proportional, fit or fill) and quarter-turn rotation. Drag it in the preview to place it;
+**Reset Position** puts it back.
 
-The sidebar sets the background color, the transitions, how long each slide shows, the title, date and caption under each photo and their
-font, and the video's resolution, aspect ratio, frame rate and format. **Fit** shows each photo whole and **Fill** crops
+**Slide Border** puts a white or black border, of the width you set, around every photo, with an optional drop shadow
+on the background.
+
+**Slide Text** is the title, date and caption of each photo, under it until you drag them elsewhere in the preview.
+**Persistent Text** is words you type that show on every slide, along the top until you drag them. Each has its own
+alignment, text background (color and rounded corners) and font (typeface, weight, size and color).
+
+The sidebar sets the background color, the transitions, how long each slide shows, the texts and the video's resolution, aspect
+ratio, frame rate and format. **Fit** shows each photo whole and **Fill** crops
 it to the frame above the text,
 or, with **Text Background** on, fills the whole frame and puts the text on a colored box over it. The settings are remembered; slideshows aren't saved in the catalog.
 

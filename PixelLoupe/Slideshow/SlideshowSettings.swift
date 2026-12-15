@@ -2,6 +2,46 @@ import CoreGraphics
 import CoreText
 import Foundation
 
+/// How a block of slideshow text looks and where it sits: the slide's own text, and the text on every slide.
+nonisolated struct SlideshowText: Codable, Equatable, Sendable {
+    var alignment = SlideshowSettings.Alignment.center
+    /// A font family's name, or one of the system's two. Font names aren't translated.
+    var typeface = SlideshowSettings.systemTypeface
+    var weight = SlideshowSettings.Weight.semibold
+    /// The size in pixels in a 1080p frame.
+    var fontSize = 44.0
+    var color = SlideshowSettings.Color.white
+    /// The text can sit on a box instead of straight on the photo.
+    var showsBackground = false
+    var backgroundColor = SlideshowSettings.black
+    var roundsBackground = false
+    /// Where the text's center is, as shares of the frame (origin bottom left), once it has been dragged; nil for
+    /// the place it starts in.
+    var position: CGPoint?
+
+    init() {}
+
+    // Tolerant decoding: missing or unknown values keep their defaults, so saved settings survive new options.
+    init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        let defaults = SlideshowText()
+        func value<T: Decodable>(_ key: CodingKeys, _ fallback: T) -> T {
+            (try? container.decodeIfPresent(T.self, forKey: key)) ?? fallback
+        }
+        alignment = value(.alignment, defaults.alignment)
+        let family = value(.typeface, defaults.typeface)
+        typeface = SlideshowSettings.typefaces.contains(family) ? family : defaults.typeface
+        weight = value(.weight, defaults.weight)
+        fontSize = min(max(value(.fontSize, defaults.fontSize), SlideshowSettings.fontSizeRange.lowerBound),
+                       SlideshowSettings.fontSizeRange.upperBound)
+        color = value(.color, defaults.color)
+        showsBackground = value(.showsBackground, defaults.showsBackground)
+        backgroundColor = value(.backgroundColor, defaults.backgroundColor)
+        roundsBackground = value(.roundsBackground, defaults.roundsBackground)
+        position = (try? container.decodeIfPresent(CGPoint.self, forKey: .position)) ?? nil
+    }
+}
+
 /// Everything the Slideshow window's sidebar chooses (RAW-339). Remembered as last used; the slideshow's name and
 /// photos belong to the window and aren't kept.
 nonisolated struct SlideshowSettings: Codable, Equatable, Sendable {
@@ -81,6 +121,18 @@ nonisolated struct SlideshowSettings: Codable, Equatable, Sendable {
             case .medium: String(localized: "Medium")
             case .semibold: String(localized: "Semibold")
             case .bold: String(localized: "Bold")
+            }
+        }
+    }
+
+    enum Border: String, Codable, CaseIterable, Sendable {
+        case none, white, black
+
+        var title: String {
+            switch self {
+            case .none: String(localized: "None")
+            case .white: String(localized: "White")
+            case .black: String(localized: "Black")
             }
         }
     }
@@ -170,7 +222,18 @@ nonisolated struct SlideshowSettings: Codable, Equatable, Sendable {
         graphic.style = .graphic
         return graphic
     }()
+    static let defaultGraphicCenter = CGPoint(x: 0.85, y: 0.15)
+    /// Where persistent text starts: along the top.
+    static let defaultPersistentCenter = CGPoint(x: 0.5, y: 0.93)
+    static let defaultPersistentText: SlideshowText = {
+        var text = SlideshowText()
+        text.fontSize = 36
+        text.weight = .medium
+        return text
+    }()
     static let fontSizeRange = 18.0...96.0
+    /// The border's width in pixels in a 1080p frame.
+    static let borderRange = 2.0...60.0
     static let transitionRange = 0.2...2.0
     static let durationRange = 1.0...15.0
 
@@ -184,23 +247,23 @@ nonisolated struct SlideshowSettings: Codable, Equatable, Sendable {
     var showsTitle = true
     var showsDate = true
     var showsCaption = true
-    var alignment = Alignment.center
     var dateStyle = DateStyle.medium
-    /// A font family's name, or one of the system's two. Font names aren't translated.
-    var typeface = SlideshowSettings.systemTypeface
-    var weight = Weight.semibold
-    /// The title's size in pixels in a 1080p frame.
-    var fontSize = 44.0
-    var textColor = Color.white
     /// Around the photo and behind the text.
     var backgroundColor = SlideshowSettings.black
-    /// Filling, the text can sit on a box over the photo instead of under it.
-    var showsTextBackground = false
-    var textBackgroundColor = SlideshowSettings.black
-    var roundsTextBackground = false
+    /// A white or black border around every photo, which can cast a shadow on the background.
+    var border = Border.none
+    var borderWidth = 16.0
+    var dropShadow = true
+    /// The title, date and caption of each slide: under its photo, or where it has been dragged to.
+    var slideText = SlideshowText()
+    /// Words shown on every slide, wherever the user has dragged them to.
+    var persistentText = SlideshowSettings.defaultPersistentText
+    var persistentContent = ""
     /// A PNG or JPEG laid over every frame, placed as a graphic watermark is (relative to the video's frame). Its
-    /// `imageName` is the copy in `LogoImages`; nil for no graphic.
+    /// `imageName` is the copy in `LogoImages`; nil for no graphic. Where it sits is `graphicCenter`.
     var graphic = SlideshowSettings.noGraphic
+    /// The graphic's center, as shares of the frame (origin bottom left).
+    var graphicCenter = SlideshowSettings.defaultGraphicCenter
     /// The chosen file's own name, for the sidebar.
     var graphicFileName: String?
     var resolution = Resolution.fullHD
@@ -235,18 +298,17 @@ nonisolated struct SlideshowSettings: Codable, Equatable, Sendable {
         showsTitle = value(.showsTitle, defaults.showsTitle)
         showsDate = value(.showsDate, defaults.showsDate)
         showsCaption = value(.showsCaption, defaults.showsCaption)
-        alignment = value(.alignment, defaults.alignment)
         dateStyle = value(.dateStyle, defaults.dateStyle)
-        let family = value(.typeface, defaults.typeface)
-        typeface = Self.typefaces.contains(family) ? family : defaults.typeface
-        weight = value(.weight, defaults.weight)
-        fontSize = clamped(.fontSize, defaults.fontSize, Self.fontSizeRange)
-        textColor = value(.textColor, defaults.textColor)
         backgroundColor = value(.backgroundColor, defaults.backgroundColor)
-        showsTextBackground = value(.showsTextBackground, defaults.showsTextBackground)
-        textBackgroundColor = value(.textBackgroundColor, defaults.textBackgroundColor)
-        roundsTextBackground = value(.roundsTextBackground, defaults.roundsTextBackground)
+        border = value(.border, defaults.border)
+        borderWidth = clamped(.borderWidth, defaults.borderWidth, Self.borderRange)
+        dropShadow = value(.dropShadow, defaults.dropShadow)
+        slideText = value(.slideText, defaults.slideText)
+        persistentText = value(.persistentText, defaults.persistentText)
+        persistentContent = value(.persistentContent, defaults.persistentContent)
         graphic = value(.graphic, defaults.graphic)
+        let center = value(.graphicCenter, defaults.graphicCenter)
+        graphicCenter = CGPoint(x: min(max(center.x, 0), 1), y: min(max(center.y, 0), 1))
         graphicFileName = try? container.decodeIfPresent(String.self, forKey: .graphicFileName)
         resolution = value(.resolution, defaults.resolution)
         aspect = value(.aspect, defaults.aspect)
@@ -259,8 +321,11 @@ nonisolated struct SlideshowSettings: Codable, Equatable, Sendable {
         loopsAudio = value(.loopsAudio, defaults.loopsAudio)
     }
 
-    /// Whether the text sits on a box over the photo: only when filling.
-    var overlaysText: Bool { scaling == .fill && showsTextBackground }
+    /// Whether the slide's text, in its own place, sits on a box over the photo: only when filling.
+    var overlaysText: Bool { scaling == .fill && slideText.showsBackground && slideText.position == nil }
+
+    /// Whether the slide's text has a box: filling, or wherever it has been dragged to, over the photo.
+    var boxesSlideText: Bool { slideText.showsBackground && (scaling == .fill || slideText.position != nil) }
 
     /// "Ken Burns · Alternate", or the standard transition's name.
     var transitionSummary: String {

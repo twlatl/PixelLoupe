@@ -11,6 +11,16 @@ final class SlideshowPreviewView: MTKView, MTKViewDelegate {
         didSet { if frameAspect != oldValue { needsDisplay = true } }
     }
 
+    /// What can be dragged about in the frame.
+    enum Element { case graphic, slideText, persistentText }
+
+    /// What's under a point of the frame (shares of it, origin bottom left): the element, and its center and size in the
+    /// same shares.
+    var elementAt: ((_ point: CGPoint) -> (element: Element, center: CGPoint, size: CGSize)?)?
+    /// An element has been dragged: where its center now is, in shares of the frame.
+    var onMove: ((_ element: Element, _ center: CGPoint) -> Void)?
+    private var drag: (element: Element, grab: CGSize, size: CGSize)?
+
     private static let padding: CGFloat = 20
     private let commandQueue: (any MTLCommandQueue)?
     private let ciContext: CIContext?
@@ -50,6 +60,54 @@ final class SlideshowPreviewView: MTKView, MTKViewDelegate {
         let pixels = convertToBacking(bounds.size)
         let scale = pixels.width / max(bounds.width, 1)
         return Self.frameRect(in: pixels, aspect: frameAspect, padding: Self.padding * scale).size
+    }
+
+    // MARK: Dragging
+
+    /// `event`'s place in the frame as shares of it, origin bottom left; nil outside the frame.
+    private func framePoint(_ event: NSEvent) -> CGPoint? {
+        let rect = Self.frameRect(in: bounds.size, aspect: frameAspect, padding: Self.padding)
+        let point = convert(event.locationInWindow, from: nil)
+        guard rect.width >= 1, rect.height >= 1, rect.contains(point) else { return nil }
+        return CGPoint(x: (point.x - rect.minX) / rect.width, y: (point.y - rect.minY) / rect.height)
+    }
+
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        trackingAreas.forEach(removeTrackingArea)
+        addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseMoved, .activeInKeyWindow, .inVisibleRect], owner: self))
+    }
+
+    override func mouseMoved(with event: NSEvent) {
+        let overElement = framePoint(event).flatMap { elementAt?($0) } != nil
+        (overElement ? NSCursor.openHand : NSCursor.arrow).set()
+    }
+
+    override func mouseDown(with event: NSEvent) {
+        guard let point = framePoint(event), let hit = elementAt?(point) else { return super.mouseDown(with: event) }
+        drag = (hit.element, CGSize(width: hit.center.x - point.x, height: hit.center.y - point.y), hit.size)
+        NSCursor.closedHand.set()
+    }
+
+    override func mouseDragged(with event: NSEvent) {
+        guard let drag else { return }
+        let rect = Self.frameRect(in: bounds.size, aspect: frameAspect, padding: Self.padding)
+        let location = convert(event.locationInWindow, from: nil)
+        guard rect.width >= 1, rect.height >= 1 else { return }
+        // Past the frame's edge the element stops at it, whole.
+        func place(_ value: CGFloat, length: CGFloat) -> CGFloat {
+            length < 1 ? min(max(value, length / 2), 1 - length / 2) : 0.5
+        }
+        let center = CGPoint(
+            x: place((location.x - rect.minX) / rect.width + drag.grab.width, length: drag.size.width),
+            y: place((location.y - rect.minY) / rect.height + drag.grab.height, length: drag.size.height))
+        onMove?(drag.element, center)
+    }
+
+    override func mouseUp(with event: NSEvent) {
+        guard drag != nil else { return super.mouseUp(with: event) }
+        drag = nil
+        mouseMoved(with: event)
     }
 
     func mtkView(_ view: MTKView, drawableSizeWillChange size: CGSize) {

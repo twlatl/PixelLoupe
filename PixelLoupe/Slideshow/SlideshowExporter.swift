@@ -152,7 +152,7 @@ nonisolated enum SlideshowExporter {
         private let settings: SlideshowSettings
         private let layout: SlideshowLayout
         private let timeline: SlideshowTimeline
-        private let graphic: CIImage?
+        private let overlay: CIImage?
         private let context = CIContext(options: [.cacheIntermediates: false])
         private let colorSpace = CGColorSpace(name: CGColorSpace.itur_709) ?? CGColorSpaceCreateDeviceRGB()
         /// Only the slides on screen: the one arriving and the one it replaces.
@@ -161,9 +161,12 @@ nonisolated enum SlideshowExporter {
         init(_ job: Job) {
             slides = job.slides
             settings = job.settings
-            layout = SlideshowLayout(settings: job.settings, frame: job.settings.outputSize)
+            let layout = SlideshowLayout(settings: job.settings, frame: job.settings.outputSize)
+            self.layout = layout
             timeline = SlideshowTimeline(count: job.slides.count, slideDuration: job.slideDuration, settings: job.settings)
-            graphic = SlideshowRenderer.graphic(job.settings, frame: job.settings.outputSize)
+            overlay = SlideshowRenderer.overlay(
+                graphic: SlideshowRenderer.graphic(job.settings, frame: job.settings.outputSize),
+                persistentText: SlideshowRenderer.persistentText(job.settings, layout: layout))
             framesPerSecond = job.settings.frameRate.rawValue
             frameCount = max(1, Int((timeline.duration * Double(framesPerSecond)).rounded()))
         }
@@ -176,7 +179,7 @@ nonisolated enum SlideshowExporter {
             for index in shown { try load(index) }
             return try autoreleasepool {
                 let image = SlideshowRenderer.frame(
-                    at: time, timeline: timeline, slides: slides, settings: settings, layout: layout, graphic: graphic,
+                    at: time, timeline: timeline, slides: slides, settings: settings, layout: layout, overlay: overlay,
                     picture: { pictures[$0]?.picture ?? SlideshowRenderer.Picture() }, text: { pictures[$0]?.text })
                 let buffer = try pool.makeMutablePixelBuffer()
                 buffer.withUnsafeBuffer {

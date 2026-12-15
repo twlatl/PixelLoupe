@@ -51,11 +51,12 @@ private func writeTone(to url: URL, seconds: Double = 1) throws -> URL {
 @Suite("Video slideshow settings")
 struct VideoSlideshowSettingsTests {
     @Test func oldAndUnknownValuesKeepTheDefaults() throws {
-        let data = Data(#"{"scaling":"stretch","slideDuration":400,"typeface":"No Such Font","showsDate":false}"#.utf8)
+        let data = Data(#"{"scaling":"stretch","slideDuration":400,"slideText":{"typeface":"No Such Font","fontSize":500},"showsDate":false}"#.utf8)
         let settings = try JSONDecoder().decode(SlideshowSettings.self, from: data)
         #expect(settings.scaling == .fit)
         #expect(settings.slideDuration == 15, "held to the slider's range")
-        #expect(settings.typeface == SlideshowSettings.systemTypeface)
+        #expect(settings.slideText.typeface == SlideshowSettings.systemTypeface)
+        #expect(settings.slideText.fontSize == SlideshowSettings.fontSizeRange.upperBound)
         #expect(!settings.showsDate)
         #expect(settings.graphic == SlideshowSettings.noGraphic)
     }
@@ -63,9 +64,12 @@ struct VideoSlideshowSettingsTests {
     @Test func theGraphicIsRemembered() throws {
         var settings = SlideshowSettings()
         settings.graphic.imageName = "logo.png"
-        settings.graphic.anchor = .topRight
+        settings.graphicCenter = CGPoint(x: 0.2, y: 0.7)
         settings.graphic.opacity = 40
         settings.graphicFileName = "Studio.png"
+        settings.slideText.position = CGPoint(x: 0.3, y: 0.4)
+        settings.persistentContent = "© Studio"
+        settings.persistentText.showsBackground = true
         settings.backgroundColor = SlideshowSettings.Color(red: 1, green: 0, blue: 0)
         let decoded = try JSONDecoder().decode(SlideshowSettings.self, from: JSONEncoder().encode(settings))
         #expect(decoded == settings)
@@ -106,13 +110,13 @@ struct VideoSlideshowLayoutTests {
 
     @Test func aTextBackgroundOnlyAppliesWhenFilling() {
         var settings = SlideshowSettings()
-        settings.showsTextBackground = true
+        settings.slideText.showsBackground = true
         #expect(!SlideshowLayout(settings: settings, frame: frame).overlaysText)
         settings.scaling = .fill
         let overlaid = SlideshowLayout(settings: settings, frame: frame)
         #expect(overlaid.overlaysText)
         #expect(overlaid.photoArea == CGRect(origin: .zero, size: frame))
-        settings.showsTextBackground = false
+        settings.slideText.showsBackground = false
         let below = SlideshowLayout(settings: settings, frame: frame)
         #expect(below.photoArea.minY == below.textBand.height)
     }
@@ -174,9 +178,9 @@ struct VideoSlideshowDrawingTests {
     @Test func theTextBoxHasSquareOrRoundedCorners() throws {
         var settings = SlideshowSettings()
         settings.scaling = .fill
-        settings.showsTextBackground = true
-        settings.textBackgroundColor = SlideshowSettings.Color(red: 1, green: 0, blue: 0)
-        settings.alignment = .leading
+        settings.slideText.showsBackground = true
+        settings.slideText.backgroundColor = SlideshowSettings.Color(red: 1, green: 0, blue: 0)
+        settings.slideText.alignment = .leading
         let size = CGSize(width: 1920, height: 1080)
         let layout = SlideshowLayout(settings: settings, frame: size)
         let photo = slidePhoto(0, title: "Dunes")
@@ -186,7 +190,7 @@ struct VideoSlideshowDrawingTests {
         #expect(pixel(square, corner.x, corner.y) == [255, 0, 0, 255])
         #expect(pixel(square, size.width - layout.textInset - 1, corner.y)[3] == 0, "only as wide as its words")
 
-        settings.roundsTextBackground = true
+        settings.slideText.roundsBackground = true
         let rounded = try #require(SlideshowRenderer.text(for: photo, settings: settings, layout: layout))
         #expect(pixel(rounded, corner.x, corner.y)[3] == 0)
     }
@@ -207,21 +211,121 @@ struct VideoSlideshowDrawingTests {
         }
     }
 
-    @Test func theGraphicGoesWhereItsAnchorSays() throws {
+    @Test func theGraphicIsCenteredWhereItWasDragged() throws {
         let directory = try TemporaryDirectory()
         let images = LogoImages(directory: directory.url)
         _ = try writeLogo(to: directory.url.appending(path: "logo.png"))
         var settings = SlideshowSettings()
         #expect(SlideshowRenderer.graphic(settings, frame: frame, images: images) == nil)
         settings.graphic.imageName = "logo.png"
-        settings.graphic.anchor = .topRight
+        settings.graphicCenter = CGPoint(x: 0.875, y: 0.875)
         settings.graphic.proportionalSize = 25
         let graphic = try #require(SlideshowRenderer.graphic(settings, frame: frame, images: images))
-        #expect(graphic.extent == CGRect(x: 480, y: 280, width: 160, height: 80))
+        #expect(graphic.extent == CGRect(x: 480, y: 275, width: 160, height: 80))
 
         settings.graphic.opacity = 50
         let faint = try #require(SlideshowRenderer.graphic(settings, frame: frame, images: images))
         #expect(abs(pixel(faint, 560, 320)[3] - 128) <= 2)
+    }
+
+    @Test func persistentTextIsOnlyDrawnWithWords() throws {
+        var settings = SlideshowSettings()
+        let layout = SlideshowLayout(settings: settings, frame: frame)
+        #expect(SlideshowRenderer.persistentText(settings, layout: layout) == nil)
+        settings.persistentContent = "  \n "
+        #expect(SlideshowRenderer.persistentText(settings, layout: layout) == nil)
+        settings.persistentContent = "© Studio"
+        let text = try #require(SlideshowRenderer.persistentText(settings, layout: layout))
+        #expect(abs(text.extent.midX - frame.width / 2) <= 1, "centered along the top until it's dragged")
+        #expect(text.extent.midY > frame.height * 0.8)
+
+        settings.persistentText.position = CGPoint(x: 0.25, y: 0.5)
+        let moved = try #require(SlideshowRenderer.persistentText(settings, layout: layout))
+        #expect(abs(moved.extent.midX - frame.width * 0.25) <= 1)
+        #expect(abs(moved.extent.midY - frame.height * 0.5) <= 1)
+
+        settings.persistentText.position = CGPoint(x: 2, y: -1)
+        let kept = try #require(SlideshowRenderer.persistentText(settings, layout: layout))
+        #expect(CGRect(origin: .zero, size: frame).contains(kept.extent), "it can't be dragged out of the frame")
+    }
+
+    @Test func persistentTextHasItsOwnBoxAndFont() throws {
+        var settings = SlideshowSettings()
+        settings.persistentContent = "Studio"
+        settings.persistentText.showsBackground = true
+        settings.persistentText.backgroundColor = SlideshowSettings.Color(red: 1, green: 0, blue: 0)
+        settings.persistentText.position = CGPoint(x: 0.5, y: 0.5)
+        settings.slideText.showsBackground = false
+        let layout = SlideshowLayout(settings: settings, frame: frame)
+        let text = try #require(SlideshowRenderer.persistentText(settings, layout: layout))
+        #expect(pixel(text, text.extent.minX + 1, text.extent.midY) == [255, 0, 0, 255])
+
+        let bigger = {
+            var changed = settings
+            changed.persistentText.fontSize *= 2
+            return SlideshowRenderer.persistentText(changed, layout: SlideshowLayout(settings: changed, frame: frame))
+        }()
+        #expect((bigger?.extent.height ?? 0) > text.extent.height)
+        // The slide's own text keeps the slide's font.
+        let title = SlideshowLayout(settings: settings, frame: frame).titleSize
+        #expect(abs(title - settings.slideText.fontSize * frame.height / 1080) < 0.001)
+    }
+
+    @Test func textAndBoxColorsCanBeTranslucent() throws {
+        var settings = SlideshowSettings()
+        settings.persistentContent = "Studio"
+        settings.persistentText.showsBackground = true
+        settings.persistentText.backgroundColor = SlideshowSettings.Color(red: 1, green: 0, blue: 0, alpha: 0.5)
+        let layout = SlideshowLayout(settings: settings, frame: frame)
+        let text = try #require(SlideshowRenderer.persistentText(settings, layout: layout))
+        #expect(abs(pixel(text, text.extent.minX + 1, text.extent.midY)[3] - 128) <= 2)
+        let decoded = try JSONDecoder().decode(SlideshowSettings.self, from: JSONEncoder().encode(settings))
+        #expect(decoded.persistentText.backgroundColor.alpha == 0.5)
+    }
+
+    @Test func aBorderFramesThePhotoWithOrWithoutAShadow() {
+        var settings = SlideshowSettings()
+        settings.backgroundColor = SlideshowSettings.Color(red: 1, green: 0, blue: 0)
+        settings.border = .white
+        settings.borderWidth = 20
+        settings.dropShadow = false
+        let size = CGSize(width: 1080, height: 1080)
+        let layout = SlideshowLayout(settings: settings, frame: size)
+        #expect(layout.borderWidth == 20)
+        let photoRect = layout.photoRect(aspect: 1.5)
+        let slide = SlideshowRenderer.slide(photo: solid(.blue, CGSize(width: 300, height: 200)), aspect: 1.5, text: nil,
+                                            layout: layout)
+        #expect(pixel(slide, photoRect.midX, photoRect.midY) == [0, 0, 255, 255])
+        #expect(pixel(slide, photoRect.minX - 10, photoRect.midY) == [255, 255, 255, 255], "the border")
+        #expect(pixel(slide, photoRect.minX - 40, photoRect.midY) == [255, 0, 0, 255], "then the background")
+
+        settings.dropShadow = true
+        let shadowed = SlideshowRenderer.slide(photo: solid(.blue, CGSize(width: 300, height: 200)), aspect: 1.5, text: nil,
+                                               layout: SlideshowLayout(settings: settings, frame: size))
+        #expect(pixel(shadowed, photoRect.midX, photoRect.minY - 24)[0] < 255, "the shadow darkens what's below")
+
+        settings.border = .none
+        #expect(SlideshowLayout(settings: settings, frame: size).borderRect(aspect: 1.5) == nil)
+    }
+
+    @Test func slideTextDraggedAwayLeavesTheBandUnderThePhoto() throws {
+        var settings = SlideshowSettings()
+        let docked = SlideshowLayout(settings: settings, frame: frame)
+        #expect(docked.textBand.height > 0)
+        let photo = slidePhoto(0, title: "Dunes")
+        let below = try #require(SlideshowRenderer.text(for: photo, settings: settings, layout: docked))
+        #expect(below.extent.maxY <= docked.textBand.maxY)
+
+        settings.slideText.position = CGPoint(x: 0.5, y: 0.5)
+        let layout = SlideshowLayout(settings: settings, frame: frame)
+        #expect(layout.textBand.height == 0)
+        #expect(layout.photoArea.minY > 0)
+        let moved = try #require(SlideshowRenderer.text(for: photo, settings: settings, layout: layout))
+        #expect(abs(moved.extent.midX - frame.width / 2) <= 1)
+        #expect(abs(moved.extent.midY - frame.height / 2) <= 1)
+        #expect(settings.boxesSlideText == false)
+        settings.slideText.showsBackground = true
+        #expect(settings.boxesSlideText, "a box on a text that floats over the photo even when fitting")
     }
 
     @Test func theGraphicStaysOnTopThroughTransitions() {
@@ -235,7 +339,7 @@ struct VideoSlideshowDrawingTests {
         // Halfway through the dip the slides are black.
         let image = SlideshowRenderer.frame(
             at: 5.5, timeline: SlideshowTimeline(count: 2, slideDuration: 5, settings: settings), slides: slides,
-            settings: settings, layout: layout, graphic: mark,
+            settings: settings, layout: layout, overlay: mark,
             picture: { _ in SlideshowRenderer.Picture() }, text: { _ in nil })
         #expect(pixel(image, 10, 10) == [0, 255, 0, 255])
         #expect(pixel(image, 320, 180) == [0, 0, 0, 255])

@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// The Slideshow window's sidebar: the photos, transitions, timing, text, font, video format and name.
+/// The Slideshow window's sidebar: the photos, transitions, timing, graphic, texts, video format and name.
 struct SlideshowPanel: View {
     @Bindable var model: SlideshowModel
     @State private var collapsed: Set<String> = []
@@ -16,9 +16,10 @@ struct SlideshowPanel: View {
             backgroundSection
             transitionsSection
             durationSection
+            borderSection
             graphicSection
-            textSection
-            fontSection
+            persistentTextSection
+            slideTextSection
             outputSection
             saveSection
             audioSection
@@ -140,6 +141,26 @@ struct SlideshowPanel: View {
         }
     }
 
+    private var borderSection: some View {
+        let settings = model.settings
+        return section("Slide Border", id: "border", summary: settings.border.title) {
+            Picker("Border", selection: $model.settings.border) {
+                ForEach(SlideshowSettings.Border.allCases, id: \.self) { Text($0.title).tag($0) }
+            }
+            .pickerStyle(.segmented)
+            .accessibilityIdentifier("slideshowBorder")
+            if settings.border != .none {
+                let width = "\(Int(settings.borderWidth)) px"
+                LabeledContent("Width") {
+                    slider($model.settings.borderWidth, in: SlideshowSettings.borderRange, step: 1,
+                           label: String(localized: "Border Width"), value: width)
+                }
+                Toggle("Drop Shadow", isOn: $model.settings.dropShadow)
+                    .tint(switchTint)
+            }
+        }
+    }
+
     private var fitNote: String {
         guard let track = model.track else { return String(localized: "Choose an audio file first") }
         let length = SlideshowModel.time(track.duration)
@@ -150,7 +171,7 @@ struct SlideshowPanel: View {
         return String(localized: "Match total length to the audio (\(length))")
     }
 
-    /// The graphic watermark's controls: the file, its opacity, size, inset, anchor and rotation.
+    /// The graphic watermark's controls: the file, its opacity, size and rotation. It's moved by dragging it in the preview.
     private var graphicSection: some View {
         let graphic = model.settings.graphic
         let hasGraphic = graphic.imageName != nil
@@ -181,15 +202,6 @@ struct SlideshowPanel: View {
                                       label: String(localized: "Scale"))
                     }
                 }
-                LabeledContent("Horizontal Inset") {
-                    percentSlider($model.settings.graphic.horizontalInset, in: 0...50,
-                                  label: String(localized: "Horizontal Inset"))
-                }
-                LabeledContent("Vertical Inset") {
-                    percentSlider($model.settings.graphic.verticalInset, in: 0...50,
-                                  label: String(localized: "Vertical Inset"))
-                }
-                LabeledContent("Anchor") { anchorGrid }
                 LabeledContent("Rotate") {
                     HStack {
                         Button("Rotate Clockwise", systemImage: "rotate.right") { rotateGraphic(by: 3) }
@@ -197,6 +209,7 @@ struct SlideshowPanel: View {
                     }
                     .labelStyle(.iconOnly)
                 }
+                dragHint(isMoved: model.settings.graphicCenter != SlideshowSettings.defaultGraphicCenter, reset: { model.settings.graphicCenter = SlideshowSettings.defaultGraphicCenter })
             } else {
                 VStack(spacing: 6) {
                     Image(systemName: "photo").font(.title2).foregroundStyle(.secondary).accessibilityHidden(true)
@@ -225,30 +238,6 @@ struct SlideshowPanel: View {
         }
     }
 
-    /// Where the graphic sits: a corner, an edge's middle or the center.
-    private var anchorGrid: some View {
-        let anchors = WatermarkSettings.Anchor.allCases
-        return Grid(horizontalSpacing: 6, verticalSpacing: 4) {
-            ForEach(0..<3, id: \.self) { row in
-                GridRow {
-                    ForEach(anchors[(row * 3)..<(row * 3 + 3)], id: \.self) { anchor in
-                        let isChosen = model.settings.graphic.anchor == anchor
-                        Button {
-                            model.settings.graphic.anchor = anchor
-                        } label: {
-                            Image(systemName: isChosen ? "largecircle.fill.circle" : "circle")
-                                .foregroundStyle(isChosen ? AnyShapeStyle(switchTint) : AnyShapeStyle(.secondary))
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel(String(localized: "Anchor \(anchor.rawValue)"))
-                        .accessibilityAddTraits(isChosen ? .isSelected : [])
-                        .accessibilityIdentifier("slideshowGraphicAnchor.\(anchor.rawValue)")
-                    }
-                }
-            }
-        }
-    }
-
     /// Turns the graphic by quarter turns counterclockwise.
     private func rotateGraphic(by turns: Int) {
         model.settings.graphic.quarterTurns = (model.settings.graphic.quarterTurns + turns) % 4
@@ -268,14 +257,23 @@ struct SlideshowPanel: View {
         }
     }
 
-    private var textSection: some View {
+    /// Says the element is moved by dragging it in the preview, and puts it back where it started.
+    private func dragHint(isMoved: Bool, reset: @escaping () -> Void) -> some View {
+        HStack {
+            Text("Drag it in the preview to move it.").font(.subheadline).foregroundStyle(.secondary)
+            Spacer()
+            if isMoved { Button("Reset Position", action: reset) }
+        }
+    }
+
+    private var slideTextSection: some View {
         let settings = model.settings
         let shown = [
             settings.showsTitle ? String(localized: "Title") : nil,
             settings.showsDate ? String(localized: "Date") : nil,
             settings.showsCaption ? String(localized: "Caption") : nil,
         ].compactMap(\.self).joined(separator: ", ")
-        return section("Text", id: "text", summary: shown.isEmpty ? String(localized: "Off") : shown) {
+        return section("Slide Text", id: "text", summary: shown.isEmpty ? String(localized: "Off") : shown) {
             HStack(spacing: 14) {
                 Toggle("Title", isOn: $model.settings.showsTitle)
                 Toggle("Date", isOn: $model.settings.showsDate)
@@ -283,15 +281,6 @@ struct SlideshowPanel: View {
                 Spacer()
             }
             .toggleStyle(.checkbox)
-            Picker("Alignment", selection: $model.settings.alignment) {
-                Image(systemName: "text.alignleft").accessibilityLabel("Align left")
-                    .tag(SlideshowSettings.Alignment.leading)
-                Image(systemName: "text.aligncenter").accessibilityLabel("Align center")
-                    .tag(SlideshowSettings.Alignment.center)
-                Image(systemName: "text.alignright").accessibilityLabel("Align right")
-                    .tag(SlideshowSettings.Alignment.trailing)
-            }
-            .pickerStyle(.segmented)
             Picker("Date Format", selection: $model.settings.dateStyle) {
                 // Each format as it writes the slide on screen's date.
                 ForEach(SlideshowSettings.DateStyle.allCases, id: \.self) {
@@ -299,45 +288,79 @@ struct SlideshowPanel: View {
                 }
             }
             .disabled(!settings.showsDate)
-            if settings.scaling == .fill {
-                Toggle("Text Background", isOn: $model.settings.showsTextBackground)
-                    .tint(switchTint)
-                if settings.showsTextBackground {
-                    ColorPicker("Text Background Color", selection: color(\.textBackgroundColor), supportsOpacity: false)
-                    Toggle("Rounded Corners", isOn: $model.settings.roundsTextBackground)
-                        .toggleStyle(.checkbox)
-                }
+            textStyleControls(\.slideText, offersBackground: settings.scaling == .fill || settings.slideText.position != nil,
+                              sizeLabel: String(localized: "Title size"))
+            Text("Captions and dates use the same typeface at 55% of the title size.")
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+            dragHint(isMoved: settings.slideText.position != nil, reset: { model.settings.slideText.position = nil })
+        }
+    }
+
+    private var persistentTextSection: some View {
+        let settings = model.settings
+        let content = settings.persistentContent.trimmingCharacters(in: .whitespacesAndNewlines)
+        return section("Persistent Text", id: "persistentText",
+                       summary: content.isEmpty ? String(localized: "Off") : content.replacingOccurrences(of: "\n", with: " ")) {
+            TextField("Text", text: $model.settings.persistentContent, prompt: Text("Shown on every slide"), axis: .vertical)
+                .lineLimit(1...4)
+                .accessibilityIdentifier("slideshowPersistentText")
+            textStyleControls(\.persistentText, offersBackground: true, sizeLabel: String(localized: "Size"))
+            dragHint(isMoved: settings.persistentText.position != nil, reset: { model.settings.persistentText.position = nil })
+        }
+    }
+
+    /// A text's alignment, box, and font: the same for the slide's text and the persistent text.
+    @ViewBuilder
+    private func textStyleControls(_ path: WritableKeyPath<SlideshowSettings, SlideshowText>, offersBackground: Bool,
+                                   sizeLabel: String) -> some View {
+        let style = model.settings[keyPath: path]
+        let points = String(localized: "\(Int(style.fontSize)) pt")
+        Picker("Alignment", selection: binding(path.appending(path: \.alignment))) {
+            Image(systemName: "text.alignleft").accessibilityLabel("Align left")
+                .tag(SlideshowSettings.Alignment.leading)
+            Image(systemName: "text.aligncenter").accessibilityLabel("Align center")
+                .tag(SlideshowSettings.Alignment.center)
+            Image(systemName: "text.alignright").accessibilityLabel("Align right")
+                .tag(SlideshowSettings.Alignment.trailing)
+        }
+        .pickerStyle(.segmented)
+        if offersBackground {
+            Toggle("Text Background", isOn: binding(path.appending(path: \.showsBackground)))
+                .tint(switchTint)
+            if style.showsBackground {
+                ColorPicker("Text Background Color", selection: color(path.appending(path: \.backgroundColor)),
+                            supportsOpacity: true)
+                Toggle("Rounded Corners", isOn: binding(path.appending(path: \.roundsBackground)))
+                    .toggleStyle(.checkbox)
+            }
+        }
+        Text("Font").font(.subheadline).foregroundStyle(.secondary)
+        Picker("Typeface", selection: binding(path.appending(path: \.typeface))) {
+            ForEach(SlideshowSettings.typefaces, id: \.self) { Text(verbatim: $0).tag($0) }
+        }
+        Picker("Weight", selection: binding(path.appending(path: \.weight))) {
+            ForEach(SlideshowSettings.Weight.allCases, id: \.self) { Text($0.title).tag($0) }
+        }
+        LabeledContent("Size") {
+            slider(binding(path.appending(path: \.fontSize)), in: SlideshowSettings.fontSizeRange, step: 2,
+                   label: sizeLabel, value: points)
+        }
+        LabeledContent("Color") {
+            let colorPath = path.appending(path: \.color)
+            HStack(spacing: 6) {
+                swatch(.white, String(localized: "White"), colorPath)
+                swatch(SlideshowSettings.Color(red: 0.84, green: 0.84, blue: 0.84), String(localized: "Light grey"), colorPath)
+                swatch(SlideshowSettings.Color(red: 0.56, green: 0.56, blue: 0.58), String(localized: "Grey"), colorPath)
+                swatch(SlideshowSettings.black, String(localized: "Black"), colorPath)
+                ColorPicker("Custom color", selection: color(colorPath), supportsOpacity: true)
+                    .labelsHidden()
             }
         }
     }
 
-    private var fontSection: some View {
-        let points = String(localized: "\(Int(model.settings.fontSize)) pt")
-        return section("Font", id: "font", summary: "\(model.settings.typeface) \(points)") {
-            Picker("Typeface", selection: $model.settings.typeface) {
-                ForEach(SlideshowSettings.typefaces, id: \.self) { Text(verbatim: $0).tag($0) }
-            }
-            Picker("Weight", selection: $model.settings.weight) {
-                ForEach(SlideshowSettings.Weight.allCases, id: \.self) { Text($0.title).tag($0) }
-            }
-            LabeledContent("Size") {
-                slider($model.settings.fontSize, in: SlideshowSettings.fontSizeRange, step: 2,
-                       label: String(localized: "Title size"), value: points)
-            }
-            LabeledContent("Color") {
-                HStack(spacing: 6) {
-                    swatch(.white, String(localized: "White"))
-                    swatch(SlideshowSettings.Color(red: 0.84, green: 0.84, blue: 0.84), String(localized: "Light grey"))
-                    swatch(SlideshowSettings.Color(red: 0.56, green: 0.56, blue: 0.58), String(localized: "Grey"))
-                    swatch(SlideshowSettings.black, String(localized: "Black"))
-                    ColorPicker("Custom color", selection: color(\.textColor), supportsOpacity: false)
-                        .labelsHidden()
-                }
-            }
-            Text("Captions and dates use the same typeface at 55% of the title size.")
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-        }
+    private func binding<Value>(_ path: WritableKeyPath<SlideshowSettings, Value>) -> Binding<Value> {
+        Binding { model.settings[keyPath: path] } set: { model.settings[keyPath: path] = $0 }
     }
 
     private func color(_ keyPath: WritableKeyPath<SlideshowSettings, SlideshowSettings.Color>) -> Binding<Color> {
@@ -348,20 +371,22 @@ struct SlideshowPanel: View {
         }
     }
 
-    private func swatch(_ color: SlideshowSettings.Color, _ name: String) -> some View {
-        Button {
-            model.settings.textColor = color
+    private func swatch(_ color: SlideshowSettings.Color, _ name: String,
+                        _ path: WritableKeyPath<SlideshowSettings, SlideshowSettings.Color>) -> some View {
+        let isChosen = model.settings[keyPath: path] == color
+        return Button {
+            model.settings[keyPath: path] = color
         } label: {
             Circle()
                 .fill(Color(nsColor: color.nsColor))
                 .overlay(Circle().strokeBorder(.gray.opacity(0.6)))
                 .frame(width: 16, height: 16)
                 .padding(2)
-                .overlay(Circle().strokeBorder(.primary, lineWidth: model.settings.textColor == color ? 1.5 : 0))
+                .overlay(Circle().strokeBorder(.primary, lineWidth: isChosen ? 1.5 : 0))
         }
         .buttonStyle(.plain)
         .accessibilityLabel(name)
-        .accessibilityAddTraits(model.settings.textColor == color ? .isSelected : [])
+        .accessibilityAddTraits(isChosen ? .isSelected : [])
     }
 
     private var outputSection: some View {

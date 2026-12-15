@@ -19,8 +19,14 @@ final class SlideshowWindowController: NSWindowController, NSWindowDelegate, NST
     private var texts: [UUID: CIImage?] = [:]
     private var textSettings: SlideshowSettings?
     private var textFrame = CGSize.zero
-    /// The graphic placed in the frame lately drawn.
-    private var graphic: (settings: WatermarkSettings, frame: CGSize, image: CIImage?)?
+    /// The graphic and the persistent text placed in the frame lately drawn.
+    private struct Overlay {
+        var settings: SlideshowSettings
+        var frame: CGSize
+        var graphic: CIImage?
+        var persistentText: CIImage?
+    }
+    private var overlays: Overlay?
     /// What the filmstrip writes on every slide, to reload it only when that changes.
     private var stripLabels = ""
     /// Ticks while playing, in step with the display.
@@ -79,6 +85,8 @@ final class SlideshowWindowController: NSWindowController, NSWindowDelegate, NST
         }
 
         preview.frameProvider = { [weak self] size in self?.frame(size: size) }
+        preview.elementAt = { [weak self] point in self?.element(at: point) }
+        preview.onMove = { [weak self] element, center in self?.move(element, to: center) }
         photos.onLoad = { [weak self] in self?.preview.needsDisplay = true }
         model.onSettingsChange = { [weak self] in self?.settingsChanged() }
         model.onSlidesChange = { [weak self] in self?.slidesChanged() }
@@ -230,10 +238,10 @@ final class SlideshowWindowController: NSWindowController, NSWindowDelegate, NST
     private func frame(size: CGSize) -> CIImage {
         let settings = model.settings, slides = model.slides
         let layout = SlideshowLayout(settings: settings, frame: size)
-        let overlay = graphic(layout: layout)
+        let overlay = overlay(layout: layout)
         guard !slides.isEmpty else {
             let background = SlideshowRenderer.background(layout)
-            return overlay?.composited(over: background) ?? background
+            return overlay.image?.composited(over: background) ?? background
         }
         let zoom = settings.transitionMode == .kenBurns ? SlideshowMotion.maximumZoom : 1
         // The one on screen first, then what's coming, so it's there when playback reaches it.
@@ -241,7 +249,7 @@ final class SlideshowWindowController: NSWindowController, NSWindowDelegate, NST
         photos.load(near.map { (photo: $0, edge: layout.renderEdge(aspect: $0.aspect, zoom: zoom)) })
         return SlideshowRenderer.frame(
             at: model.time, timeline: model.timeline, slides: slides, settings: settings, layout: layout,
-            graphic: overlay,
+            overlay: overlay.image,
             picture: { index in
                 let id = slides[index].id
                 return SlideshowRenderer.Picture(
@@ -251,11 +259,51 @@ final class SlideshowWindowController: NSWindowController, NSWindowDelegate, NST
             text: { text(for: slides[$0], layout: layout) })
     }
 
-    private func graphic(layout: SlideshowLayout) -> CIImage? {
-        if let graphic, graphic.settings == model.settings.graphic, graphic.frame == layout.frame { return graphic.image }
-        let image = SlideshowRenderer.graphic(model.settings, frame: layout.frame)
-        graphic = (model.settings.graphic, layout.frame, image)
-        return image
+    /// Only what the overlay is made of, so changing something else doesn't draw it again.
+    private func overlay(layout: SlideshowLayout) -> (image: CIImage?, graphic: CIImage?, persistentText: CIImage?) {
+        let settings = model.settings
+        if let overlays, overlays.frame == layout.frame, overlays.settings.graphic == settings.graphic,
+           overlays.settings.graphicCenter == settings.graphicCenter,
+           overlays.settings.persistentText == settings.persistentText,
+           overlays.settings.persistentContent == settings.persistentContent {
+            return (SlideshowRenderer.overlay(graphic: overlays.graphic, persistentText: overlays.persistentText),
+                    overlays.graphic, overlays.persistentText)
+        }
+        let graphic = SlideshowRenderer.graphic(settings, frame: layout.frame)
+        let persistentText = SlideshowRenderer.persistentText(settings, layout: layout)
+        overlays = Overlay(settings: settings, frame: layout.frame, graphic: graphic, persistentText: persistentText)
+        return (SlideshowRenderer.overlay(graphic: graphic, persistentText: persistentText), graphic, persistentText)
+    }
+
+    // MARK: Moving
+
+    /// The element at `point` (shares of the frame): the persistent text, the graphic or the slide's text, from the top.
+    private func element(at point: CGPoint)
+        -> (element: SlideshowPreviewView.Element, center: CGPoint, size: CGSize)? {
+        let frame = preview.framePixelSize
+        guard frame.width >= 1, frame.height >= 1, !model.isExporting else { return nil }
+        let layout = SlideshowLayout(settings: model.settings, frame: frame)
+        let overlay = overlay(layout: layout)
+        let slideText = model.currentSlide.flatMap { text(for: $0, layout: layout) }
+        // A little room around small things, so they're easy to take hold of.
+        let slack = 8.0
+        for (element, image) in [(SlideshowPreviewView.Element.persistentText, overlay.persistentText),
+                                 (.graphic, overlay.graphic), (.slideText, slideText)] {
+            guard let image, image.extent.insetBy(dx: -slack, dy: -slack)
+                .contains(CGPoint(x: point.x * frame.width, y: point.y * frame.height)) else { continue }
+            let extent = image.extent
+            return (element, CGPoint(x: extent.midX / frame.width, y: extent.midY / frame.height),
+                    CGSize(width: extent.width / frame.width, height: extent.height / frame.height))
+        }
+        return nil
+    }
+
+    private func move(_ element: SlideshowPreviewView.Element, to center: CGPoint) {
+        switch element {
+        case .graphic: model.settings.graphicCenter = center
+        case .slideText: model.settings.slideText.position = center
+        case .persistentText: model.settings.persistentText.position = center
+        }
     }
 
     // MARK: Playback
