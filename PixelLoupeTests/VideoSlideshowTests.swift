@@ -150,6 +150,37 @@ struct VideoSlideshowLayoutTests {
         }
     }
 
+    @Test func kenBurnsMovesEvenlyWithoutStoppingAtTheEdge() {
+        for index in 0..<8 {
+            for focus in [nil, CGPoint(x: 0.95, y: 0.1)] {
+                let motions = stride(from: 0.0, through: 1.0, by: 0.1).map {
+                    SlideshowMotion.kenBurns(.alternate, index: index, focus: focus, progress: $0)
+                }
+                let zoomSteps = zip(motions, motions.dropFirst()).map { $1.zoom - $0.zoom }
+                #expect(zoomSteps.allSatisfy { abs($0 - zoomSteps[0]) < 0.0001 }, "an even pace")
+                #expect((zoomSteps[0] > 0) == index.isMultiple(of: 2))
+                for motion in motions {
+                    let room = (1 - 1 / motion.zoom) / 2 + 0.0001
+                    #expect(abs(motion.center.x - 0.5) <= room && abs(motion.center.y - 0.5) <= room, "never held back")
+                }
+            }
+        }
+    }
+
+    @Test func kenBurnsStartsTiltedAndLevelsOut() {
+        for index in 0..<4 {
+            let angles = [0, 0.5, 1].map {
+                SlideshowMotion.kenBurns(.alternate, index: index, focus: nil, progress: $0).angle
+            }
+            #expect(abs(angles[0]) == SlideshowMotion.startingTilt)
+            #expect((angles[0] > 0) == index.isMultiple(of: 2), "the other way on the next slide")
+            #expect(abs(angles[1] - angles[0] / 2) < 0.0001)
+            #expect(angles[2] == 0)
+            let level = SlideshowMotion.kenBurns(.alternate, index: index, focus: nil, progress: 0, tilts: false)
+            #expect(level.angle == 0 && level.closer == 1)
+        }
+    }
+
     @Test func emptyFieldsAreLeftOut() {
         let settings = SlideshowSettings()
         let bare = SlideshowRenderer.lines(for: slidePhoto(0), settings: settings)
@@ -289,6 +320,7 @@ struct VideoSlideshowDrawingTests {
         settings.border = .white
         settings.borderWidth = 20
         settings.dropShadow = false
+        settings.transitionMode = .standard
         let size = CGSize(width: 1080, height: 1080)
         let layout = SlideshowLayout(settings: settings, frame: size)
         #expect(layout.borderWidth == 20)
@@ -306,6 +338,53 @@ struct VideoSlideshowDrawingTests {
 
         settings.border = .none
         #expect(SlideshowLayout(settings: settings, frame: size).borderRect(aspect: 1.5) == nil)
+    }
+
+    @Test func aTiltedPhotoStillFillsItsPlace() {
+        var settings = SlideshowSettings()
+        settings.backgroundColor = SlideshowSettings.Color(red: 1, green: 0, blue: 0)
+        let layout = SlideshowLayout(settings: settings, frame: CGSize(width: 1920, height: 1080))
+        let place = layout.photoRect(aspect: 1.5)
+        let slide = SlideshowRenderer.slide(
+            photo: solid(.blue, CGSize(width: 300, height: 200)), aspect: 1.5,
+            motion: SlideshowMotion(zoom: 1, center: CGPoint(x: 0.5, y: 0.5), angle: SlideshowMotion.startingTilt),
+            text: nil, layout: layout)
+        for x in [place.minX + 2, place.maxX - 3] {
+            for y in [place.minY + 2, place.maxY - 3] {
+                #expect(pixel(slide, x, y) == [0, 0, 255, 255], "no background in the corners")
+            }
+        }
+    }
+
+    @Test func kenBurnsMovesTheBorderWithThePhoto() {
+        var settings = SlideshowSettings()
+        settings.backgroundColor = SlideshowSettings.Color(red: 1, green: 0, blue: 0)
+        settings.border = .white
+        settings.borderWidth = 20
+        settings.dropShadow = false
+        let layout = SlideshowLayout(settings: settings, frame: CGSize(width: 1080, height: 1080))
+        #expect(layout.movesPrint)
+        let edge = layout.photoRect(aspect: 1.5).insetBy(dx: -20, dy: -20)
+        let photo = solid(.blue, CGSize(width: 300, height: 200))
+        func slide(zoom: CGFloat) -> CIImage {
+            SlideshowRenderer.slide(photo: photo, aspect: 1.5,
+                                    motion: SlideshowMotion(zoom: zoom, center: CGPoint(x: 0.5, y: 0.5)),
+                                    text: nil, layout: layout)
+        }
+        // At its closest the print fills its place; further off, it's smaller, border and all.
+        let close = slide(zoom: SlideshowMotion.maximumZoom)
+        #expect(pixel(close, edge.minX + 5, edge.midY) == [255, 255, 255, 255])
+        let far = slide(zoom: 1)
+        #expect(pixel(far, edge.minX + 5, edge.midY) == [255, 0, 0, 255], "the background shows where the border was")
+        let inward = edge.width * (1 - 1 / SlideshowMotion.maximumZoom) / 2
+        #expect(pixel(far, edge.minX + inward + 5, edge.midY) == [255, 255, 255, 255])
+
+        let smaller = edge.applying(SlideshowRenderer.printTransform(
+            edge, motion: SlideshowMotion(zoom: 1, center: CGPoint(x: 0.6, y: 0.5))))
+        #expect(abs(smaller.midX - edge.midX) < 0.001 && abs(smaller.midY - edge.midY) < 0.001, "about its middle")
+
+        settings.transitionMode = .standard
+        #expect(!SlideshowLayout(settings: settings, frame: layout.frame).movesPrint)
     }
 
     @Test func slideTextDraggedAwayLeavesTheBandUnderThePhoto() throws {

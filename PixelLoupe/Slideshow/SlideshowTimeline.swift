@@ -53,38 +53,51 @@ nonisolated struct SlideshowMotion: Equatable, Sendable {
     var zoom: CGFloat
     /// The middle of what shows, in fractions of the photo from its bottom left.
     var center: CGPoint
+    /// How far it's tilted, in radians counterclockwise.
+    var angle: CGFloat = 0
+    /// How much closer the photo is than `zoom`, when it moves inside its place: tilted, a slide zooming in starts
+    /// enlarged to cover it, so it goes further to still close in.
+    var closer: CGFloat = 1
 
     static let still = SlideshowMotion(zoom: 1, center: CGPoint(x: 0.5, y: 0.5))
     /// The closest any motion gets.
     static let maximumZoom: CGFloat = 1.18
 
-    /// Slide `index`'s motion at `progress`. With faces (`focus` is their middle) it closes in on them, or draws back
-    /// from them; without, it pans across the frame, a different way each slide.
-    static func kenBurns(_ zoom: SlideshowSettings.Zoom, index: Int, focus: CGPoint?, progress: Double) -> SlideshowMotion {
+    /// The closest view once a tilted photo has been enlarged to cover its place, to render photos sharp enough for.
+    static let closestView = maximumZoom * 1.12
+
+    /// How far a slide is tilted as it starts.
+    static let startingTilt: CGFloat = 3.5 * .pi / 180
+
+    /// Slide `index`'s motion at `progress`: between the whole photo and a close view, at an even pace. With `tilts` it starts
+    /// a little tilted (each slide the other way from the one before) and levelling out. With faces
+    /// (`focus` is their middle) the close view is on them; without, it's to one side, a different one each slide.
+    static func kenBurns(_ zoom: SlideshowSettings.Zoom, index: Int, focus: CGPoint?, progress: Double,
+                         tilts: Bool = true) -> SlideshowMotion {
         let zoomsIn = switch zoom {
         case .zoomIn: true
         case .zoomOut: false
         case .alternate: index.isMultiple(of: 2)
         }
-        let middle = CGPoint(x: 0.5, y: 0.5)
-        let wide: CGFloat, close: CGFloat, wideCenter: CGPoint, closeCenter: CGPoint
-        if let focus {
-            (wide, close, wideCenter, closeCenter) = (1, 1.15, middle, focus)
-        } else {
-            // Closer than the whole photo at both ends, so there's room to pan.
+        var target = focus
+        if target == nil {
             let directions = [CGPoint(x: 1, y: 0), CGPoint(x: -1, y: 0), CGPoint(x: 0, y: 1), CGPoint(x: 0, y: -1)]
-            let direction = directions[index % directions.count]
-            let start = CGPoint(x: 0.5 - direction.x * 0.1, y: 0.5 - direction.y * 0.1)
-            let end = CGPoint(x: 0.5 + direction.x * 0.1, y: 0.5 + direction.y * 0.1)
-            (wide, close) = (1.08, maximumZoom)
-            (wideCenter, closeCenter) = zoomsIn ? (start, end) : (end, start)
+            // Two slides a direction, so alternating zooms doesn't tie each direction to one of them.
+            let direction = directions[(index / 2) % directions.count]
+            target = CGPoint(x: 0.5 + direction.x, y: 0.5 + direction.y)
         }
-        // Eased in and out.
-        let p = CGFloat(progress * progress * (3 - 2 * progress))
+        // Held to what the close view can reach, so the pan never runs into the photo's edge and stops.
+        let room = (1 - 1 / maximumZoom) / 2
+        func held(_ value: CGFloat) -> CGFloat { min(max(value, 0.5 - room), 0.5 + room) }
+        let closeCenter = CGPoint(x: held(target?.x ?? 0.5), y: held(target?.y ?? 0.5))
+        let p = CGFloat(min(max(progress, 0), 1))
         let t = zoomsIn ? p : 1 - p
-        return SlideshowMotion(
-            zoom: wide + (close - wide) * t,
-            center: CGPoint(x: wideCenter.x + (closeCenter.x - wideCenter.x) * t,
-                            y: wideCenter.y + (closeCenter.y - wideCenter.y) * t))
+        // The center moves with how much room the zoom has made, so it's within the photo all the way.
+        let scale = 1 + (maximumZoom - 1) * t
+        let reach = (1 - 1 / scale) / (1 - 1 / maximumZoom)
+        return SlideshowMotion(zoom: scale, center: CGPoint(x: 0.5 + (closeCenter.x - 0.5) * reach,
+                                                            y: 0.5 + (closeCenter.y - 0.5) * reach),
+                               angle: tilts ? (index.isMultiple(of: 2) ? 1 : -1) * startingTilt * (1 - p) : 0,
+                               closer: tilts && zoomsIn ? 1 + 0.1 * p : 1)
     }
 }

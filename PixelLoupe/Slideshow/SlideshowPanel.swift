@@ -99,6 +99,12 @@ struct SlideshowPanel: View {
                 Picker("Zoom", selection: $model.settings.zoom) {
                     ForEach(SlideshowSettings.Zoom.allCases, id: \.self) { Text($0.title).tag($0) }
                 }
+                Toggle(isOn: $model.settings.tiltsPhotos) {
+                    Text("Tilt Photos")
+                    Text("Each starts at an angle and levels out")
+                }
+                .tint(switchTint)
+                .accessibilityIdentifier("slideshowTilt")
                 Toggle(isOn: $model.settings.pansTowardFaces) {
                     Text("Pan Toward Faces")
                     Text("Otherwise pans across the frame")

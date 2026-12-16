@@ -242,6 +242,8 @@ nonisolated struct SlideshowSettings: Codable, Equatable, Sendable {
     var transitionStyle = TransitionStyle.crossDissolve
     var zoom = Zoom.alternate
     var pansTowardFaces = true
+    /// Ken Burns starts each photo at an angle and levels it.
+    var tiltsPhotos = true
     var transitionLength = 0.8
     var slideDuration = 5.0
     var showsTitle = true
@@ -293,6 +295,7 @@ nonisolated struct SlideshowSettings: Codable, Equatable, Sendable {
         transitionStyle = value(.transitionStyle, defaults.transitionStyle)
         zoom = value(.zoom, defaults.zoom)
         pansTowardFaces = value(.pansTowardFaces, defaults.pansTowardFaces)
+        tiltsPhotos = value(.tiltsPhotos, defaults.tiltsPhotos)
         transitionLength = clamped(.transitionLength, defaults.transitionLength, Self.transitionRange)
         slideDuration = clamped(.slideDuration, defaults.slideDuration, Self.durationRange)
         showsTitle = value(.showsTitle, defaults.showsTitle)

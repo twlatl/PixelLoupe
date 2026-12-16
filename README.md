@@ -377,7 +377,8 @@ has an opacity, a size (proportional, fit or fill) and quarter-turn rotation. Dr
 **Reset Position** puts it back.
 
 **Slide Border** puts a white or black border, of the width you set, around every photo, with an optional drop shadow
-on the background.
+on the background. With Ken Burns, the photo and its border move together. With **Tilt Photos** on, Ken Burns also starts each photo slightly tilted and levels it by the end of its time on
+screen.
 
 **Slide Text** is the title, date and caption of each photo, under it until you drag them elsewhere in the preview.
 **Persistent Text** is words you type that show on every slide, along the top until you drag them. Each has its own

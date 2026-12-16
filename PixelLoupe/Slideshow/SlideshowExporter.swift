@@ -194,7 +194,7 @@ nonisolated enum SlideshowExporter {
             let slide = slides[index]
             let kenBurns = settings.transitionMode == .kenBurns
             try autoreleasepool {
-                let edge = layout.renderEdge(aspect: slide.aspect, zoom: kenBurns ? SlideshowMotion.maximumZoom : 1)
+                let edge = layout.renderEdge(aspect: slide.aspect, zoom: kenBurns ? SlideshowMotion.closestView : 1)
                 guard let image = SlideshowPhotoCache.render(slide, edge: edge) else { throw Failure.unreadable(slide.fileName) }
                 let focus = kenBurns && settings.pansTowardFaces ? SlideshowPhotoCache.focus(in: image) : nil
                 pictures[index] = (SlideshowRenderer.Picture(image: CIImage(cgImage: image), focus: focus),

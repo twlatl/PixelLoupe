@@ -225,31 +225,64 @@ nonisolated enum SlideshowRenderer {
         var result = background(layout)
         if let photo, photo.extent.width > 0, photo.extent.height > 0 {
             let target = layout.photoRect(aspect: aspect)
-            if let edge = layout.borderRect(aspect: aspect) {
-                if layout.dropShadow {
-                    let shadow = CIImage(color: .black).cropped(to: edge)
-                        .applyingGaussianBlur(sigma: Double(12 * layout.scale))
-                        .applyingFilter("CIColorMatrix", parameters: ["inputAVector": CIVector(x: 0, y: 0, z: 0, w: 0.6)])
-                        .transformed(by: CGAffineTransform(translationX: 0, y: -8 * layout.scale))
-                    result = shadow.composited(over: result)
-                }
-                result = CIImage(color: layout.border == .white ? .white : .black).cropped(to: edge).composited(over: result)
-            }
-            let visible = visibleRect(image: photo.extent.size, aspect: target.width / max(target.height, 1), motion: motion)
+            let edge = layout.borderRect(aspect: aspect)
+            // With a border Ken Burns moves the whole print; without one, what shows of the photo.
+            var seen = edge != nil && layout.movesPrint ? .still : motion
+            // Tilted, the photo has to be a little closer, so that its corners don't show the background.
+            seen.zoom *= coverZoom(angle: seen.angle, size: target.size) * seen.closer
+            let visible = visibleRect(image: photo.extent.size, aspect: target.width / max(target.height, 1), motion: seen)
             let scale = target.width / max(visible.width, 1)
-            let placed = photo
+            var placed = photo
                 .clampedToExtent()
                 .transformed(by: CGAffineTransform(translationX: -photo.extent.minX - visible.minX,
                                                    y: -photo.extent.minY - visible.minY))
                 .transformed(by: CGAffineTransform(scaleX: scale, y: scale))
                 .transformed(by: CGAffineTransform(translationX: target.minX, y: target.minY))
+                .transformed(by: rotation(seen.angle, about: CGPoint(x: target.midX, y: target.midY)))
                 .cropped(to: target)
+            if let edge {
+                placed = framed(placed, edge: edge, layout: layout)
+                if layout.movesPrint { placed = placed.transformed(by: printTransform(edge, motion: motion)) }
+            }
             result = placed.composited(over: result)
         }
         if let text {
             result = text.composited(over: result)
         }
         return result.cropped(to: CGRect(origin: .zero, size: layout.frame))
+    }
+
+    /// How much bigger a picture `size` big must be drawn to still fill its place when tilted by `angle`.
+    static func coverZoom(angle: CGFloat, size: CGSize) -> CGFloat {
+        guard size.width > 0, size.height > 0 else { return 1 }
+        return cos(abs(angle)) + sin(abs(angle)) * max(size.width / size.height, size.height / size.width)
+    }
+
+    private static func rotation(_ angle: CGFloat, about point: CGPoint) -> CGAffineTransform {
+        CGAffineTransform(translationX: -point.x, y: -point.y)
+            .concatenating(CGAffineTransform(rotationAngle: angle))
+            .concatenating(CGAffineTransform(translationX: point.x, y: point.y))
+    }
+
+    /// A photo on its border, with the border's shadow under them.
+    private static func framed(_ photo: CIImage, edge: CGRect, layout: SlideshowLayout) -> CIImage {
+        let border = CIImage(color: layout.border == .white ? .white : .black).cropped(to: edge)
+        let print = photo.composited(over: border)
+        guard layout.dropShadow else { return print }
+        let shadow = CIImage(color: .black).cropped(to: edge)
+            .applyingGaussianBlur(sigma: Double(12 * layout.scale))
+            .applyingFilter("CIColorMatrix", parameters: ["inputAVector": CIVector(x: 0, y: 0, z: 0, w: 0.6)])
+            .transformed(by: CGAffineTransform(translationX: 0, y: -8 * layout.scale))
+        return print.composited(over: shadow)
+    }
+
+    /// Ken Burns for a bordered photo, whose outer edge at its largest is `edge`: it grows to that from smaller, or
+    /// shrinks from it, and levels out, about its middle.
+    static func printTransform(_ edge: CGRect, motion: SlideshowMotion) -> CGAffineTransform {
+        let scale = min(motion.zoom / SlideshowMotion.maximumZoom, 1)
+        let middle = CGPoint(x: edge.midX, y: edge.midY)
+        return CGAffineTransform(a: scale, b: 0, c: 0, d: scale, tx: middle.x * (1 - scale), ty: middle.y * (1 - scale))
+            .concatenating(rotation(motion.angle, about: middle))
     }
 
     /// `next` replacing `previous`, `progress` (0…1) of the way. Ken Burns slides always dissolve.
@@ -303,7 +336,7 @@ nonisolated enum SlideshowRenderer {
             var motion = SlideshowMotion.still
             if settings.transitionMode == .kenBurns {
                 motion = .kenBurns(settings.zoom, index: index, focus: settings.pansTowardFaces ? photo.focus : nil,
-                                   progress: timeline.progress(of: index, at: time))
+                                   progress: timeline.progress(of: index, at: time), tilts: settings.tiltsPhotos)
             }
             return slide(photo: photo.image, aspect: aspect, motion: motion, text: text(index), layout: layout)
         }

@@ -243,7 +243,7 @@ final class SlideshowWindowController: NSWindowController, NSWindowDelegate, NST
             let background = SlideshowRenderer.background(layout)
             return overlay.image?.composited(over: background) ?? background
         }
-        let zoom = settings.transitionMode == .kenBurns ? SlideshowMotion.maximumZoom : 1
+        let zoom = settings.transitionMode == .kenBurns ? SlideshowMotion.closestView : 1
         // The one on screen first, then what's coming, so it's there when playback reaches it.
         let near = [0, -1, 1, 2].map { slides[SlideshowPlaylist.index(after: model.index, by: $0, count: slides.count)] }
         photos.load(near.map { (photo: $0, edge: layout.renderEdge(aspect: $0.aspect, zoom: zoom)) })

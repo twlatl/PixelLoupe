@@ -31,6 +31,8 @@ nonisolated struct SlideshowLayout: Equatable, Sendable {
     let border: SlideshowSettings.Border
     let borderWidth: CGFloat
     let dropShadow: Bool
+    /// Ken Burns moves the bordered photo as a whole, not the photo inside its border.
+    let movesPrint: Bool
     /// The frame's size over a 1080p frame's, which every size in pixels is a multiple of.
     let scale: CGFloat
     let background: SlideshowSettings.Color
@@ -48,6 +50,7 @@ nonisolated struct SlideshowLayout: Equatable, Sendable {
         border = settings.border
         borderWidth = settings.border == .none ? 0 : (CGFloat(settings.borderWidth) * scale).rounded()
         dropShadow = settings.dropShadow
+        movesPrint = settings.border != .none && settings.transitionMode == .kenBurns
         titleSize = CGFloat(settings.slideText.fontSize) * scale
         detailSize = titleSize * 0.55
         titleHeight = settings.showsTitle ? ceil(titleSize * 1.25) : 0
