@@ -127,6 +127,7 @@ enum ShortcutGuide {
         ShortcutSection(title: String(localized: "Slideshow and Output"), entries: [
             ShortcutEntry(String(localized: "⌘Return"), String(localized: "Impromptu Slideshow (Space pauses, ← / → step, Esc stops)")),
             ShortcutEntry(String(localized: "⌥⇧⌘Return"), String(localized: "Slideshow on the secondary display")),
+            ShortcutEntry("⌃⌥⌘S", String(localized: "Slideshow")),
             ShortcutEntry("⌃⌥⌘C", String(localized: "Contact Sheet")),
             ShortcutEntry("⌃⌥⌘W", String(localized: "Web Gallery")),
         ]),

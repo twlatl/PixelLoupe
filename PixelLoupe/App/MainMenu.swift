@@ -13,6 +13,7 @@ import AppKit
     @objc optional func toggleSecondaryPreview(_ sender: Any?)
     @objc optional func toggleSecondarySlideshow(_ sender: Any?)
     @objc optional func impromptuSlideshow(_ sender: Any?)
+    @objc optional func showSlideshow(_ sender: Any?)
     @objc optional func showContactSheet(_ sender: Any?)
     @objc optional func showWebGallery(_ sender: Any?)
     @objc optional func showPublishingManager(_ sender: Any?)
@@ -501,6 +502,7 @@ enum MainMenu {
         menu.addItem(secondary)
         // ⌘Return, Lightroom's Impromptu Slideshow.
         menu.addItem(item(String(localized: "Impromptu Slideshow"), #selector(PixelLoupeActions.impromptuSlideshow(_:)), "\r"))
+        menu.addItem(item(String(localized: "Slideshow"), #selector(PixelLoupeActions.showSlideshow(_:)), "s", modifiers: [.control, .option, .command]))
         menu.addItem(item(String(localized: "Contact Sheet"), #selector(PixelLoupeActions.showContactSheet(_:)), "c", modifiers: [.control, .option, .command]))
         menu.addItem(item(String(localized: "Web Gallery"), #selector(PixelLoupeActions.showWebGallery(_:)), "w", modifiers: [.control, .option, .command]))
         menu.addItem(item(String(localized: "Publishing Manager…"), #selector(PixelLoupeActions.showPublishingManager(_:)), "p", modifiers: [.control, .option, .command]))

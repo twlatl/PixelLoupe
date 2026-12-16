@@ -27,6 +27,8 @@ final class CatalogWindowController: NSWindowController, NSWindowDelegate, NSToo
     var slideshowController: SlideshowController?
     /// The Secondary Window menu's Slideshow (⌥⇧⌘Return), while it plays on the secondary display.
     var secondarySlideshowController: SlideshowController?
+    /// Window ▸ Slideshow windows that are open.
+    var slideshowWindowControllers: [SlideshowWindowController] = []
     /// Window ▸ Contact Sheet windows that are open (each keeps the photos it opened with).
     var contactSheetControllers: [ContactSheetWindowController] = []
     /// Window ▸ Web Gallery windows that are open (each keeps the photos it opened with).
@@ -173,6 +175,7 @@ final class CatalogWindowController: NSWindowController, NSWindowDelegate, NSToo
         importWindowController?.close()
         slideshowController?.stop()
         secondarySlideshowController?.stop()
+        for controller in slideshowWindowControllers { controller.close() }
         for controller in contactSheetControllers { controller.close() }
         for controller in webGalleryControllers { controller.close() }
         publishingManager?.close()

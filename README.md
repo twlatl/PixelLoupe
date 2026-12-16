@@ -130,6 +130,7 @@ Developer ID, as notarization requires. The disk image is APFS with LZFSE compre
 | `PixelLoupe/Develop/Panel` | Adjust panel and its controls |
 | `PixelLoupe/SuperResolution` | Enhance ▸ Super Resolution: the model, the tiled upscaler and the files it writes |
 | `PixelLoupe/Merge` | Photo Merge: the HDR, panorama and focus stack merges, their sheets, and the Linear DNG writer |
+| `PixelLoupe/Slideshow` | Video slideshows: the window, frame layout and drawing |
 | `PixelLoupe/ContactSheet` | Contact Sheet: its window, page layout, preview and PDF writer |
 | `PixelLoupe/WebGallery` | Web Gallery: its window, HTML pages and stylesheet, preview and folder writer |
 | `PixelLoupe/Windows` | Welcome, About, new-catalog and catalog windows |
@@ -209,6 +210,7 @@ Developer ID, as notarization requires. The disk image is APFS with LZFSE compre
 | `N` | Survey: every selected photo side by side; `N` or `Esc` to leave |
 | `⌘Return` | Impromptu Slideshow of the selected photos (or every photo in the grid) on this display; `Esc` or `⌘Return` stops, `Space` pauses, `←` / `→` step |
 | `⌥⇧⌘Return` | Slideshow on the secondary display while you keep working (again to stop) |
+| `⌃⌥⌘S` | Slideshow: a window that makes a video slideshow of the selected photos, every photo in the grid, or a collection (see [Video slideshows](#video-slideshows)) |
 | `⌃⌥⌘C` | Contact Sheet: a window laying out the selected photos (or every photo in the grid) on pages, saved as a PDF with Generate… (see [Contact sheets](#contact-sheets)) |
 | `⌃⌥⌘W` | Web Gallery: a window laying out the selected photos (or every photo in the grid) as web pages (see [Web galleries](#web-galleries)) |
 
@@ -352,6 +354,41 @@ next over 1 second; the slideshow repeats until you stop it. `Esc` or `⌘Return
 With a second display, Window ▸ Secondary Display ▸ Slideshow (`⌥⇧⌘Return`, also in the toolbar's display menu)
 plays the slideshow on the secondary display while the main window stays in front for you to keep working. Choose it
 again (it's then **Stop Slideshow**) to stop.
+
+## Video slideshows
+
+Window ▸ Slideshow (`⌃⌥⌘S`) opens a window that lays out a slideshow to save as a video. **Photos** starts as the
+current selection (the selected photos when several are selected, otherwise every photo in the grid) and can be changed
+to any collection or smart collection. Videos are left out. In the filmstrip, drag to reorder, press `⌫` to remove, and
+use **Add Photos** to add the main window's selection. `Space` plays and pauses the preview, `←` / `→` step
+between slides, and the buttons beside Play jump to the start or end.
+
+Transitions are **Standard** (Cross Dissolve, Dip to Black, Push, Wipe or a cut) or **Ken Burns**, which zooms and pans
+each photo as it dissolves to the next; with **Pan Toward Faces** it closes in on the faces it finds.
+
+**Export Slideshow** saves an MP4 (H.264 or HEVC), MOV (ProRes 422) or M4V. Offline photos are rendered from their
+Smart Previews; any with neither are listed so you can go on without them.
+
+Under **Audio**, drop or choose a music file (MP3, M4A, WAV, AIFF; not copy-protected songs). It plays with the preview
+and goes into the video, trimmed to the slideshow or looped, with a fade in and out. **Fit Slideshow to Music** shares
+the track's length among the slides, no less than a second each.
+
+Under **Graphic**, drop or choose a PNG or JPEG, such as a logo, to lay over every frame. Like a graphic watermark it
+has an opacity, a size (proportional, fit or fill) and quarter-turn rotation. Drag it in the preview to place it;
+**Reset Position** puts it back.
+
+**Slide Border** puts a white or black border, of the width you set, around every photo, with an optional drop shadow
+on the background. With Ken Burns, the photo and its border move together. With **Tilt Photos** on, Ken Burns also starts each photo slightly tilted and levels it by the end of its time on
+screen.
+
+**Slide Text** is the title, date and caption of each photo, under it until you drag them elsewhere in the preview.
+**Persistent Text** is words you type that show on every slide, along the top until you drag them. Each has its own
+alignment, text background (color and rounded corners) and font (typeface, weight, size and color).
+
+The sidebar sets the background color, the transitions, how long each slide shows, the texts and the video's resolution, aspect
+ratio, frame rate and format. **Fit** shows each photo whole and **Fill** crops
+it to the frame above the text,
+or, with **Text Background** on, fills the whole frame and puts the text on a colored box over it. The settings are remembered; slideshows aren't saved in the catalog.
 
 ## Contact sheets
 
