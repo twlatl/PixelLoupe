@@ -100,6 +100,8 @@ enum ShortcutGuide {
             ShortcutEntry(String(localized: "⌥-scroll"), String(localized: "In the crop tool: size the Grid guide")),
             ShortcutEntry("W", String(localized: "White Balance Selector")),
             ShortcutEntry("J", String(localized: "Show or hide clipping")),
+            ShortcutEntry("⇧H", String(localized: "Edit in HDR, or stop")),
+            ShortcutEntry(String(localized: "⌥-click (held)"), String(localized: "On the histogram: show only what’s clipped, shadows on the left and highlights on the right")),
             ShortcutEntry("Y / ⌥Y / ⇧Y", String(localized: "Before/After left-right / top-bottom / Split Screen")),
             ShortcutEntry("\\", String(localized: "Before Only (again to show the edited photo)")),
             ShortcutEntry("`", String(localized: "Show or hide the loupe")),

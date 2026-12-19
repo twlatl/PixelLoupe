@@ -58,6 +58,7 @@ nonisolated enum LightroomDevelopMapper {
             mapLegacyTone(input, to: &adjustments)
             differences.append(olderProcess)
         }
+        mapHDR(input, to: &adjustments)
         differences += mapWhiteBalance(input, to: &adjustments)
         differences += mapCurves(input, to: &adjustments)
         mapColor(input, to: &adjustments)
@@ -143,6 +144,22 @@ nonisolated enum LightroomDevelopMapper {
         if let dehaze = value("Dehaze") { adjustments.presence.dehaze = LightroomScales.percent(dehaze) }
         if let vibrance = value("Vibrance") { adjustments.presence.vibrance = LightroomScales.percent(vibrance) }
         if let saturation = value("Saturation") { adjustments.presence.saturation = LightroomScales.percent(saturation) }
+    }
+
+    // MARK: - HDR
+
+    /// Edit in HDR, HDR Limit and the SDR Rendition Settings (RAW-350). Lightroom calls Highlight Saturation `SDRBlend`.
+    private static func mapHDR(_ input: Input, to adjustments: inout PhotoAdjustments) {
+        let settings = input.settings
+        func value(_ key: String) -> Double? { settings[key].flatMap(number) }
+        if (value("HDREditMode") ?? 0) != 0 || settings["HDREditMode"]?.bool == true { adjustments.hdr.isEnabled = true }
+        if let limit = value("HDRMaxValue") { adjustments.hdr.limit = limit.clamped(to: 0...HDRTone.ceilingStops) }
+        func percent(_ key: String) -> Double { LightroomScales.percent(value(key) ?? 0) }
+        adjustments.hdr.sdr = PhotoAdjustments.SDRRendition(
+            brightness: percent("SDRBrightness"), contrast: percent("SDRContrast"), clarity: percent("SDRClarity"),
+            highlights: percent("SDRHighlights"), shadows: percent("SDRShadows"), whites: percent("SDRWhites"),
+            highlightSaturation: percent("SDRBlend")
+        )
     }
 
     // MARK: - Color mixer, color grading, black & white

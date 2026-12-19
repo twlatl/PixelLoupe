@@ -76,6 +76,7 @@ final class AppSettings {
     private static let confirmQuitKey = "ConfirmQuit"
     private static let importOnCardKey = "OpenImportOnCardInsert"
     private static let addFromCardsKey = "AllowAddFromCards"
+    nonisolated private static let hdrByDefaultKey = "EditHDRPhotosInHDR"
     /// The system's per-app accent override; -1 is Graphite. macOS reads it when the app launches.
     private static let systemAccentKey = "AppleAccentColor"
 
@@ -204,7 +205,17 @@ final class AppSettings {
         }
     }
 
+    /// Settings ▸ General ▸ Enable HDR editing by default for HDR photos, as Lightroom has it: HDR photos added from now
+    /// on start with HDR on (RAW-350). Off by default. Readable from any thread.
+    nonisolated static var startsHDRPhotosInHDR: Bool { Defaults.store.bool(forKey: hdrByDefaultKey) }
+
+    /// The setting for Settings ▸ General's toggle, stored so SwiftUI sees it change.
+    var editsHDRPhotosInHDR: Bool {
+        didSet { Defaults.store.set(editsHDRPhotosInHDR, forKey: Self.hdrByDefaultKey) }
+    }
+
     private init() {
+        editsHDRPhotosInHDR = Self.startsHDRPhotosInHDR
         confirmsQuit = Defaults.store.object(forKey: Self.confirmQuitKey) as? Bool ?? true
         treatJPEGsAsSeparate = Self.treatsJPEGsAsSeparate
         opensImportOnCardInsert = Defaults.store.bool(forKey: Self.importOnCardKey)

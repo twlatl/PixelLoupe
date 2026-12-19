@@ -80,12 +80,13 @@ nonisolated struct ExportSettings: Codable, Equatable, Sendable {
     // MARK: File Settings
 
     enum Format: String, Codable, Sendable, CaseIterable {
-        case jpeg, heic, jxl, webp, tiff, png, psd, original
+        case jpeg, heic, avif, jxl, webp, tiff, png, psd, original
 
         var title: String {
             switch self {
             case .jpeg: String(localized: "JPEG")
             case .heic: String(localized: "HEIC")
+            case .avif: String(localized: "AVIF")
             case .jxl: String(localized: "JPEG XL")
             case .webp: String(localized: "WebP")
             case .tiff: String(localized: "TIFF")
@@ -99,6 +100,7 @@ nonisolated struct ExportSettings: Codable, Equatable, Sendable {
             switch self {
             case .jpeg: "jpg"
             case .heic: "heic"
+            case .avif: "avif"
             case .jxl: "jxl"
             case .webp: "webp"
             case .tiff: "tif"
@@ -108,10 +110,48 @@ nonisolated struct ExportSettings: Codable, Equatable, Sendable {
             }
         }
 
-        var isLossy: Bool { self == .jpeg || self == .heic || self == .jxl || self == .webp }
+        var isLossy: Bool { self == .jpeg || self == .heic || self == .avif || self == .jxl || self == .webp }
         /// JPEG XL and WebP have a lossless mode of their own.
         var hasLossless: Bool { self == .jxl || self == .webp }
         var hasBitDepth: Bool { self == .tiff || self == .png || self == .psd }
+        /// Whether the format holds HDR: a JPEG as an SDR photo with a gain map, the others as HDR pixels.
+        var supportsHDR: Bool { self != .webp && self != .original }
+    }
+
+    /// The color spaces of HDR files (RAW-350), as Lightroom offers them: these primaries with the PQ transfer function,
+    /// which records how bright the highlights are.
+    enum HDRColorSpace: String, Codable, Sendable, CaseIterable {
+        case sRGB, p3, rec2020
+
+        var title: String {
+            switch self {
+            case .sRGB: String(localized: "HDR sRGB (Rec. 709)")
+            case .p3: String(localized: "HDR P3")
+            case .rec2020: String(localized: "HDR Rec. 2020")
+            }
+        }
+
+        var cgColorSpace: CGColorSpace {
+            let name = switch self {
+            case .sRGB: CGColorSpace.itur_709_PQ
+            case .p3: CGColorSpace.displayP3_PQ
+            case .rec2020: CGColorSpace.itur_2100_PQ
+            }
+            return CGColorSpace(name: name)!
+        }
+
+        /// The brightest PQ goes, in stops above SDR white (10,000 nits over the 203 of Rec. 2408's white).
+        static let maximumStops = log2(10_000 / 203.0)
+
+        /// The same primaries in SDR, for the SDR photo of a JPEG with a gain map.
+        var standardColorSpace: CGColorSpace {
+            let name = switch self {
+            case .sRGB: CGColorSpace.sRGB
+            case .p3: CGColorSpace.displayP3
+            case .rec2020: CGColorSpace.itur_2020_sRGBGamma
+            }
+            return CGColorSpace(name: name)!
+        }
     }
 
     enum ColorSpace: String, Codable, Sendable, CaseIterable {
@@ -167,6 +207,10 @@ nonisolated struct ExportSettings: Codable, Equatable, Sendable {
     /// Kilobytes.
     var fileSizeLimit = 500
     var colorSpace = ColorSpace.sRGB
+    /// HDR Output: photos edited in HDR are written in HDR, in ``hdrColorSpace``. Others, and formats without HDR, are
+    /// written as they are without it.
+    var outputsHDR = false
+    var hdrColorSpace = HDRColorSpace.p3
     /// 8 or 16, for TIFF, PNG and PSD.
     var bitDepth = 8
     var tiffCompression = TIFFCompression.none
@@ -378,6 +422,7 @@ nonisolated struct ExportSettings: Codable, Equatable, Sendable {
         read(.format, &format); read(.quality, &quality); read(.isLossless, &isLossless); read(.limitsFileSize, &limitsFileSize)
         read(.fileSizeLimit, &fileSizeLimit); read(.colorSpace, &colorSpace); read(.bitDepth, &bitDepth)
         read(.tiffCompression, &tiffCompression)
+        read(.outputsHDR, &outputsHDR); read(.hdrColorSpace, &hdrColorSpace)
         read(.resizes, &resizes); read(.resizeMode, &resizeMode); read(.width, &width); read(.height, &height)
         read(.edge, &edge); read(.megapixels, &megapixels); read(.percentage, &percentage)
         read(.sizeUnit, &sizeUnit); read(.doesNotEnlarge, &doesNotEnlarge); read(.resolution, &resolution)
@@ -393,6 +438,11 @@ nonisolated struct ExportSettings: Codable, Equatable, Sendable {
     }
 
     // MARK: - Derived values
+
+    /// Whether a photo with `adjustments` is written in HDR.
+    func writesHDR(_ adjustments: PhotoAdjustments) -> Bool {
+        outputsHDR && format.supportsHDR && adjustments.hdr.isEnabled
+    }
 
     /// Pixels per inch.
     var pixelsPerInch: Double {

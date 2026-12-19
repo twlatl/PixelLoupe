@@ -680,6 +680,7 @@ final class ImportService {
                 case .some(let stars) where stars > 0: photo.rating = Int16(min(stars, 5))
                 default: break
                 }
+                if item.metadata.isHDR, AppSettings.startsHDRPhotosInHDR { photo.adjustments.hdr.isEnabled = true }
                 extras.metadata?.apply(to: photo)
                 for keyword in item.metadata.keywords + extras.keywords {
                     let tag = tags[keyword.lowercased()] ?? Tag.findOrCreate(named: keyword, in: context)

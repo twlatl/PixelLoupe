@@ -54,6 +54,8 @@ nonisolated struct DevelopPreset: Identifiable, Equatable, Sendable {
         var cameraModel: String?
         /// From a monochrome camera (Leica's Monochrom, Pentax's K-3 III Monochrome): no color to work with.
         var isMonochrome = false
+        /// It's being edited in HDR.
+        var isHDR = false
 
         init(cameraModel: String?, isMonochrome: Bool? = nil) {
             self.cameraModel = cameraModel
@@ -79,7 +81,7 @@ nonisolated struct DevelopPreset: Identifiable, Equatable, Sendable {
 
     /// What the preset declares it suits (`crs:CameraModelRestriction`, `SupportsColor`,
     /// `SupportsMonochrome`, `SupportsNormalDynamicRange`) against the photo, and whether the profile
-    /// it names is available. PixelLoupe edits in standard dynamic range, so HDR-only presets don't suit.
+    /// it names is available. HDR-only presets suit photos being edited in HDR.
     func compatibility(with photo: Photo, profiles: AdobeProfileLibrary = .shared) -> Compatibility {
         if let camera = settings["CameraModelRestriction"]?.string, !camera.isEmpty,
            !AdobeProfile.isCamera(camera, photo.cameraModel) {
@@ -87,7 +89,7 @@ nonisolated struct DevelopPreset: Identifiable, Equatable, Sendable {
         }
         if photo.isMonochrome, settings["SupportsMonochrome"]?.bool == false { return .incompatible(String(localized: "Not for monochrome cameras.")) }
         if !photo.isMonochrome, settings["SupportsColor"]?.bool == false { return .incompatible(String(localized: "Only for monochrome cameras.")) }
-        if settings["SupportsNormalDynamicRange"]?.bool == false { return .incompatible(String(localized: "Only for HDR editing.")) }
+        if settings["SupportsNormalDynamicRange"]?.bool == false, !photo.isHDR { return .incompatible(String(localized: "Only for HDR editing.")) }
         let look = settings["Look"]?.table.flatMap { $0["Name"]?.string?.isEmpty == false ? $0 : nil }
         if let name = look?["Name"]?.string ?? settings["CameraProfile"]?.string {
             // Adobe's standard looks have PixelLoupe stand-ins; any other profile has to be imported.
@@ -132,6 +134,7 @@ nonisolated struct DevelopPreset: Identifiable, Equatable, Sendable {
             result.portraitLighting = portraitLighting
         }
         if let rimLight = RimLightPreset.rimLight(settings[RimLightPreset.key]?.string) { result.rimLight = rimLight }
+        if let curves = HDRCurvesPreset.curves(settings[HDRCurvesPreset.key]?.string) { result.curves = curves }
         if let denoise = DenoisePreset.denoise(settings[DenoisePreset.key]?.string) { result.denoise = denoise }
         if let blemishRemoval = BlemishRemovalPreset.applied(settings[BlemishRemovalPreset.key]?.string, to: result.blemishRemoval) {
             result.blemishRemoval = blemishRemoval
@@ -253,6 +256,19 @@ nonisolated enum PresetMerge {
              "ParametricShadowSplit", "ParametricMidtoneSplit", "ParametricHighlightSplit"], "curve-parametric") {
             $1.curves.parametric = $0.curves.parametric
         }
+
+        add(["HDREditMode"], "hdr") {
+            $1.hdr.isEnabled = $0.hdr.isEnabled
+            $1.hdr.limit = $0.hdr.limit
+        }
+        add(["HDRMaxValue"], "hdr-limit") { $1.hdr.limit = $0.hdr.limit }
+        add(["SDRBrightness"], "sdr-brightness") { $1.hdr.sdr.brightness = $0.hdr.sdr.brightness }
+        add(["SDRContrast"], "sdr-contrast") { $1.hdr.sdr.contrast = $0.hdr.sdr.contrast }
+        add(["SDRClarity"], "sdr-clarity") { $1.hdr.sdr.clarity = $0.hdr.sdr.clarity }
+        add(["SDRHighlights"], "sdr-highlights") { $1.hdr.sdr.highlights = $0.hdr.sdr.highlights }
+        add(["SDRShadows"], "sdr-shadows") { $1.hdr.sdr.shadows = $0.hdr.sdr.shadows }
+        add(["SDRWhites"], "sdr-whites") { $1.hdr.sdr.whites = $0.hdr.sdr.whites }
+        add(["SDRBlend"], "sdr-highlight-saturation") { $1.hdr.sdr.highlightSaturation = $0.hdr.sdr.highlightSaturation }
 
         // Detail. Sharpening is one setting in Lightroom's presets (they hold all four sliders).
         add(["Sharpness", "SharpenRadius", "SharpenDetail", "SharpenEdgeMasking"], "sharpen") { $1.sharpen = $0.sharpen }

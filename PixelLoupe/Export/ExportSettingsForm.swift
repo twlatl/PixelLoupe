@@ -78,6 +78,9 @@ final class ExportSettingsForm: NSObject, NSTextFieldDelegate {
     let limitSizeCheckbox = NSButton(checkboxWithTitle: String(localized: "Limit File Size To:"), target: nil, action: nil)
     let sizeLimitField = NSTextField()
     let colorSpacePopUp = NSPopUpButton()
+    let hdrCheckbox = NSButton(checkboxWithTitle: String(localized: "HDR Output"), target: nil, action: nil)
+    /// Whether the Color Space menu lists the HDR color spaces.
+    private var listsHDRColorSpaces = false
     let bitDepthPopUp = NSPopUpButton()
     let compressionPopUp = NSPopUpButton()
 
@@ -170,8 +173,14 @@ final class ExportSettingsForm: NSObject, NSTextFieldDelegate {
             settings.isLossless = losslessCheckbox.state == .on
             settings.limitsFileSize = limitSizeCheckbox.state == .on
             settings.fileSizeLimit = max(10, sizeLimitField.integerValue)
-            settings.colorSpace = ExportSettings.ColorSpace.allCases[max(0, colorSpacePopUp.indexOfSelectedItem)]
-            settings.bitDepth = bitDepthPopUp.indexOfSelectedItem == 1 ? 16 : 8
+            if listsHDRColorSpaces {
+                settings.hdrColorSpace = ExportSettings.HDRColorSpace.allCases[max(0, colorSpacePopUp.indexOfSelectedItem)]
+            } else {
+                settings.colorSpace = ExportSettings.ColorSpace.allCases[max(0, colorSpacePopUp.indexOfSelectedItem)]
+            }
+            settings.outputsHDR = hdrCheckbox.state == .on
+            // While HDR's 16 bits are shown, SDR's choice is kept for when it's off again.
+            if !listsHDRColorSpaces { settings.bitDepth = bitDepthPopUp.indexOfSelectedItem == 1 ? 16 : 8 }
             settings.tiffCompression = ExportSettings.TIFFCompression.allCases[max(0, compressionPopUp.indexOfSelectedItem)]
 
             settings.resizes = resizeCheckbox.state == .on
@@ -324,10 +333,20 @@ final class ExportSettingsForm: NSObject, NSTextFieldDelegate {
         limitSizeCheckbox.isEnabled = format == .jpeg
         setText(sizeLimitField, String(settings.fileSizeLimit))
         sizeLimitField.isEnabled = format == .jpeg && settings.limitsFileSize
-        colorSpacePopUp.selectItem(at: ExportSettings.ColorSpace.allCases.firstIndex(of: settings.colorSpace) ?? 0)
+        let hdr = settings.outputsHDR && format.supportsHDR
+        hdrCheckbox.state = settings.outputsHDR ? .on : .off
+        hdrCheckbox.isEnabled = format.supportsHDR
+        if hdr != listsHDRColorSpaces {
+            listsHDRColorSpaces = hdr
+            colorSpacePopUp.removeAllItems()
+            colorSpacePopUp.addItems(withTitles: hdr ? ExportSettings.HDRColorSpace.allCases.map(\.title) : ExportSettings.ColorSpace.allCases.map(\.title))
+        }
+        colorSpacePopUp.selectItem(at: hdr ? ExportSettings.HDRColorSpace.allCases.firstIndex(of: settings.hdrColorSpace) ?? 0
+            : ExportSettings.ColorSpace.allCases.firstIndex(of: settings.colorSpace) ?? 0)
         colorSpacePopUp.isEnabled = rendered
-        bitDepthPopUp.selectItem(at: settings.bitDepth == 16 ? 1 : 0)
-        bitDepthPopUp.isEnabled = format.hasBitDepth
+        // HDR pixels are always 16 bits in these formats.
+        bitDepthPopUp.selectItem(at: settings.bitDepth == 16 || (hdr && format.hasBitDepth) ? 1 : 0)
+        bitDepthPopUp.isEnabled = format.hasBitDepth && !hdr
         compressionPopUp.selectItem(at: ExportSettings.TIFFCompression.allCases.firstIndex(of: settings.tiffCompression) ?? 0)
         compressionPopUp.isEnabled = format == .tiff
 
@@ -512,9 +531,13 @@ final class ExportSettingsForm: NSObject, NSTextFieldDelegate {
         losslessCheckbox.setAccessibilityIdentifier("exportLossless")
         control(limitSizeCheckbox)
         field(sizeLimitField, width: 70)
+        control(hdrCheckbox)
+        hdrCheckbox.toolTip = String(localized: "Write photos edited in HDR with their highlights above SDR white. JPEGs get a gain map, so they look right everywhere. Other photos are exported in SDR.")
+        hdrCheckbox.setAccessibilityIdentifier("exportHDR")
         return grid([
             [label(String(localized: "Image Format:")), formatPopUp],
             [label(String(localized: "Quality:")), row(qualityRow, limitSizeCheckbox, sizeLimitField, label(String(localized: "K")))],
+            [NSGridCell.emptyContentView, hdrCheckbox],
             [label(String(localized: "Color Space:")), row(colorSpacePopUp, label(String(localized: "Bit Depth:")), bitDepthPopUp)],
             [label(String(localized: "Compression:")), row(compressionPopUp, losslessCheckbox)],
         ])

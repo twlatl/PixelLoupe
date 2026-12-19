@@ -19,6 +19,40 @@ struct DevelopSidebarTests {
         #expect(sidebar.subviews.filter { !$0.isHidden }.count == 5, "the histogram, icons, dot, line and the Adjust panel")
     }
 
+    /// The histogram has a header like the Adjust panel's sections, which closes it and gives its room to the panels.
+    @Test func theHistogramCloses() throws {
+        let directory = try TemporaryDirectory()
+        let key = "AdjustSectionExpanded.Histogram / Vectorscope"
+        let saved = Defaults.store.object(forKey: key)
+        defer { Defaults.store.set(saved, forKey: key) }
+        Defaults.store.removeObject(forKey: key)
+        let store = try CatalogStore.inMemory(info: Fixtures.referencedInfo, packageURL: directory.url)
+        let controller = CatalogWindowController(store: store)
+        defer { controller.close() }
+        controller.showWindow(nil)
+        controller.state.mode = .develop
+        let window = try #require(controller.window)
+        window.setFrame(NSRect(x: 0, y: 0, width: 1400, height: 900), display: true)
+        window.layoutIfNeeded()
+        let sidebar = try #require(controller.rootViewController.main.develop.sidebarView)
+        let section = try #require(sidebar.descendants.compactMap { $0 as? AdjustmentSectionView }.first { $0.title == "Histogram / Vectorscope" })
+        let histogram = try #require(sidebar.descendants.first { $0.accessibilityIdentifier() == "histogram" })
+        let panel = try #require(sidebar.descendants.first { $0.accessibilityIdentifier() == "adjustPanel" })
+        #expect(section.isExpanded && !histogram.isHiddenOrHasHiddenAncestor)
+        #expect(abs(histogram.frame.width - section.frame.width) < 1, "as wide as the sidebar, as before")
+        let open = panel.frame.height, openHeight = section.frame.height
+
+        let title = try #require(section.descendants.first { $0.accessibilityIdentifier() == "adjustSectionTitle.Histogram / Vectorscope" } as? NSButton)
+        title.performClick(nil)
+        window.layoutIfNeeded()
+        #expect(!section.isExpanded && histogram.isHiddenOrHasHiddenAncestor)
+        #expect(section.frame.height < 50)
+        #expect(abs((panel.frame.height - open) - (openHeight - section.frame.height)) < 1.5, "its room goes to the panel")
+        title.performClick(nil)
+        window.layoutIfNeeded()
+        #expect(!histogram.isHiddenOrHasHiddenAncestor && abs(panel.frame.height - open) < 1.5)
+    }
+
     @Test func toolIconsSitAboveTheActiveDot() throws {
         let directory = try TemporaryDirectory()
         let store = try CatalogStore.inMemory(info: Fixtures.referencedInfo, packageURL: directory.url)
@@ -92,7 +126,8 @@ struct DevelopSidebarTests {
 
     /// RAW-324: on a short screen (a 768pt display, like CI's), the vectorscope shrinks so the tool's panel keeps
     /// room to work in, and the window keeps its size.
-    @Test func vectorscopeGivesWayOnAShortScreen() throws {
+    /// CI's window comes to about 677, under its menu bar and Dock, with the sidebar 384 wide.
+    @Test(arguments: [740.0, 680]) func vectorscopeGivesWayOnAShortScreen(height: CGFloat) throws {
         let directory = try TemporaryDirectory()
         let store = try CatalogStore.inMemory(info: Fixtures.referencedInfo, packageURL: directory.url)
         let controller = CatalogWindowController(store: store)
@@ -100,7 +135,7 @@ struct DevelopSidebarTests {
         controller.showWindow(nil)
         controller.state.mode = .develop
         let window = try #require(controller.window)
-        window.setFrame(NSRect(x: 0, y: 0, width: 1200, height: 740), display: true)
+        window.setFrame(NSRect(x: 0, y: 0, width: 1200, height: height), display: true)
         window.layoutIfNeeded()
         let adjustPanel = try #require(window.contentView!.descendants.first { $0.accessibilityIdentifier() == "adjustPanel" })
         let histogram = try #require(window.contentView!.descendants.first { $0.accessibilityIdentifier() == "histogram" })
@@ -108,7 +143,7 @@ struct DevelopSidebarTests {
         // Too short for both at full size: the scope drops to its smallest and the panel gets the rest.
         #expect(abs(vectorscope.frame.height - 120) < 0.5, "the scope gave way: \(vectorscope.frame)")
         #expect(adjustPanel.frame.height > 100, "the panel has room: \(adjustPanel.frame)")
-        #expect(window.frame.height <= 740.5, "the window didn't grow to fit: \(window.frame)")
+        #expect(window.frame.height <= height + 0.5, "the window didn't grow to fit: \(window.frame)")
     }
 
     /// RAW-260: Profile is the Adjust panel's first section, Presets its second and Lens Corrections its last, the

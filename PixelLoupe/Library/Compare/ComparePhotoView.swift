@@ -62,6 +62,7 @@ final class ComparePhotoView: NSView {
         for layer in [baseLayer, detailLayer] {
             layer.contentsGravity = .resize
             layer.minificationFilter = .trilinear
+            layer.preferredDynamicRange = .high
             layer.actions = ["contents": NSNull(), "bounds": NSNull(), "position": NSNull(), "hidden": NSNull()]
             imageArea.layer?.addSublayer(layer)
         }
@@ -452,22 +453,19 @@ nonisolated final class CompareSource: @unchecked Sendable {
     func render(
         adjustments: PhotoAdjustments, region: CGRect?, renderScale: Double?, maxPixels: CGFloat?
     ) async -> PhotoRenderer.Rendered? {
-        guard let colorSpace = CGColorSpace(name: CGColorSpace.displayP3) else { return nil }
+        let isHDR = adjustments.hdr.isEnabled
         if let region, let renderScale {
             let scale = CGFloat(renderScale)
-            let image = source.image(with: adjustments, scale: scale)
+            let image = source.image(with: adjustments, scale: scale, dynamicRange: .high)
             let crop = CGRect(
                 x: region.minX * scale, y: region.minY * scale,
                 width: region.width * scale, height: region.height * scale
             ).integral.intersection(image.extent)
-            guard !crop.isEmpty,
-                  let cgImage = LargeStack.run({ PhotoRenderer.context.createCGImage(image, from: crop, format: .RGBA8, colorSpace: colorSpace) })
-            else { return nil }
+            guard !crop.isEmpty, let cgImage = PhotoRenderer.screenImage(image, from: crop, isHDR: isHDR) else { return nil }
             return PhotoRenderer.Rendered(image: cgImage)
         }
-        let image = source.image(with: adjustments, scale: source.scale(toFit: maxPixels ?? 1024, adjustments: adjustments))
-        guard let cgImage = LargeStack.run({ PhotoRenderer.context.createCGImage(image, from: image.extent, format: .RGBA8, colorSpace: colorSpace) })
-        else { return nil }
+        let image = source.image(with: adjustments, scale: source.scale(toFit: maxPixels ?? 1024, adjustments: adjustments), dynamicRange: .high)
+        guard let cgImage = PhotoRenderer.screenImage(image, from: image.extent, isHDR: isHDR) else { return nil }
         return PhotoRenderer.Rendered(image: cgImage)
     }
 }

@@ -7,10 +7,10 @@ import CoreImage.CIFilterBuiltins
 /// pipeline. Radii are fractions of the image's long edge, so a preview matches the full-size render.
 /// Dehaze works from a small copy of the photo: the haze estimate is smooth anyway.
 nonisolated enum PresenceRenderer {
-    static func apply(_ presence: PhotoAdjustments.Presence, to image: CIImage, longEdge: CGFloat) -> CIImage {
+    static func apply(_ presence: PhotoAdjustments.Presence, to image: CIImage, longEdge: CGFloat, isHDR: Bool = false) -> CIImage {
         guard presence.hasSpatialEffect else { return image }
         var result = image
-        if presence.dehaze != 0 { result = dehaze(result, amount: presence.dehaze) }
+        if presence.dehaze != 0 { result = dehaze(result, amount: presence.dehaze, isHDR: isHDR) }
         if presence.clarity != 0 { result = localContrast(result, amount: presence.clarity, radius: longEdge * 0.015, strength: 0.9) }
         if presence.texture != 0 { result = localContrast(result, amount: presence.texture, radius: max(1.5, longEdge * 0.003), strength: 1.2) }
         return result.cropped(to: image.extent)
@@ -43,7 +43,7 @@ nonisolated enum PresenceRenderer {
 
     /// Positive removes haze: estimates the veil from the darkest channel of each neighborhood (haze
     /// lifts the dark channel) and divides it out, `(I − V) / (1 − V)`. Negative lays a flat gray veil over the photo.
-    static func dehaze(_ image: CIImage, amount: Double) -> CIImage {
+    static func dehaze(_ image: CIImage, amount: Double, isHDR: Bool = false) -> CIImage {
         if amount < 0 {
             let veil = CIImage(color: CIColor(red: 0.78, green: 0.8, blue: 0.82)).cropped(to: image.extent)
             return mix(image, veil, amount: min(1, -amount * 0.5))
@@ -74,6 +74,8 @@ nonisolated enum PresenceRenderer {
                 "inputBVector": CIVector(x: 0.85 * amount, y: 0, z: 0, w: 0),
                 "inputAVector": CIVector(x: 0, y: 0, z: 0, w: 1),
             ])
+        // The blend modes below clip at SDR white.
+        if isHDR { return HDRRenderer.dehaze(image, veil: veil).cropped(to: extent) }
         let numerator = veil.applyingFilter("CISubtractBlendMode", parameters: [kCIInputBackgroundImageKey: image])
         // Subtract blend computes background − source: I − V.
         let denominator = veil.applyingFilter("CIColorMatrix", parameters: [

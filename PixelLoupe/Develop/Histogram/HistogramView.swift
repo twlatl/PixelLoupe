@@ -6,7 +6,8 @@ import AppKit
 ///
 /// Dragging across the histogram adjusts the zone under the pointer (Black Point, Shadows,
 /// Exposure, Highlights, White Point); hovering names the zone and its value in place of the
-/// shooting settings, as the pointer over the photo shows the color under it.
+/// shooting settings, as the pointer over the photo shows the color under it. Holding Option while pressing shows
+/// only what's clipped, shadows or highlights by the zone, until the mouse button is let go, as in Lightroom.
 ///
 /// In Develop, right-clicking offers what to show (``HistogramSettings``), like Lightroom Classic's.
 final class HistogramView: NSView {
@@ -18,6 +19,15 @@ final class HistogramView: NSView {
     var histogram: Histogram? {
         didSet {
             guard histogram != oldValue else { return }
+            plot.needsDisplay = true
+            updateClipIndicators()
+        }
+    }
+
+    /// How many stops above SDR white the display shows now: past it, an HDR histogram is shaded.
+    var displayHeadroom = 0.0 {
+        didSet {
+            guard displayHeadroom != oldValue else { return }
             plot.needsDisplay = true
             updateClipIndicators()
         }
@@ -39,7 +49,10 @@ final class HistogramView: NSView {
     /// Whether there's a photo to adjust; dragging does nothing otherwise.
     var isEditingEnabled = false {
         didSet {
-            if !isEditingEnabled { hoveredZone = nil }
+            if !isEditingEnabled {
+                hoveredZone = nil
+                clippingZone = nil
+            }
             plot.needsDisplay = true
         }
     }
@@ -80,6 +93,13 @@ final class HistogramView: NSView {
     var onChange: (_ adjustments: PhotoAdjustments, _ isFinal: Bool, _ actionName: String) -> Void = { _, _, _ in }
     /// The clipping overlays to show on the preview changed (toggled, or previewed while hovering).
     var onClippingDisplayChange: (_ shadows: Bool, _ highlights: Bool) -> Void = { _, _ in }
+
+    /// Option-clicking a zone: the preview should show only what's clipped at its end, or the photo again (nil).
+    var onClippingZoneChange: (HistogramZone?) -> Void = { _ in }
+    /// The zone being Option-clicked.
+    private(set) var clippingZone: HistogramZone? {
+        didSet { if clippingZone != oldValue { onClippingZoneChange(clippingZone) } }
+    }
 
     /// Clipping overlays switched on (click a triangle, or J for both).
     var showsShadowClipping = false {
@@ -371,7 +391,8 @@ final class HistogramView: NSView {
 
     private func updateClipIndicators() {
         shadowButton.clipped = histogram?.clippedChannels(atBlack: true) ?? []
-        highlightButton.clipped = histogram?.clippedChannels(atBlack: false) ?? []
+        highlightButton.clipped = histogram?.clippedChannels(atBlack: false, headroom: displayHeadroom) ?? []
+        setAccessibilityLabel(histogram?.isHDR == true ? String(localized: "HDR histogram") : String(localized: "Histogram"))
     }
 
     @objc private func toggleClipping(_ sender: ClippingButton) {
@@ -396,7 +417,7 @@ final class HistogramView: NSView {
     private func zone(at event: NSEvent) -> HistogramZone? {
         let point = plot.convert(event.locationInWindow, from: nil)
         guard isEditingEnabled, !plotArea.isHidden, plot.bounds.contains(point), plot.bounds.width > 0 else { return nil }
-        return HistogramZone.at(fraction: Double(point.x / plot.bounds.width))
+        return HistogramZone.at(fraction: Double(point.x / plot.bounds.width), isHDR: histogram?.isHDR == true)
     }
 
     override func updateTrackingAreas() {
@@ -426,12 +447,18 @@ final class HistogramView: NSView {
         guard let zone = zone(at: event) else { return }
         drag = (zone, convert(event.locationInWindow, from: nil).x, adjustments(), false)
         hoveredZone = zone
+        if event.modifierFlags.contains(.option) { clippingZone = zone }
         NSCursor.resizeLeftRight.set()
     }
 
+    /// How far an Option-click may move before it's a drag, so looking at the clipping doesn't adjust the zone.
+    private static let optionClickSlop: CGFloat = 3
+
     override func mouseDragged(with event: NSEvent) {
         guard var drag, plot.bounds.width > 0 else { return }
-        let distance = (convert(event.locationInWindow, from: nil).x - drag.startX) / plot.bounds.width
+        let moved = convert(event.locationInWindow, from: nil).x - drag.startX
+        if clippingZone != nil, !drag.moved, abs(moved) <= Self.optionClickSlop { return }
+        let distance = moved / plot.bounds.width
         drag.moved = true
         self.drag = drag
         onChange(drag.zone.applying(Double(distance), to: drag.start), false, drag.zone.actionName)
@@ -439,6 +466,7 @@ final class HistogramView: NSView {
     }
 
     override func mouseUp(with event: NSEvent) {
+        clippingZone = nil
         guard let drag else { return }
         self.drag = nil
         if drag.moved, plot.bounds.width > 0 {
@@ -471,11 +499,13 @@ private final class HistogramPlotView: NSView {
 
         if let zone = highlightedZone {
             NSColor.labelColor.withAlphaComponent(0.08).setFill()
-            NSRect(x: bounds.width * zone.range.lowerBound, y: 0,
-                   width: bounds.width * (zone.range.upperBound - zone.range.lowerBound), height: bounds.height).fill()
+            let range = zone.range(isHDR: source?.plotHistogram?.isHDR == true)
+            NSRect(x: bounds.width * range.lowerBound, y: 0,
+                   width: bounds.width * (range.upperBound - range.lowerBound), height: bounds.height).fill()
         }
 
         guard let histogram = source?.plotHistogram, let context = NSGraphicsContext.current?.cgContext else { return }
+        defer { if let stops = histogram.hdrStops { HDRScale.draw(in: bounds, range: stops, headroom: source?.displayHeadroom ?? 0, labels: true) } }
         let heights = Histogram.normalizedHeights(histogram.channels)
         let scale = window?.backingScaleFactor ?? 2
         let columns = max(1, Int(bounds.width * scale))

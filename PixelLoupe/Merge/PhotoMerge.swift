@@ -139,10 +139,12 @@ nonisolated enum HDRMergeRunner {
         try? ThumbnailStore.generateThumbnail(from: destination, to: ThumbnailStore.url(for: id, in: thumbnailDirectory))
         let fileSize = (try? destination.resourceValues(forKeys: [.fileSizeKey]).fileSize).map(Int64.init) ?? 0
         progress(1)
+        var adjustments = PhotoAdjustments()
+        adjustments.hdr.isEnabled = AppSettings.startsHDRPhotosInHDR
         return PhotoMergeOutput(
             id: id, url: destination, referenceURL: merger.reference.url,
             stackOrder: merger.frames.map(\.source.url),
-            pixelWidth: result.image.width, pixelHeight: result.image.height, fileSize: fileSize
+            pixelWidth: result.image.width, pixelHeight: result.image.height, fileSize: fileSize, adjustments: adjustments
         )
     }
 }
@@ -166,7 +168,8 @@ nonisolated enum PanoramaMergeRunner {
         sources: [PhotoMergeSource], brackets: [[PhotoMergeSource]]? = nil, options: PanoramaMergeOptions,
         destination: URL, thumbnailDirectory: URL, progress: @escaping @Sendable (Double) -> Void = { _ in }
     ) async throws -> Result {
-        let result: PanoramaMergeResult, adjustments: PhotoAdjustments, metadata: DNGMetadata
+        var adjustments: PhotoAdjustments
+        let result: PanoramaMergeResult, metadata: DNGMetadata
         let mergedCount: Int, referenceURL: URL
         do {
             let merger = try brackets.map { try PanoramaMerger(brackets: $0) } ?? PanoramaMerger(sources: sources)
@@ -194,6 +197,8 @@ nonisolated enum PanoramaMergeRunner {
         let taken = sources.enumerated().sorted { a, b in
             (a.element.captureDate ?? .distantFuture, a.offset) < (b.element.captureDate ?? .distantFuture, b.offset)
         }
+        // An HDR panorama.
+        if brackets != nil, AppSettings.startsHDRPhotosInHDR { adjustments.hdr.isEnabled = true }
         let output = PhotoMergeOutput(
             id: id, url: destination, referenceURL: referenceURL, stackOrder: taken.map(\.element.url),
             pixelWidth: result.image.width, pixelHeight: result.image.height, fileSize: fileSize, adjustments: adjustments
