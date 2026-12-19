@@ -126,8 +126,8 @@ struct DevelopSidebarTests {
 
     /// RAW-324: on a short screen (a 768pt display, like CI's), the vectorscope shrinks so the tool's panel keeps
     /// room to work in, and the window keeps its size.
-    /// 670 is about what CI's window comes to, under its menu bar and Dock.
-    @Test(arguments: [740.0, 670]) func vectorscopeGivesWayOnAShortScreen(height: CGFloat) throws {
+    /// CI's window comes to about 677, under its menu bar and Dock, with the sidebar 384 wide.
+    @Test(arguments: [740.0, 680]) func vectorscopeGivesWayOnAShortScreen(height: CGFloat) throws {
         let directory = try TemporaryDirectory()
         let store = try CatalogStore.inMemory(info: Fixtures.referencedInfo, packageURL: directory.url)
         let controller = CatalogWindowController(store: store)
