@@ -56,8 +56,9 @@ struct LightroomDevelopMapperTests {
         #expect(adjustments.light.exposure == -0.35)
         let (_, local) = try map(DevelopSettingsFixtures.localEdits, raw: true)
         #expect(Set(local.map(\.key)) == ["masks-ai", "lens-profile-unmatched"], "the spot in RetouchInfo is imported now")
-        let (_, hdr) = try map(DevelopSettingsFixtures.hdr, raw: true)
-        #expect(Set(hdr.map(\.key)) == ["hdr"])
+        let (edited, hdr) = try map(DevelopSettingsFixtures.hdr, raw: true)
+        #expect(hdr.isEmpty, "HDR is imported (RAW-350)")
+        #expect(edited.hdr.isEnabled && edited.hdr.limit == 2.3)
     }
 
     @Test("Neutral values per key")

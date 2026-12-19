@@ -34,6 +34,21 @@ final class CurveEditorView: NSView {
             updateAccessibility()
         }
     }
+    /// The photo is edited in HDR: the graph runs on past SDR white on both axes (``HDRTone``), SDR in the lower left.
+    var isHDR: Bool { hdrStops != nil }
+    /// How many stops above SDR white the photo covers, and so the graph; nil in SDR.
+    var hdrStops: Double? {
+        didSet {
+            guard hdrStops != oldValue else { return }
+            if let selectedPoint, max(selectedPoint.x, selectedPoint.y) > maximum { selectedIndex = nil }
+            needsDisplay = true
+        }
+    }
+    private var maximum: Double { hdrStops.map(HDRTone.maximum(stops:)) ?? 1 }
+    /// How many times SDR's width the graph is.
+    private var halves: Double { isHDR ? 2 : 1 }
+    private func fraction(of x: Double) -> Double { hdrStops.map { HDRTone.fraction(of: x, stops: $0) } ?? x }
+    private func tone(at fraction: Double) -> Double { hdrStops.map { HDRTone.tone(at: fraction, stops: $0) } ?? fraction }
     /// The photo's histogram as drawn, shown behind the curve.
     var histogram: Histogram? {
         didSet {
@@ -104,14 +119,14 @@ final class CurveEditorView: NSView {
 
     private func location(of point: ToneCurve.Point) -> CGPoint {
         let rect = plotRect
-        return CGPoint(x: rect.minX + point.x * rect.width, y: rect.minY + point.y * rect.height)
+        return CGPoint(x: rect.minX + fraction(of: point.x) * rect.width, y: rect.minY + fraction(of: point.y) * rect.height)
     }
 
     private func curvePoint(at location: CGPoint) -> ToneCurve.Point {
         let rect = plotRect
         return ToneCurve.Point(
-            x: Double((location.x - rect.minX) / rect.width).clamped(to: 0...1),
-            y: Double((location.y - rect.minY) / rect.height).clamped(to: 0...1))
+            x: tone(at: Double((location.x - rect.minX) / rect.width).clamped(to: 0...1)),
+            y: tone(at: Double((location.y - rect.minY) / rect.height).clamped(to: 0...1)))
     }
 
     private var isDark: Bool { effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua }
@@ -153,7 +168,7 @@ final class CurveEditorView: NSView {
 
         if isParametric {
             // Alternating shading for the four regions.
-            let knots = [0] + splits + [1]
+            let knots = ([0] + splits + [1]).map { $0 / halves }
             for region in 0..<4 where region % 2 == 0 {
                 let shade = CGRect(x: rect.minX + knots[region] * rect.width, y: rect.minY,
                                    width: (knots[region + 1] - knots[region]) * rect.width, height: rect.height)
@@ -164,7 +179,7 @@ final class CurveEditorView: NSView {
 
         let grid = NSBezierPath()
         for i in 1..<4 {
-            let fraction = CGFloat(i) / 4
+            let fraction = CGFloat(i) / 4 / halves
             grid.move(to: CGPoint(x: rect.minX + rect.width * fraction, y: rect.minY))
             grid.line(to: CGPoint(x: rect.minX + rect.width * fraction, y: rect.maxY))
             grid.move(to: CGPoint(x: rect.minX, y: rect.minY + rect.height * fraction))
@@ -173,6 +188,7 @@ final class CurveEditorView: NSView {
         grid.lineWidth = 0.5
         NSColor.separatorColor.setStroke()
         grid.stroke()
+        if let hdrStops { HDRScale.draw(in: rect, range: hdrStops, headroom: nil, labels: true, horizontal: true) }
 
         let diagonal = NSBezierPath()
         diagonal.move(to: CGPoint(x: rect.minX, y: rect.minY))
@@ -186,9 +202,9 @@ final class CurveEditorView: NSView {
         let path = NSBezierPath()
         let steps = 120
         for step in 0...steps {
-            let x = Double(step) / Double(steps)
-            let y = isParametric ? parametric.value(at: x) : curve.value(at: x)
-            let point = CGPoint(x: rect.minX + x * rect.width, y: rect.minY + y * rect.height)
+            let x = tone(at: Double(step) / Double(steps))
+            let y = isParametric ? parametricValue(parametric, at: x) : curve.value(at: x, upTo: maximum)
+            let point = location(of: .init(x: x, y: y))
             step == 0 ? path.move(to: point) : path.line(to: point)
         }
         path.lineWidth = 1.5
@@ -201,7 +217,8 @@ final class CurveEditorView: NSView {
         }
 
         drawReadout(in: rect)
-        for (index, point) in curve.points.enumerated() {
+        // Points made in HDR are off the graph while the photo isn't.
+        for (index, point) in curve.points.enumerated() where point.x <= maximum {
             let center = location(of: point)
             let deleting = isDeleting && index == draggedIndex
             let radius: CGFloat = index == selectedIndex ? 5 : 4
@@ -225,17 +242,22 @@ final class CurveEditorView: NSView {
         return Histogram.normalizedHeights([counts])[0]
     }
 
+    /// The parametric curve divides SDR; what's brighter passes through it.
+    private func parametricValue(_ curve: ParametricCurve, at x: Double) -> Double { x > 1 ? x : curve.value(at: x) }
+
     private func drawHistogram(in rect: CGRect, clippedTo plot: NSBezierPath) {
         guard let histogram else { return }
         let heights = histogramHeights ?? Self.histogramHeights(histogram, channel: isParametric ? nil : channel)
         histogramHeights = heights
         let path = NSBezierPath()
         path.move(to: CGPoint(x: rect.minX, y: rect.minY))
+        // An SDR histogram behind an HDR curve (Preview for SDR Display) fills the SDR half.
+        let width = isHDR && !histogram.isHDR ? rect.width / halves : !isHDR && histogram.isHDR ? rect.width * 2 : rect.width
         for (bin, height) in heights.enumerated() {
-            let x = rect.minX + CGFloat(bin) / CGFloat(heights.count - 1) * rect.width
+            let x = rect.minX + CGFloat(bin) / CGFloat(heights.count - 1) * width
             path.line(to: CGPoint(x: x, y: rect.minY + CGFloat(height) * rect.height * 0.94))
         }
-        path.line(to: CGPoint(x: rect.maxX, y: rect.minY))
+        path.line(to: CGPoint(x: rect.minX + width, y: rect.minY))
         path.close()
         NSGraphicsContext.saveGraphicsState()
         plot.addClip()
@@ -250,14 +272,14 @@ final class CurveEditorView: NSView {
         low[region: region] = -1
         high[region: region] = 1
         let steps = 120
-        let xs = (0...steps).map { Double($0) / Double(steps) }
+        let xs = (0...steps).map { tone(at: Double($0) / Double(steps)) }
         let band = NSBezierPath()
         for (step, x) in xs.enumerated() {
-            let point = CGPoint(x: rect.minX + x * rect.width, y: rect.minY + high.value(at: x) * rect.height)
+            let point = location(of: .init(x: x, y: parametricValue(high, at: x)))
             step == 0 ? band.move(to: point) : band.line(to: point)
         }
         for x in xs.reversed() {
-            band.line(to: CGPoint(x: rect.minX + x * rect.width, y: rect.minY + low.value(at: x) * rect.height))
+            band.line(to: location(of: .init(x: x, y: parametricValue(low, at: x))))
         }
         band.close()
         NSGraphicsContext.saveGraphicsState()
@@ -291,7 +313,10 @@ final class CurveEditorView: NSView {
         }
     }
 
-    /// Input / output in 0…255, as Lightroom shows them.
+    /// The highest level a point can have: 255, or more in HDR.
+    var maximumLevel: Int { Int((maximum * 255).rounded()) }
+
+    /// Input / output in 0…255, as Lightroom shows them (in HDR it goes on past 255, 64 for each stop above SDR white).
     static func levels(_ point: ToneCurve.Point) -> (input: Int, output: Int) {
         (Int((point.x * 255).rounded()), Int((point.y * 255).rounded()))
     }
@@ -301,7 +326,7 @@ final class CurveEditorView: NSView {
         if let draggedIndex, curve.points.indices.contains(draggedIndex) { return curve.points[draggedIndex] }
         guard let hoverLocation, plotRect.contains(hoverLocation) else { return nil }
         let x = curvePoint(at: hoverLocation).x
-        return ToneCurve.Point(x: x, y: curve.value(at: x))
+        return ToneCurve.Point(x: x, y: curve.value(at: x, upTo: maximum))
     }
 
     private func drawReadout(in rect: CGRect) {
@@ -315,11 +340,11 @@ final class CurveEditorView: NSView {
         text.draw(at: CGPoint(x: rect.minX + 6, y: rect.maxY - 6 - text.size().height))
     }
 
-    /// Moves the selected point to a typed input and/or output (0…1), as one final change.
+    /// Moves the selected point to a typed input and/or output (0…1, or more in HDR), as one final change.
     func moveSelectedPoint(x: Double? = nil, y: Double? = nil) {
         guard let index = selectedIndex else { return }
         let point = curve.points[index]
-        curve.movePoint(index, toX: x ?? point.x, y: y ?? point.y)
+        curve.movePoint(index, toX: x ?? point.x, y: y ?? point.y, upTo: maximum)
         onChange?(curve, true)
         onSelectionChange?()
     }
@@ -373,7 +398,7 @@ final class CurveEditorView: NSView {
             draggedIndex = hit
         } else if plotRect.insetBy(dx: -inset, dy: -inset).contains(location) {
             let point = curvePoint(at: location)
-            draggedIndex = curve.addPoint(x: point.x, y: point.y)
+            draggedIndex = curve.addPoint(x: point.x, y: point.y, upTo: maximum)
             if draggedIndex != nil { onChange?(curve, false) }
         }
         if draggedIndex != nil { selectedIndex = draggedIndex }
@@ -407,6 +432,7 @@ final class CurveEditorView: NSView {
 
     private func pointIndex(near location: CGPoint) -> Int? {
         curve.points.indices
+            .filter { curve.points[$0].x <= maximum }
             .map { ($0, hypot(self.location(of: curve.points[$0]).x - location.x, self.location(of: curve.points[$0]).y - location.y)) }
             .filter { $0.1 <= handleRadius }
             .min { $0.1 < $1.1 }?.0
@@ -428,7 +454,7 @@ final class CurveEditorView: NSView {
             return
         }
         let point = curvePoint(at: location)
-        curve.movePoint(index, toX: point.x, y: point.y)
+        curve.movePoint(index, toX: point.x, y: point.y, upTo: maximum)
         onChange?(curve, isFinal)
         onSelectionChange?()
     }

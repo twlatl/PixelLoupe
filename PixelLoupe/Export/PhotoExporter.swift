@@ -139,7 +139,9 @@ nonisolated enum ExportNaming {
             }
         }
         base = base.replacingOccurrences(of: "/", with: "-").replacingOccurrences(of: ":", with: "-")
-        let ext = settings.format.fileExtension ?? item.source.pathExtension
+        // An HDR HEIC is a 10-bit HEIF, which cameras and Lightroom name .hif.
+        let isHIF = settings.format == .heic && settings.writesHDR(item.adjustments)
+        let ext = isHIF ? "hif" : settings.format.fileExtension ?? item.source.pathExtension
         return "\(base).\(settings.extensionCase == .uppercase ? ext.uppercased() : ext.lowercased())"
     }
 
@@ -260,7 +262,7 @@ nonisolated enum PhotoExporter {
         }
         let rendered = try render(item, settings: settings, watermark: watermark)
         let metadata = metadata(for: item, settings: settings, size: CGSize(width: rendered.image.width, height: rendered.image.height))
-        let data = try encode(rendered.image, metadata: metadata, settings: settings, name: url.lastPathComponent)
+        let data = try encode(rendered.image, hdr: rendered.hdr, metadata: metadata, settings: settings, name: url.lastPathComponent)
         try data.write(to: url, options: .atomic)
         return rendered.isFromSmartPreview
     }
@@ -270,10 +272,12 @@ nonisolated enum PhotoExporter {
     /// The photo with its edits, sized, sharpened, watermarked and bordered, in the export's color
     /// space and bit depth (no alpha). From the photo's Smart Preview when the original can't be read, at no
     /// more than the Smart Preview's size (2560 px on the long edge, before cropping) unless it fills a frame.
+    /// With HDR Output, a photo edited in HDR comes as 16-bit PQ: as `image`, or for a JPEG as `hdr`, what its gain map
+    /// brings back over `image`, the SDR rendition.
     /// `prepare` sees the source before it renders (tests give it their own stores).
     static func render(
         _ item: ExportItem, settings: ExportSettings, watermark: Watermark?, prepare: (DevelopSource) -> Void = { _ in }
-    ) throws -> (image: CGImage, isFromSmartPreview: Bool) {
+    ) throws -> (image: CGImage, isFromSmartPreview: Bool, hdr: CGImage?) {
         guard let develop = DevelopSource.open(item.location) else { throw ExportError.unreadable(item.fileName) }
         prepare(develop)
         let size = develop.croppedSize(item.adjustments)
@@ -282,23 +286,32 @@ nonisolated enum PhotoExporter {
         let wanted = settings.photoScale(for: size)
         let scale = settings.usesFrame ? wanted : min(wanted, available)
         let decodeScale = min(scale, available, 1)
-        var image = develop.image(with: item.adjustments, scale: decodeScale)
-        image = image.transformed(by: CGAffineTransform(translationX: -image.extent.minX, y: -image.extent.minY))
-        if scale > decodeScale {
-            image = image.applyingFilter("CILanczosScaleTransform", parameters: [kCIInputScaleKey: scale / decodeScale, kCIInputAspectRatioKey: 1])
-        }
         let target = CGRect(x: 0, y: 0, width: max(1, (size.width * scale).rounded()), height: max(1, (size.height * scale).rounded()))
-        // Stretch the last fraction of a pixel so the output has whole-pixel edges.
-        if image.extent.width > 0, image.extent.height > 0 {
-            image = image.transformed(by: CGAffineTransform(scaleX: target.width / image.extent.width, y: target.height / image.extent.height))
-        }
-        image = image.clampedToExtent().cropped(to: target)
 
-        if settings.sharpens {
-            image = sharpen(image, settings: settings)
-        }
-        if let watermark {
-            image = WatermarkRenderer.apply(watermark.settings, imageURL: watermark.imageURL, to: image)
+        /// The photo rendered in `range`, sized, sharpened and watermarked.
+        func finished(_ range: PhotoDynamicRange) -> CIImage {
+            var image = develop.image(with: item.adjustments, scale: decodeScale, dynamicRange: range)
+            // Photos with more stops than PQ records roll off toward its top rather than clip there.
+            if range == .high, let stops = develop.hdrStops(for: item.adjustments), stops > ExportSettings.HDRColorSpace.maximumStops {
+                image = HDRRenderer.limit(image, stops: ExportSettings.HDRColorSpace.maximumStops)
+            }
+            image = image.transformed(by: CGAffineTransform(translationX: -image.extent.minX, y: -image.extent.minY))
+            if scale > decodeScale {
+                image = image.applyingFilter("CILanczosScaleTransform", parameters: [kCIInputScaleKey: scale / decodeScale, kCIInputAspectRatioKey: 1])
+            }
+            // Stretch the last fraction of a pixel so the output has whole-pixel edges.
+            if image.extent.width > 0, image.extent.height > 0 {
+                image = image.transformed(by: CGAffineTransform(scaleX: target.width / image.extent.width, y: target.height / image.extent.height))
+            }
+            image = image.clampedToExtent().cropped(to: target)
+
+            if settings.sharpens {
+                image = sharpen(image, settings: settings)
+            }
+            if let watermark {
+                image = WatermarkRenderer.apply(watermark.settings, imageURL: watermark.imageURL, to: image)
+            }
+            return image
         }
 
         // The border goes around the finished photo, so it isn't sharpened or watermarked.
@@ -308,7 +321,16 @@ nonisolated enum PhotoExporter {
         let photoRect = CGRect(origin: CGPoint(x: ((canvas.width - target.width) / 2).rounded(.down),
                                                y: ((canvas.height - target.height) / 2).rounded(.down)), size: target.size)
 
-        let colorSpace = settings.colorSpace.cgColorSpace
+        let writesHDR = settings.writesHDR(item.adjustments)
+        var hdr: CGImage?
+        if writesHDR {
+            let white = settings.borderColor == .white && canvas != target.size
+            hdr = pqImage(finished(.high), in: photoRect, canvas: canvas, whiteBorder: white, colorSpace: settings.hdrColorSpace.cgColorSpace)
+            guard let hdr else { throw ExportError.unreadable(item.fileName) }
+            if settings.format != .jpeg { return (hdr, develop.isSmartPreview, nil) }
+        }
+        let image = finished(.standard)
+        let colorSpace = writesHDR ? settings.hdrColorSpace.standardColorSpace : settings.colorSpace.cgColorSpace
         // JPEG XL is encoded from 16 bits; its lossy coding has no bit depth of its own.
         let sixteen = settings.format == .jxl || (settings.format.hasBitDepth && settings.bitDepth == 16)
         guard let rendered = LargeStack.run({ context.createCGImage(image, from: target, format: sixteen ? .RGBA16 : .RGBA8, colorSpace: colorSpace) }),
@@ -326,7 +348,33 @@ nonisolated enum PhotoExporter {
         }
         output.draw(rendered, in: photoRect)
         guard let flattened = output.makeImage() else { throw ExportError.unreadable(item.fileName) }
-        return (flattened, develop.isSmartPreview)
+        return (flattened, develop.isSmartPreview, hdr)
+    }
+
+    /// `image`, which may go above SDR white, over its border as 16-bit pixels in a PQ `colorSpace`, without alpha. The
+    /// border is no brighter than SDR white.
+    private static func pqImage(_ image: CIImage, in rect: CGRect, canvas: CGSize, whiteBorder: Bool, colorSpace: CGColorSpace) -> CGImage? {
+        let bounds = CGRect(origin: .zero, size: canvas)
+        let placed = image.transformed(by: CGAffineTransform(translationX: rect.minX, y: rect.minY))
+            .composited(over: CIImage(color: whiteBorder ? .white : .black)).cropped(to: bounds)
+        guard let rendered = LargeStack.run({ context.createCGImage(placed, from: bounds, format: .RGBA16, colorSpace: colorSpace) }),
+              let data = rendered.dataProvider?.data, let provider = CGDataProvider(data: data) else { return nil }
+        return CGImage(
+            width: rendered.width, height: rendered.height, bitsPerComponent: 16, bitsPerPixel: 64, bytesPerRow: rendered.bytesPerRow,
+            space: colorSpace, bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.noneSkipLast.rawValue | rendered.byteOrderInfo.rawValue),
+            provider: provider, decode: nil, shouldInterpolate: false, intent: .defaultIntent
+        )
+    }
+
+    /// The ISO gain map that turns `image` (SDR) into `hdr` on displays that can show it, as ImageIO's auxiliary data.
+    private static func gainMap(from image: CGImage, to hdr: CGImage) -> CFDictionary? {
+        guard let colorSpace = image.colorSpace else { return nil }
+        // Core Image works the map out as it writes a JPEG with one; only the map is used.
+        return LargeStack.run {
+            let data = context.jpegRepresentation(of: CIImage(cgImage: image), colorSpace: colorSpace, options: [.hdrImage: CIImage(cgImage: hdr)])
+            return data.flatMap { CGImageSourceCreateWithData($0 as CFData, nil) }
+                .flatMap { CGImageSourceCopyAuxiliaryDataInfoAtIndex($0, 0, kCGImageAuxiliaryDataTypeISOGainMap) }
+        }
     }
 
     /// Output sharpening for the medium, scaled to the output's resolution.
@@ -348,7 +396,8 @@ nonisolated enum PhotoExporter {
 
     // MARK: - Encoding
 
-    static func encode(_ image: CGImage, metadata: CGImageMetadata, settings: ExportSettings, name: String) throws -> Data {
+    /// `hdr`: for a JPEG, the photo in HDR, written as a gain map over `image`.
+    static func encode(_ image: CGImage, hdr: CGImage? = nil, metadata: CGImageMetadata, settings: ExportSettings, name: String) throws -> Data {
         // ImageIO reads JPEG XL and WebP but doesn't write them.
         if settings.format == .jxl {
             do {
@@ -366,10 +415,16 @@ nonisolated enum PhotoExporter {
                 throw ExportError.unwritable(name)
             }
         }
+        var gainMap: CFDictionary?
+        if let hdr {
+            gainMap = Self.gainMap(from: image, to: hdr)
+            guard gainMap != nil else { throw ExportError.unwritable(name) }
+        }
         func encode(quality: Double) -> Data? {
             let type: UTType = switch settings.format {
             case .jpeg, .jxl, .webp, .original: .jpeg  // JPEG XL and WebP are encoded above.
             case .heic: .heic
+            case .avif: UTType("public.avif") ?? .heic
             case .tiff: .tiff
             case .png: .png
             case .psd: UTType("com.adobe.photoshop-image") ?? .tiff
@@ -387,6 +442,7 @@ nonisolated enum PhotoExporter {
                 options[kCGImagePropertyTIFFDictionary] = [kCGImagePropertyTIFFCompression: settings.tiffCompression.tagValue]
             }
             CGImageDestinationAddImageAndMetadata(destination, image, metadata, options as CFDictionary)
+            if let gainMap { CGImageDestinationAddAuxiliaryDataInfo(destination, kCGImageAuxiliaryDataTypeISOGainMap, gainMap) }
             guard CGImageDestinationFinalize(destination) else { return nil }
             // ImageIO leaves the metadata out of Photoshop files; it's added as Photoshop does.
             if settings.format == .psd, let xmp = CGImageMetadataCreateXMPData(metadata, nil) as Data? {

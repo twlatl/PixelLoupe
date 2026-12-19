@@ -20,6 +20,16 @@ final class MaskPanelViewController: NSViewController, NSTableViewDataSource, NS
         set { sections.ungradedPixels = newValue }
     }
 
+    /// Whether the photo is edited in HDR, which the mask's Tone Curve follows.
+    var photoIsHDR: Bool {
+        get { sections.photoIsHDR }
+        set { sections.photoIsHDR = newValue }
+    }
+    /// How many stops above SDR white the photo covers.
+    var hdrStops: Double {
+        get { sections.hdrStops }
+        set { sections.hdrStops = newValue }
+    }
     /// The photo's histogram, drawn behind the mask's Tone Curve.
     var histogram: Histogram? {
         get { sections.histogram }

@@ -7,6 +7,8 @@ import UniformTypeIdentifiers
 final class CatalogWindowController: NSWindowController, NSWindowDelegate, NSToolbarDelegate, NSUserInterfaceValidations {
     let store: CatalogStore
     let state = LibraryState()
+    /// The displays when they were last looked at (`screenParametersDidChange`).
+    var knownDisplays: [String] = []
     var onClose: (() -> Void)?
 
     let rootViewController: RootViewController
@@ -459,6 +461,9 @@ final class CatalogWindowController: NSWindowController, NSWindowDelegate, NSToo
             } else {
                 state.developTool = state.developTool == .retouch ? .adjust : .retouch
             }
+        case .hdr:
+            guard state.mode == .develop, develop.canToggleHDR else { return false }
+            develop.toggleHDR()
         case .linearMask:
             guard state.mode == .develop else { return false }
             develop.addMask(.linear)
@@ -670,6 +675,7 @@ final class CatalogWindowController: NSWindowController, NSWindowDelegate, NSToo
     @objc func maskingTool(_ sender: Any?) { _ = perform(.maskingTool) }
     @objc func removeTool(_ sender: Any?) { _ = perform(.removeTool) }
     @objc func spotRemovalTool(_ sender: Any?) { _ = perform(.spotRemovalTool) }
+    @objc func toggleHDR(_ sender: Any?) { _ = perform(.hdr) }
     @objc func addLinearMask(_ sender: Any?) { _ = perform(.linearMask) }
     @objc func addRadialMask(_ sender: Any?) { _ = perform(.radialMask) }
     @objc func addBrushMask(_ sender: Any?) { _ = perform(.brushMask) }
@@ -1371,6 +1377,12 @@ final class CatalogWindowController: NSWindowController, NSWindowDelegate, NSToo
             let typing = (window?.firstResponder as? NSText)?.isEditable ?? false
             (item as? NSMenuItem)?.state = state.mode == .develop && state.developTool == .retouch ? .on : .off
             return !typing && (state.mode == .develop || !state.selectedPhotoIDs.isEmpty)
+        case #selector(toggleHDR(_:)):
+            // Shown with ⇧H in the menu; disabled while typing so the key reaches the text field.
+            let typing = (window?.firstResponder as? NSText)?.isEditable ?? false
+            let develop = rootViewController.main.develop
+            (item as? NSMenuItem)?.state = state.mode == .develop && develop.isEditingHDR ? .on : .off
+            return !typing && state.mode == .develop && develop.canToggleHDR
         case #selector(addLinearMask(_:)), #selector(addRadialMask(_:)), #selector(addBrushMask(_:)), #selector(addSubjectMask(_:)),
              #selector(addSkyMask(_:)), #selector(addBackgroundMask(_:)):
             let typing = (window?.firstResponder as? NSText)?.isEditable ?? false

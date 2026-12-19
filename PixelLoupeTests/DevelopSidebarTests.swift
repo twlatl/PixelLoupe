@@ -19,6 +19,40 @@ struct DevelopSidebarTests {
         #expect(sidebar.subviews.filter { !$0.isHidden }.count == 5, "the histogram, icons, dot, line and the Adjust panel")
     }
 
+    /// The histogram has a header like the Adjust panel's sections, which closes it and gives its room to the panels.
+    @Test func theHistogramCloses() throws {
+        let directory = try TemporaryDirectory()
+        let key = "AdjustSectionExpanded.Histogram / Vectorscope"
+        let saved = Defaults.store.object(forKey: key)
+        defer { Defaults.store.set(saved, forKey: key) }
+        Defaults.store.removeObject(forKey: key)
+        let store = try CatalogStore.inMemory(info: Fixtures.referencedInfo, packageURL: directory.url)
+        let controller = CatalogWindowController(store: store)
+        defer { controller.close() }
+        controller.showWindow(nil)
+        controller.state.mode = .develop
+        let window = try #require(controller.window)
+        window.setFrame(NSRect(x: 0, y: 0, width: 1400, height: 900), display: true)
+        window.layoutIfNeeded()
+        let sidebar = try #require(controller.rootViewController.main.develop.sidebarView)
+        let section = try #require(sidebar.descendants.compactMap { $0 as? AdjustmentSectionView }.first { $0.title == "Histogram / Vectorscope" })
+        let histogram = try #require(sidebar.descendants.first { $0.accessibilityIdentifier() == "histogram" })
+        let panel = try #require(sidebar.descendants.first { $0.accessibilityIdentifier() == "adjustPanel" })
+        #expect(section.isExpanded && !histogram.isHiddenOrHasHiddenAncestor)
+        #expect(abs(histogram.frame.width - section.frame.width) < 1, "as wide as the sidebar, as before")
+        let open = panel.frame.height, openHeight = section.frame.height
+
+        let title = try #require(section.descendants.first { $0.accessibilityIdentifier() == "adjustSectionTitle.Histogram / Vectorscope" } as? NSButton)
+        title.performClick(nil)
+        window.layoutIfNeeded()
+        #expect(!section.isExpanded && histogram.isHiddenOrHasHiddenAncestor)
+        #expect(section.frame.height < 50)
+        #expect(abs((panel.frame.height - open) - (openHeight - section.frame.height)) < 1.5, "its room goes to the panel")
+        title.performClick(nil)
+        window.layoutIfNeeded()
+        #expect(!histogram.isHiddenOrHasHiddenAncestor && abs(panel.frame.height - open) < 1.5)
+    }
+
     @Test func toolIconsSitAboveTheActiveDot() throws {
         let directory = try TemporaryDirectory()
         let store = try CatalogStore.inMemory(info: Fixtures.referencedInfo, packageURL: directory.url)

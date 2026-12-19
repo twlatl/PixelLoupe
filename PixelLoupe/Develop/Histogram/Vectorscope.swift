@@ -119,7 +119,10 @@ nonisolated enum VectorscopeCalculator {
 
     @concurrent
     static func vectorscope(of input: HistogramCalculator.Input, in colorSpace: VectorscopeColorSpace) async -> Vectorscope? {
-        LargeStack.run { vectorscope(of: input.image, in: colorSpace) }
+        LargeStack.run {
+            // The scope is about hue and saturation: what's brighter than SDR white is shown as if at white.
+            vectorscope(of: input.isHDR ? HDRRenderer.normalized(input.image) : input.image, in: colorSpace)
+        }
     }
 
     static func vectorscope(of image: CIImage, in colorSpace: VectorscopeColorSpace) -> Vectorscope? {

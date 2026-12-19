@@ -52,6 +52,10 @@ extension CatalogWindowController {
     /// Displays were connected, disconnected or rearranged: the toolbar button follows, the window
     /// closes when its display goes away (and comes back with it), or moves to the chosen display.
     @objc func screenParametersDidChange(_ notification: Notification) {
+        // macOS also says this each time a display's HDR headroom changes: many times a second while HDR is on screen.
+        let displays = NSScreen.screens.map { "\($0.localizedName) \($0.frame) \($0.visibleFrame) \($0.backingScaleFactor)" }
+        guard displays != knownDisplays else { return }
+        knownDisplays = displays
         // Standard Preview Size ▸ Auto follows the largest display.
         store.applyPreviewSettings()
         updateDisplayToolbarItem()

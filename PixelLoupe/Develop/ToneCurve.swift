@@ -3,7 +3,9 @@ import Foundation
 /// A tone curve through any number of control points (2 to 16), interpolated with a monotone cubic
 /// so it never overshoots or inverts between points.
 ///
-/// The curve is flat left of its first point and right of its last. Catalogs saved when curves had
+/// The curve is flat left of its first point and right of its last. On a photo edited in HDR (RAW-350) it runs on past
+/// SDR white (``HDRTone``): functions taking `maximum` work up to there, and right of its last point it carries
+/// on parallel to the diagonal, so a curve made in SDR leaves the highlights above it alone. Catalogs saved when curves had
 /// five fixed inputs (0, ¼, ½, ¾, 1) decode as points at those inputs.
 nonisolated struct ToneCurve: Codable, Sendable {
     struct Point: Codable, Equatable, Sendable {
@@ -19,14 +21,14 @@ nonisolated struct ToneCurve: Codable, Sendable {
     static let legacyInputs: [Double] = [0, 0.25, 0.5, 0.75, 1]
     static let identity = ToneCurve(points: [Point(x: 0, y: 0), Point(x: 1, y: 1)])
 
-    /// Control points in increasing x, all within 0…1.
+    /// Control points in increasing x, all within 0…1 (past 1 on an HDR photo).
     private(set) var points: [Point]
 
-    /// Normalizes `points`: clamped to 0…1, sorted, no two closer than ``minimumGap``, at most
+    /// Normalizes `points`: clamped to 0…`maximum`, sorted, no two closer than ``minimumGap``, at most
     /// ``maximumPoints`` and at least two.
-    init(points: [Point]) {
+    init(points: [Point], upTo maximum: Double = 1) {
         var sorted = points
-            .map { Point(x: $0.x.clamped(to: 0...1), y: $0.y.clamped(to: 0...1)) }
+            .map { Point(x: $0.x.clamped(to: 0...maximum), y: $0.y.clamped(to: 0...maximum)) }
             .sorted { $0.x < $1.x }
         var result: [Point] = []
         for point in sorted where result.last.map({ point.x - $0.x >= Self.minimumGap }) ?? true {
@@ -51,7 +53,7 @@ nonisolated struct ToneCurve: Codable, Sendable {
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         if let points = try container.decodeIfPresent([Point].self, forKey: .points) {
-            self.init(points: points)
+            self.init(points: points, upTo: HDRTone.ceiling)
         } else if let outputs = try container.decodeIfPresent([Double].self, forKey: .outputs) {
             self.init(outputs: outputs)
         } else {
@@ -74,20 +76,20 @@ nonisolated struct ToneCurve: Codable, Sendable {
 
     /// Adds a point and returns its index, or `nil` when the curve is full or another point is too near in x.
     @discardableResult
-    mutating func addPoint(x: Double, y: Double) -> Int? {
-        let x = x.clamped(to: 0...1)
+    mutating func addPoint(x: Double, y: Double, upTo maximum: Double = 1) -> Int? {
+        let x = x.clamped(to: 0...maximum)
         guard canAddPoint, !points.contains(where: { abs($0.x - x) < Self.minimumGap }) else { return nil }
         let index = points.firstIndex { $0.x > x } ?? points.count
-        points.insert(Point(x: x, y: y.clamped(to: 0...1)), at: index)
+        points.insert(Point(x: x, y: y.clamped(to: 0...maximum)), at: index)
         return index
     }
 
     /// Moves a point, keeping it between its neighbors.
-    mutating func movePoint(_ index: Int, toX x: Double, y: Double) {
+    mutating func movePoint(_ index: Int, toX x: Double, y: Double, upTo maximum: Double = 1) {
         guard points.indices.contains(index) else { return }
         let lower = index > 0 ? points[index - 1].x + Self.minimumGap : 0
-        let upper = index < points.count - 1 ? points[index + 1].x - Self.minimumGap : 1
-        points[index] = Point(x: x.clamped(to: lower...max(lower, upper)), y: y.clamped(to: 0...1))
+        let upper = index < points.count - 1 ? min(points[index + 1].x - Self.minimumGap, maximum) : maximum
+        points[index] = Point(x: x.clamped(to: lower...max(lower, upper)), y: y.clamped(to: 0...maximum))
     }
 
     /// Removes a point unless only two remain.
@@ -105,16 +107,17 @@ nonisolated struct ToneCurve: Codable, Sendable {
 
     // MARK: - Evaluating
 
-    /// Evaluates the curve at `x` (0…1).
-    func value(at x: Double) -> Double {
-        Evaluator(self).value(at: x)
+    /// Evaluates the curve at `x` (0…`maximum`).
+    func value(at x: Double, upTo maximum: Double = 1) -> Double {
+        Evaluator(self).value(at: x, upTo: maximum)
     }
 
-    /// Samples the curve into a lookup table of `count` entries.
-    func table(count: Int) -> [Double] {
-        if isIdentity { return (0..<count).map { Double($0) / Double(count - 1) } }
+    /// Samples the curve from 0 to `maximum` into a lookup table of `count` entries.
+    func table(count: Int, upTo maximum: Double = 1) -> [Double] {
+        let inputs = (0..<count).map { Double($0) / Double(count - 1) * maximum }
+        if isIdentity { return inputs }
         let evaluator = Evaluator(self)
-        return (0..<count).map { evaluator.value(at: Double($0) / Double(count - 1)) }
+        return inputs.map { evaluator.value(at: $0, upTo: maximum) }
     }
 
     /// A curve with its tangents worked out once.
@@ -129,10 +132,13 @@ nonisolated struct ToneCurve: Codable, Sendable {
             tangents = ToneCurve.monotoneTangents(xs: xs, ys: ys)
         }
 
-        func value(at x: Double) -> Double {
-            let x = x.clamped(to: 0...1)
-            if x <= xs[0] { return ys[0] }
-            if x >= xs[xs.count - 1] { return ys[ys.count - 1] }
+        func value(at x: Double, upTo maximum: Double) -> Double {
+            let x = x.clamped(to: 0...maximum)
+            if x <= xs[0] { return ys[0].clamped(to: 0...maximum) }
+            if let last = xs.last, x >= last {
+                let beyond = maximum > 1 ? x - last : 0
+                return (ys[ys.count - 1] + beyond).clamped(to: 0...maximum)
+            }
             // The segment containing x (a binary search; curves are short, but tables call this 1024 times).
             var low = 0, high = xs.count - 1
             while high - low > 1 {
@@ -146,7 +152,7 @@ nonisolated struct ToneCurve: Codable, Sendable {
                 + (t3 - 2 * t2 + t) * h * tangents[low]
                 + (-2 * t3 + 3 * t2) * ys[high]
                 + (t3 - t2) * h * tangents[high]
-            return value.clamped(to: 0...1)
+            return value.clamped(to: 0...maximum)
         }
     }
 

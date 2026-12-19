@@ -12,22 +12,31 @@ nonisolated enum PhotoRenderer {
 
     static let context = CIContext(options: [.cacheIntermediates: false])
 
+    /// `image` for showing on screen: 8-bit Display P3, or floating point with its highlights above SDR white when it's a
+    /// photo edited in HDR (the layer showing it has to allow them; see `CALayer.preferredDynamicRange`).
+    static func screenImage(_ image: CIImage, from rect: CGRect, isHDR: Bool) -> CGImage? {
+        guard let colorSpace = CGColorSpace(name: isHDR ? CGColorSpace.extendedLinearDisplayP3 : CGColorSpace.displayP3) else { return nil }
+        return LargeStack.run { context.createCGImage(image, from: rect, format: isHDR ? .RGBAh : .RGBA8, colorSpace: colorSpace) }
+    }
+
     /// Renders the photo at `location` so its long edge is at most `maxPixels` (never upscaled).
     ///
     /// The render runs on `queue`, one at a time and off the cooperative pool (RAW-256). Returns nil
     /// without rendering when the calling task is cancelled before its turn comes.
+    /// `dynamicRange`: high only for a layer that shows HDR.
     static func render(
-        _ location: PhotoSourceLocation, adjustments: PhotoAdjustments, maxPixels: CGFloat, queue: RenderQueue = .fullSize
+        _ location: PhotoSourceLocation, adjustments: PhotoAdjustments, maxPixels: CGFloat, queue: RenderQueue = .fullSize,
+        dynamicRange: PhotoDynamicRange = .standard
     ) async -> Rendered? {
-        (try? await queue.run { renderNow(location, adjustments: adjustments, maxPixels: maxPixels) }) ?? nil
+        (try? await queue.run { renderNow(location, adjustments: adjustments, maxPixels: maxPixels, dynamicRange: dynamicRange) }) ?? nil
     }
 
     /// Renders on the calling thread, which it blocks until done.
-    private static func renderNow(_ location: PhotoSourceLocation, adjustments: PhotoAdjustments, maxPixels: CGFloat) -> Rendered? {
+    private static func renderNow(_ location: PhotoSourceLocation, adjustments: PhotoAdjustments, maxPixels: CGFloat,
+                                  dynamicRange: PhotoDynamicRange) -> Rendered? {
         guard let source = DevelopSource.open(location) else { return nil }
-        let image = source.image(with: adjustments, scale: source.scale(toFit: maxPixels, adjustments: adjustments))
-        guard let colorSpace = CGColorSpace(name: CGColorSpace.displayP3),
-              let cgImage = LargeStack.run({ context.createCGImage(image, from: image.extent, format: .RGBA8, colorSpace: colorSpace) })
+        let image = source.image(with: adjustments, scale: source.scale(toFit: maxPixels, adjustments: adjustments), dynamicRange: dynamicRange)
+        guard let cgImage = screenImage(image, from: image.extent, isHDR: dynamicRange == .high && adjustments.hdr.isEnabled)
         else { return nil }
         return Rendered(image: cgImage)
     }

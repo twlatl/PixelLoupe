@@ -42,7 +42,11 @@ nonisolated final class DevelopSource {
     private let rawFilter: CIRAWFilter?
     private let rawDefaults: RawDefaults?
     private let baseImage: CIImage?
-    private var scaledBase: (scale: CGFloat, image: CIImage)?
+    /// ``baseImage`` with its highlights above SDR white, for files that have them (a gain map, or an HDR color space),
+    /// which are otherwise read as SDR. Opened the first time it's needed.
+    private lazy var hdrBaseImage: CIImage? = CIImage(contentsOf: url, options: [.applyOrientationProperty: true, .expandToHDR: true])
+        .flatMap { $0.extent.size == baseImage?.extent.size ? $0 : baseImage } ?? baseImage
+    private var scaledBase: (scale: CGFloat, isHDR: Bool, image: CIImage)?
     private var redEyeFilters: (scale: CGFloat, filters: [CIFilter])?
     /// Where Subject and Background masks find the photo's subject.
     var subjectMattes = SubjectMatteStore.shared
@@ -68,6 +72,7 @@ nonisolated final class DevelopSource {
         var lensCorrection: Bool
         /// How much of the engine's own tone curve it applies.
         var boost: Float
+        var extendedDynamicRange: Float
 
         init(_ raw: CIRAWFilter, lensCorrection: Bool) {
             neutralTemperature = raw.neutralTemperature
@@ -78,6 +83,7 @@ nonisolated final class DevelopSource {
             detail = raw.detailAmount
             self.lensCorrection = lensCorrection
             boost = raw.boostAmount
+            extendedDynamicRange = raw.extendedDynamicRangeAmount
         }
     }
 
@@ -230,15 +236,82 @@ nonisolated final class DevelopSource {
         return result.transformed(by: CGAffineTransform(translationX: -extent.minX.rounded(), y: -extent.minY.rounded()))
     }
 
-    /// Renders the photo at `scale` (1 = full resolution) with `adjustments` applied.
-    func image(with adjustments: PhotoAdjustments, scale: CGFloat, geometry: CropRendering = .cropped) -> CIImage {
+    /// Renders the photo at `scale` (1 = full resolution) with `adjustments` applied. A photo edited in HDR comes as its
+    /// SDR rendition unless `dynamicRange` asks for high, so whatever can't show HDR gets pixels made for it.
+    func image(with adjustments: PhotoAdjustments, scale: CGFloat, geometry: CropRendering = .cropped,
+               dynamicRange: PhotoDynamicRange = .standard) -> CIImage {
         // Measured before decoding for the render, which it shares the RAW engine with.
         let shadowsReference = adjustments.usesGainShadows
             ? self.shadowsReference(exposure: adjustments.light.isEnabled ? adjustments.light.exposure : 0)
             : ColorLUT.Transform.defaultShadowsReference
-        return AdjustmentPipeline.apply(adjustments, to: frameImage(with: adjustments, scale: scale), source: self, scale: scale,
-                                        geometry: geometry, shadowsReference: shadowsReference)
+        let image = AdjustmentPipeline.apply(adjustments, to: frameImage(with: adjustments, scale: scale), source: self, scale: scale,
+                                             geometry: geometry, shadowsReference: shadowsReference)
+        guard let stops = hdrStops(for: adjustments), !image.extent.isEmpty, !image.extent.isInfinite else { return image }
+        let limit = min(adjustments.hdr.limit ?? stops, stops)
+        let limited = limit < stops ? HDRRenderer.limit(image, stops: limit) : image
+        return dynamicRange == .high ? limited : HDRRenderer.standardRendition(limited, adjustments.hdr, stops: limit)
     }
+
+    /// How many stops above SDR white the photo covers with `adjustments`, as many as it has data for (``HDRTone``), or nil
+    /// when it isn't edited in HDR. Its histogram, curves and HDR Limit go that far.
+    func hdrStops(for adjustments: PhotoAdjustments) -> Double? {
+        adjustments.hdr.isEnabled ? HDRTone.stops(peak: hdrData.peak, adjustments: adjustments) : nil
+    }
+
+    /// What the photo has above SDR white, measured once, the first time it's edited in HDR.
+    private struct HDRData {
+        /// Its brightest pixel as shot, in stops above SDR white.
+        var peak = 0.0
+        /// Stops added to the RAW engine's exposure so the midtones are as bright as in SDR.
+        var exposure = 0.0
+    }
+
+    private var measuredHDRData: HDRData?
+    private var hdrData: HDRData {
+        if let measuredHDRData { return measuredHDRData }
+        let data = measureHDRData()
+        measuredHDRData = data
+        return data
+    }
+
+    /// Measures what HDR needs now, rather than when it's switched on: off the main thread, it would hold up the preview there.
+    func prepareHDR() { _ = hdrData }
+
+    /// Takes the measurements of another decoder of the same photo.
+    func takeHDRData(from other: DevelopSource) { measuredHDRData = measuredHDRData ?? other.measuredHDRData }
+
+    private func measureHDRData() -> HDRData {
+        var settings = PhotoAdjustments()
+        let small = scale(toFit: 256)
+        guard let standard = Self.linearPixels(baseImage(with: settings, scale: small, hdrExposure: 0)) else { return HDRData() }
+        settings.hdr.isEnabled = true
+        var data = HDRData()
+        if isRaw, let high = Self.linearPixels(baseImage(with: settings, scale: small, hdrExposure: 0)), high.count == standard.count {
+            // Asked for all its highlights, the engine renders some photos' midtones darker (ProRAW by up to 0.7 stops).
+            let ratios = zip(standard, high).filter { (0.02...0.5).contains($0.0) && $0.1 > 0.001 }.map { log2(Double($0.0 / $0.1)) }.sorted()
+            if ratios.count > 100 { data.exposure = ratios[ratios.count / 2].clamped(to: -1.5...1.5) }
+        }
+        // Larger, so small highlights aren't averaged away.
+        let image = baseImage(with: settings, scale: scale(toFit: 1024), hdrExposure: data.exposure)
+        if let brightest = Self.linearPixels(image.applyingFilter("CIAreaMaximum", parameters: [kCIInputExtentKey: CIVector(cgRect: image.extent)]))?.max() {
+            data.peak = max(0, log2(Double(max(brightest, 1))))
+        }
+        return data
+    }
+
+    /// Each pixel's brightest channel, in linear light.
+    private static func linearPixels(_ image: CIImage) -> [Float]? {
+        let extent = image.extent.integral
+        guard !extent.isEmpty, !extent.isInfinite, extent.width * extent.height < 1_000_000 else { return nil }
+        let width = Int(extent.width), height = Int(extent.height)
+        var pixels = [SIMD4<Float>](repeating: .zero, count: width * height)
+        hdrMeasuringContext.render(image, toBitmap: &pixels, rowBytes: width * 16, bounds: extent, format: .RGBAf,
+                                   colorSpace: CGColorSpace(name: CGColorSpace.extendedLinearDisplayP3))
+        return pixels.map { max($0.x, $0.y, $0.z) }
+    }
+
+    /// In floating point throughout, as 16-bit highlights are.
+    private static let hdrMeasuringContext = CIContext(options: [.cacheIntermediates: false, .workingFormat: CIFormat.RGBAf])
 
     /// The whole frame as masks see it (RAW-318): with every edit that comes before them, uncropped. Color and
     /// Luminance Range masks select from it, and their eyedroppers sample it.
@@ -290,10 +363,16 @@ nonisolated final class DevelopSource {
     /// The decoded image before Lens Corrections and the shared pipeline: RAW decoding settings
     /// applied for RAW files, a downscaled original otherwise.
     func baseImage(with adjustments: PhotoAdjustments, scale: CGFloat) -> CIImage {
+        // Measured before decoding for the render, which it shares the RAW engine with.
+        baseImage(with: adjustments, scale: scale, hdrExposure: adjustments.hdr.isEnabled ? hdrData.exposure : 0)
+    }
+
+    private func baseImage(with adjustments: PhotoAdjustments, scale: CGFloat, hdrExposure: Double) -> CIImage {
         // The scale to decode the file at, and how much to enlarge that (a Smart Preview asked for more than it has).
         let decodeScale = min(1, scale / fileScale), enlargement = max(1, scale / fileScale)
         if let rawFilter, let rawDefaults {
             rawFilter.scaleFactor = Float(decodeScale)
+            rawFilter.extendedDynamicRangeAmount = adjustments.hdr.isEnabled ? Self.hdrAmount : rawDefaults.extendedDynamicRange
 
             let whiteBalance = adjustments.whiteBalance
             let temperature = whiteBalance.isActive
@@ -321,6 +400,7 @@ nonisolated final class DevelopSource {
             } ?? cameraProfile?.filter
             rawFilter.boostAmount = cameraProfile?.replacesTone == true ? 0 : rawDefaults.boost
             rawFilter.exposure = (light.isEnabled ? Float(light.exposure) : 0) + Float(correction) + Float(cameraProfile?.exposureOffset ?? 0)
+                + Float(hdrExposure)
 
             let noise = adjustments.noiseReduction
             // The engine's noise reduction comes before the stage, and the denoised pixels were made without it.
@@ -350,7 +430,7 @@ nonisolated final class DevelopSource {
                 return Self.enlarged(decodeScale < 1 ? Self.repairingEdges(output) : output, by: enlargement)
             }
         }
-        return Self.enlarged(scaledBaseImage(scale: decodeScale), by: enlargement)
+        return Self.enlarged(scaledBaseImage(scale: decodeScale, isHDR: adjustments.hdr.isEnabled), by: enlargement)
     }
 
     /// The RAW engine's linear stage, which AI Denoise works on (RAW-316): the file decoded at full size with As Shot
@@ -359,6 +439,7 @@ nonisolated final class DevelopSource {
     func denoiseStage(builtInLens: Bool) -> CIImage? {
         guard let rawFilter, let rawDefaults else { return nil }
         rawFilter.scaleFactor = 1
+        rawFilter.extendedDynamicRangeAmount = rawDefaults.extendedDynamicRange
         rawFilter.neutralTemperature = rawDefaults.neutralTemperature
         rawFilter.neutralTint = rawDefaults.neutralTint
         rawFilter.exposure = 0
@@ -456,9 +537,12 @@ nonisolated final class DevelopSource {
         return image.transformed(by: CGAffineTransform(translationX: -extent.minX, y: -extent.minY).scaledBy(x: factor, y: factor))
     }
 
-    private func scaledBaseImage(scale: CGFloat) -> CIImage {
-        guard let baseImage else { return CIImage.empty() }
-        if let scaledBase, abs(scaledBase.scale - scale) < 0.001 { return scaledBase.image }
+    /// How much of the highlights the RAW engine puts above SDR white in HDR, 0…2: all it has.
+    private static let hdrAmount: Float = 2
+
+    private func scaledBaseImage(scale: CGFloat, isHDR: Bool) -> CIImage {
+        guard let baseImage = isHDR ? hdrBaseImage : baseImage else { return CIImage.empty() }
+        if let scaledBase, abs(scaledBase.scale - scale) < 0.001, scaledBase.isHDR == isHDR { return scaledBase.image }
         let image: CIImage
         if scale >= 0.999 {
             image = baseImage
@@ -471,7 +555,7 @@ nonisolated final class DevelopSource {
             filter.aspectRatio = 1
             image = filter.outputImage ?? baseImage
         }
-        scaledBase = (scale, image)
+        scaledBase = (scale, isHDR, image)
         return image
     }
 
@@ -495,6 +579,7 @@ nonisolated enum AdjustmentPipeline {
         guard !extent.isEmpty, !extent.isInfinite else { return base }
         // An Adobe profile's own settings render with it, out of sight of the sliders.
         let adjustments = AdobeProfileLook.withProfileSettings(adjustments)
+        let hdrStops = source.hdrStops(for: adjustments), isHDR = hdrStops != nil
         // Remove spots' fills: rendering off the main thread waits for them, Develop's preview draws without
         // them until they're made (ADR 0004).
         let waiting = !Thread.isMainThread
@@ -541,7 +626,7 @@ nonisolated enum AdjustmentPipeline {
         // AI Denoise takes the noise reduction's place on a RAW photo (RAW-316).
         let reducesNoise = source.reducesNoiseInPipeline && !(source.isRaw && adjustments.denoise.isActive)
         image = applyTone(adjustments, to: image, longEdge: max(extent.width, extent.height), reducesNoise: reducesNoise,
-                          shadowsReference: shadowsReference)
+                          shadowsReference: shadowsReference, hdrStops: hdrStops)
 
         image = SharpenRenderer.apply(adjustments.sharpen, to: image, scale: scale)
 
@@ -552,7 +637,8 @@ nonisolated enum AdjustmentPipeline {
         // Subject, Background, Sky and Depth Range masks need what's found in the photo: off the main thread
         // (thumbnails, exports) wait for it to be found; Develop's preview draws without it until it's ready.
         let sources = source.subjectMattes.maskSources(for: source, adjustments: adjustments, waiting: !Thread.isMainThread)
-        image = LocalAdjustmentRenderer.apply(adjustments.masks, to: image, sources: sources, scale: scale, shadowsReference: shadowsReference)
+        image = LocalAdjustmentRenderer.apply(adjustments.masks, to: image, sources: sources, scale: scale, shadowsReference: shadowsReference,
+                                              hdrStops: hdrStops)
 
         // Portrait Lighting needs the people (refined onto the photo's edges), found and waited for the same way; before
         // Rim Light, so a rim lights the people after Stage has darkened what's behind them.
@@ -567,14 +653,18 @@ nonisolated enum AdjustmentPipeline {
                let found = source.faces.faces(for: source, adjustments: adjustments, waiting: waiting) {
                 faces = found.isEmpty ? PortraitLightingRenderer.standIn(for: people).map { [$0] } ?? [] : found
             }
-            image = PortraitLightingRenderer.apply(portraitLighting, to: image, people: people?.image, faces: faces)
+            image = HDRRenderer.withinSDR(image, isHDR: isHDR) {
+                PortraitLightingRenderer.apply(portraitLighting, to: $0, people: people?.image, faces: faces)
+            }
         }
 
         // Rim Light lights the subject's edges, so it needs the subject too (refined onto the photo's edges), found and
         // waited for the same way; on the whole frame, before the crop.
         if adjustments.rimLight.isActive {
             let rimSubject = source.subjectMattes.refinedMatte(for: source, adjustments: adjustments, waiting: !Thread.isMainThread)
-            image = RimLightRenderer.apply(adjustments.rimLight, to: image, subject: rimSubject?.image)
+            image = HDRRenderer.withinSDR(image, isHDR: isHDR) {
+                RimLightRenderer.apply(adjustments.rimLight, to: $0, subject: rimSubject?.image)
+            }
         }
 
         // Straighten and crop before the vignette and grain, so they follow the crop (Lightroom's
@@ -584,7 +674,7 @@ nonisolated enum AdjustmentPipeline {
 
         image = VignetteRenderer.apply(adjustments.vignette, to: image)
 
-        image = applyGrain(adjustments.effects, to: image, extent: extent, scale: scale)
+        image = applyGrain(adjustments.effects, to: image, extent: extent, scale: scale, isHDR: isHDR)
 
         return image.cropped(to: extent)
     }
@@ -593,8 +683,10 @@ nonisolated enum AdjustmentPipeline {
     /// photo, and for a mask's own sections (``LocalAdjustmentRenderer``). Noise reduction runs here only when
     /// the RAW engine hasn't done it (`reducesNoise`).
     /// `shadowsReference` is the photo's bright end, for per-pixel Shadows (``DevelopSource/shadowsReference(exposure:)``).
+    /// `hdrStops`: the photo is edited in HDR and covers these stops above SDR white, where nothing may clip.
     static func applyTone(_ adjustments: PhotoAdjustments, to input: CIImage, longEdge: CGFloat, reducesNoise: Bool,
-                          shadowsReference: Double = ColorLUT.Transform.defaultShadowsReference) -> CIImage {
+                          shadowsReference: Double = ColorLUT.Transform.defaultShadowsReference, hdrStops: Double? = nil) -> CIImage {
+        let isHDR = hdrStops != nil
         var image = input
         let noise = adjustments.noiseReduction
         if reducesNoise, noise.isActive {
@@ -608,37 +700,48 @@ nonisolated enum AdjustmentPipeline {
         let light = adjustments.light
         // Shadows under the per-pixel process renders in the color table instead (RAW-230).
         let filterShadows = light.shadowsProcess == .highlightShadowFilter ? light.shadows : 0
-        if light.isEnabled, light.brilliance != 0 || light.highlights < 0 || filterShadows != 0 {
+        // In HDR the filter only does shadows: pulling highlights above SDR white down, it makes them brighter, so the
+        // color table does that.
+        if light.isEnabled, light.brilliance != 0 || (light.highlights < 0 && !isHDR) || filterShadows != 0 {
             let filter = CIFilter.highlightShadowAdjust()
             filter.inputImage = image
             filter.shadowAmount = Float((filterShadows + 0.5 * light.brilliance).clamped(to: -1...1))
-            filter.highlightAmount = Float((1 + min(light.highlights, 0) - 0.3 * max(light.brilliance, 0)).clamped(to: 0...1))
+            filter.highlightAmount = isHDR ? 1 : Float((1 + min(light.highlights, 0) - 0.3 * max(light.brilliance, 0)).clamped(to: 0...1))
             image = filter.outputImage ?? image
         }
 
         // An Adobe profile: its look under everything that follows (curves, color, black and white).
         let profile = adjustments.profile
         if profile.isEnabled, profile.amount != 0, let id = profile.adobeID {
-            for cube in AdobeProfileLibrary.shared.cubes(id: id, amount: profile.amount) {
+            let cubes = AdobeProfileLibrary.shared.cubes(id: id, amount: profile.amount)
+            if !cubes.isEmpty {
+                image = HDRRenderer.withinSDR(image, isHDR: isHDR) { input in
+                    cubes.reduce(input) { image, cube in
+                        let filter = CIFilter.colorCubeWithColorSpace()
+                        filter.inputImage = image
+                        filter.cubeDimension = Float(cube.dimension)
+                        filter.cubeData = cube.data
+                        filter.colorSpace = CGColorSpace(name: cube.colorSpaceName as CFString)
+                        return filter.outputImage ?? image
+                    }
+                }
+            }
+        }
+
+        if let key = ColorLUT.key(for: adjustments, shadowsReference: shadowsReference, hdrStops: hdrStops) {
+            if isHDR {
+                image = HDRRenderer.apply(key, to: image)
+            } else {
                 let filter = CIFilter.colorCubeWithColorSpace()
                 filter.inputImage = image
-                filter.cubeDimension = Float(cube.dimension)
-                filter.cubeData = cube.data
-                filter.colorSpace = CGColorSpace(name: cube.colorSpaceName as CFString)
+                filter.cubeDimension = Float(ColorLUT.dimension)
+                filter.cubeData = ColorLUT.cubeData(for: key)
+                filter.colorSpace = CGColorSpace(name: CGColorSpace.sRGB)
                 image = filter.outputImage ?? image
             }
         }
 
-        if let key = ColorLUT.key(for: adjustments, shadowsReference: shadowsReference) {
-            let filter = CIFilter.colorCubeWithColorSpace()
-            filter.inputImage = image
-            filter.cubeDimension = Float(ColorLUT.dimension)
-            filter.cubeData = ColorLUT.cubeData(for: key)
-            filter.colorSpace = CGColorSpace(name: CGColorSpace.sRGB)
-            image = filter.outputImage ?? image
-        }
-
-        image = PresenceRenderer.apply(adjustments.presence, to: image, longEdge: longEdge)
+        image = PresenceRenderer.apply(adjustments.presence, to: image, longEdge: longEdge, isHDR: isHDR)
 
         if adjustments.definition.isActive {
             let filter = CIFilter.unsharpMask()
@@ -652,14 +755,17 @@ nonisolated enum AdjustmentPipeline {
     }
 
     /// `image` with the effects' grain, under its process: the photo's, or a mask's (``LocalAdjustmentRenderer``).
-    static func applyGrain(_ effects: PhotoAdjustments.Effects, to image: CIImage, extent: CGRect, scale: CGFloat) -> CIImage {
+    static func applyGrain(_ effects: PhotoAdjustments.Effects, to image: CIImage, extent: CGRect, scale: CGFloat,
+                           isHDR: Bool = false) -> CIImage {
         guard effects.isActive, effects.grain > 0, !extent.isInfinite else { return image }
         switch effects.grainProcess {
         case .fitted:
             return FittedGrainRenderer.apply(effects, to: image, extent: extent, scale: scale)
         case .overlay:
             guard let grain = grainLayer(effects, extent: extent, scale: scale) else { return image }
-            return grain.applyingFilter("CIOverlayBlendMode", parameters: [kCIInputBackgroundImageKey: image]).cropped(to: extent)
+            return HDRRenderer.withinSDR(image, isHDR: isHDR) {
+                grain.applyingFilter("CIOverlayBlendMode", parameters: [kCIInputBackgroundImageKey: $0]).cropped(to: extent)
+            }
         }
     }
 

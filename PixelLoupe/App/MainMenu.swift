@@ -139,6 +139,7 @@ import AppKit
     @objc optional func maskingTool(_ sender: Any?)
     @objc optional func removeTool(_ sender: Any?)
     @objc optional func spotRemovalTool(_ sender: Any?)
+    @objc optional func toggleHDR(_ sender: Any?)
     @objc optional func addLinearMask(_ sender: Any?)
     @objc optional func addRadialMask(_ sender: Any?)
     @objc optional func addBrushMask(_ sender: Any?)
@@ -186,6 +187,11 @@ enum MainMenu {
     /// Photo ▸ Enhance…, also in the grid's and Develop's context menus, with Lightroom's shortcut.
     static func enhanceItem() -> NSMenuItem {
         item(String(localized: "Enhance…"), #selector(PixelLoupeActions.enhancePhotos(_:)), "i", modifiers: [.control, .option])
+    }
+
+    /// Photo ▸ Edit in HDR, also in Develop's context menu. The window handles ⇧H as a key.
+    static func hdrItem() -> NSMenuItem {
+        item(String(localized: "Edit in HDR"), #selector(PixelLoupeActions.toggleHDR(_:)), "h", modifiers: [.shift])
     }
 
     /// Photo ▸ Photo Merge, also in the grid's context menu, with Lightroom's shortcuts: ⌃H for HDR and
@@ -382,6 +388,7 @@ enum MainMenu {
         menu.addItem(item(String(localized: "Restore Orientation from Metadata"), #selector(PixelLoupeActions.restoreOrientationFromMetadata(_:))))
         menu.addItem(.separator())
         menu.addItem(item(String(localized: "Auto Light"), #selector(PixelLoupeActions.autoLight(_:)), "u"))
+        menu.addItem(hdrItem())
         menu.addItem(item(String(localized: "Revert to Original"), #selector(PixelLoupeActions.revertToOriginal(_:)), "r", modifiers: [.command, .shift]))
         // Lightroom's Copy Settings / Paste Settings: a photo's settings, or a preset copied in Develop's Presets panel.
         menu.addItem(item(String(localized: "Copy Settings"), #selector(PixelLoupeActions.copySettings(_:)), "c", modifiers: [.command, .shift]))
