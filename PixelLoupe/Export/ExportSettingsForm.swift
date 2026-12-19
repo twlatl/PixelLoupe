@@ -484,12 +484,12 @@ final class ExportSettingsForm: NSObject, NSTextFieldDelegate {
         popUp(extensionsPopUp, ExportSettings.ExtensionCase.allCases.map(\.title))
         field(customTextField)
         field(startNumberField, width: 70)
-        field(dateFormatBox, width: 150)
+        field(dateFormatBox, width: 200)
         dateFormatBox.removeAllItems()
         dateFormatBox.addItems(withObjectValues: ExportSettings.dateFormats)
         dateFormatBox.completes = false
         dateFormatBox.numberOfVisibleItems = ExportSettings.dateFormats.count
-        dateFormatBox.toolTip = String(localized: "YYYY or YY is the year, MM the month and DD the day")
+        dateFormatBox.toolTip = String(localized: "YYYY or YY is the year, MM the month, DD the day, hh the hour, mm the minutes and ss the seconds")
         dateFormatBox.setAccessibilityLabel(String(localized: "Date Format"))
         dateFormatBox.setAccessibilityIdentifier("exportDateFormat")
         exampleLabel.setAccessibilityIdentifier("exportExampleName")

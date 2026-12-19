@@ -134,7 +134,7 @@ nonisolated enum ExportNaming {
             case .customName: custom
             case .customNameSequence: "\(custom)-\(number)"
             case .customNameOfTotal: "\(custom) (\(index + 1) of \(total))"
-            case .dateFilename: "\(dateText(item.captureDate, format: settings.dateFormat))-\(original)"
+            case .dateFilename: "\(dateText(item.captureDate, format: settings.dateFormat))\(original)"
             }
         }
         base = base.replacingOccurrences(of: "/", with: "-").replacingOccurrences(of: ":", with: "-")
@@ -142,20 +142,28 @@ nonisolated enum ExportNaming {
         return "\(base).\(settings.extensionCase == .uppercase ? ext.uppercased() : ext.lowercased())"
     }
 
-    /// `date` as `format` writes it ("YYYYMMDD" is "20261015"), in local time, as capture dates are shown. A blank
-    /// format is the default one.
+    /// `date` as `format` writes it ("YYYYMMDD_hhmmss" is "20261015_183005"), in local time, as capture dates are
+    /// shown. A blank format is the default one.
     static func dateText(_ date: Date, format: String, timeZone: TimeZone = .current) -> String {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = timeZone
-        let parts = calendar.dateComponents([.year, .month, .day], from: date)
-        let year = parts.year ?? 0
-        let trimmed = format.trimmingCharacters(in: .whitespaces)
-        return (trimmed.isEmpty ? ExportSettings.defaultDateFormat : trimmed).replacing(/YYYY|YY|MM|DD/) { match in
+        let parts = calendar.dateComponents([.year, .month, .day, .hour, .minute, .second], from: date)
+        func digits(_ value: Int?) -> String { String(format: "%02d", (value ?? 0) % 100) }
+        func time(_ letters: String) -> String {
+            letters.replacingOccurrences(of: "hh", with: digits(parts.hour))
+                .replacingOccurrences(of: "mm", with: digits(parts.minute))
+                .replacingOccurrences(of: "ss", with: digits(parts.second))
+        }
+        let isBlank = format.trimmingCharacters(in: .whitespaces).isEmpty
+        return (isBlank ? ExportSettings.defaultDateFormat : format).replacing(/YYYY|YY|MM|DD|[a-z]+/) { match in
             switch match.output {
-            case "YYYY": String(format: "%04d", year)
-            case "YY": String(format: "%02d", year % 100)
-            case "MM": String(format: "%02d", parts.month ?? 0)
-            default: String(format: "%02d", parts.day ?? 0)
+            case "YYYY": String(format: "%04d", parts.year ?? 0)
+            case "YY": digits(parts.year)
+            case "MM": digits(parts.month)
+            case "DD": digits(parts.day)
+            // Only letters that are all time parts are the time: the "mm" in "Summer" isn't the minutes.
+            case let letters where letters.wholeMatch(of: /(?:hh|mm|ss)+/) != nil: time(String(letters))
+            default: String(match.output)
             }
         }
     }

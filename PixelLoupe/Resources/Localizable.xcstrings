@@ -163686,61 +163686,61 @@
         }
       }
     },
-    "YYYY or YY is the year, MM the month and DD the day" : {
+    "YYYY or YY is the year, MM the month, DD the day, hh the hour, mm the minutes and ss the seconds" : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "YYYY oder YY ist das Jahr, MM der Monat und DD der Tag"
+            "value" : "YYYY oder YY ist das Jahr, MM der Monat, DD der Tag, hh die Stunde, mm die Minuten und ss die Sekunden"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "YYYY o YY es el año, MM el mes y DD el día"
+            "value" : "YYYY o YY es el año, MM el mes, DD el día, hh la hora, mm los minutos y ss los segundos"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "YYYY ou YY est l’année, MM le mois et DD le jour"
+            "value" : "YYYY ou YY est l’année, MM le mois, DD le jour, hh l’heure, mm les minutes et ss les secondes"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "YYYY o YY è l’anno, MM il mese e DD il giorno"
+            "value" : "YYYY o YY è l’anno, MM il mese, DD il giorno, hh l’ora, mm i minuti e ss i secondi"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "YYYYまたはYYは年、MMは月、DDは日です"
+            "value" : "YYYYまたはYYは年、MMは月、DDは日、hhは時、mmは分、ssは秒です"
           }
         },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "YYYY of YY is het jaar, MM de maand en DD de dag"
+            "value" : "YYYY of YY is het jaar, MM de maand, DD de dag, hh het uur, mm de minuten en ss de seconden"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "YYYY ou YY é o ano, MM o mês e DD o dia"
+            "value" : "YYYY ou YY é o ano, MM o mês, DD o dia, hh a hora, mm os minutos e ss os segundos"
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "YYYY или YY — год, MM — месяц, DD — день"
+            "value" : "YYYY или YY — год, MM — месяц, DD — день, hh — часы, mm — минуты, ss — секунды"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "YYYY 或 YY 为年，MM 为月，DD 为日"
+            "value" : "YYYY 或 YY 为年，MM 为月，DD 为日，hh 为时，mm 为分，ss 为秒"
           }
         }
       }

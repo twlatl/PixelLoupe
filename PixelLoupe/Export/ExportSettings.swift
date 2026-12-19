@@ -68,15 +68,19 @@ nonisolated struct ExportSettings: Codable, Equatable, Sendable {
         var title: String { self == .lowercase ? String(localized: "Lowercase") : String(localized: "Uppercase") }
     }
 
-    static let defaultDateFormat = "YYYY-MM-DD"
+    static let defaultDateFormat = "YYYY-MM-DD-"
     /// The date formats offered; others can be typed.
-    static let dateFormats = [defaultDateFormat, "YYYYMMDD", "YYMMDD", "YYYY_MM_DD", "YYYY.MM.DD", "DD-MM-YYYY", "YYYY-MM", "YYYY"]
+    static let dateFormats = [
+        defaultDateFormat, "YYYYMMDD", "YYYYMMDD-", "YYYYMMDD_hhmmss", "YYYYMMDD_hhmmss-", "YYYY-MM-DD_hh-mm-ss-",
+        "YYMMDD", "YYMMDD-", "DD-MM-YYYY-", "YYYY-",
+    ]
 
     var renames = false
     var namingTemplate = NamingTemplate.filename
     var customText = "Untitled"
     var startNumber = 1
-    /// How Date - Filename writes the capture date: YYYY, YY, MM and DD stand for its parts, and anything else is kept.
+    /// What Date - Filename puts right before the file name: YYYY, YY, MM and DD stand for the capture date's
+    /// parts, hh, mm and ss for its time's, and anything else is kept, such as the hyphen that sets the name apart.
     var dateFormat = Self.defaultDateFormat
     var extensionCase = ExtensionCase.lowercase
 
