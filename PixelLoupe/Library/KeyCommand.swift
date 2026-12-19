@@ -29,6 +29,7 @@ enum KeyCommand: Equatable {
     case maskingTool            // ⇧W (Develop's Masking)
     case removeTool             // Q (Develop's Remove, as in Lightroom)
     case spotRemovalTool        // ⇧Q (Develop's Spot Removal)
+    case hdr                    // ⇧H (Develop's HDR)
     case linearMask             // M
     case radialMask             // ⇧M
     case brushMask              // K
@@ -46,7 +47,7 @@ enum KeyCommand: Equatable {
         let modifiers = event.modifierFlags
             .intersection(.deviceIndependentFlagsMask)
             .subtracting([.numericPad, .function, .capsLock])
-        // The few shifted commands: Move to Top of Stack, Lightroom's Masking (⇧W), Spot Removal (⇧Q), Radial Gradient (⇧M),
+        // The few shifted commands: Move to Top of Stack, Lightroom's Masking (⇧W), Spot Removal (⇧Q), HDR (⇧H), Radial Gradient (⇧M),
         // brush feather (⇧[ ⇧]), Before/After Split Screen (⇧Y), the crop guide's orientation (⇧O), and the secondary window's views (⇧G, ⇧E,
         // ⇧C, ⇧N).
         if modifiers == .shift {
@@ -56,6 +57,7 @@ enum KeyCommand: Equatable {
             case "s": self = .moveToTopOfStack
             case "w": self = .maskingTool
             case "q": self = .spotRemovalTool
+            case "h": self = .hdr
             case "m": self = .radialMask
             case "g": self = .secondaryView(.grid)
             case "e": self = .secondaryView(.loupe)

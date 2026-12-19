@@ -157,6 +157,8 @@ Developer ID, as notarization requires. The disk image is APFS with LZFSE compre
 | `⌘⇧`-drag | Develop Masking: zoom continuously around where the drag begins, right to zoom in and left to zoom out (Lightroom's scrubby zoom); the pointer is a magnifier with arrows while `⌘⇧` is held, and the Navigator shows the zoom as a percentage |
 | `Q` | Develop Remove: paint to remove, heal or clone (with Detect Objects, Return removes the area found and Esc cancels; Delete removes the selected spot) |
 | `⇧Q` | Develop Spot Removal: click heal and clone spots, and red eyes |
+| `⇧H` | Develop: edit the photo in HDR, or stop |
+| `⌥`-click (held) | Develop, on the histogram: show only what's clipped, shadows from its dark sections and highlights from the others |
 | `⌥`-drag | In Remove, while a detected area waits for Remove: paint with the opposite of the Selected card's Add / Subtract (the brush shows a minus while it takes away) |
 | `P` / `U` / `X` | Flagged / Unflagged / Rejected |
 | `6` / `7` / `8` / `9` | Color label red / yellow / green / blue; press the same key again to clear it (purple has no key, as in Lightroom: Photo ▸ Set Color Label) |
@@ -1010,14 +1012,49 @@ the low end more room) and **Tint** (−150…+150) sliders drawn blue to yellow
 ## Histogram (Develop)
 
 The top of Develop's right sidebar shows the photo's red, green and blue histogram as edited (gray where all three
-overlap), with the ISO, focal length, aperture and shutter speed underneath.
+overlap), with the ISO, focal length, aperture and shutter speed underneath. The triangle beside **Histogram / Vectorscope**
+closes both, leaving more room for the panels below; PixelLoupe remembers it.
 
 - **Drag to adjust**, as in Lightroom: the histogram is split into five zones, from left to right Black Point,
   Shadows, Exposure, Highlights and White Point (Levels ▸ Input White). Hover to see the zone and its value; drag right
   to brighten, left to darken. Each drag is one undoable edit.
+- **See only what's clipped:** hold `⌥` and press on the histogram, as in Lightroom, until you let go. Black Point and Shadows
+  show the clipped shadows on white (a color where only some channels are clipped); the other sections show the clipped
+  highlights on black. In HDR those are yellow above SDR white, and red where they're brighter than the display can show.
+  Dragging still adjusts the section, with the clipping shown as it changes.
 - **Clipping:** the triangles in the top corners light up when shadows (left) or highlights (right) are clipped, in
   the clipped channels' color (white for all three). Hover to preview the clipped areas on the photo (blue for
   shadows, red for highlights), click to keep them shown, or press `J` for both.
+
+- **HDR:** for a photo edited in HDR the histogram is split: SDR on the left, HDR on the right, with a dashed line at
+  each stop above SDR white. The stops the display can't show at its current brightness are shaded, and the highlight
+  triangle lights up for colors beyond them. Over a highlight, the pointer shows how many stops above SDR white it is. The sections are
+  where Lightroom has them: Exposure ends at SDR white, Highlights is the first half of HDR and White Point the second.
+
+## HDR (Develop)
+
+**HDR**, at the top of the Light section (also `⇧H`, Photo ▸ Edit in HDR and the photo's right-click menu), edits the photo in high dynamic range: on displays that can show them, its
+highlights are brighter than SDR white by as many stops as the photo has data for (RAW-350). The histogram, the Tone Curve
+and HDR Limit cover that many: at least 4, 8 for a photo with 8, and more as Exposure or Whites brightens it. It works on RAW photos, and on HDR images such as iPhone
+photos with a gain map. It's off until you turn it on, and photos without it look as they always have.
+**Settings ▸ General ▸ Enable HDR editing by default for HDR photos** (off by default) starts HDR images and HDR merges added
+from then on with HDR on. Turning it on shows four slates about HDR; Learn More… shows them again. Their pictures are
+`HDRGuide1` to `HDRGuide4` in `Assets.xcassets` (700 × 700 pixels), drawn by `Design/HDRGuide/make-cards.swift`.
+
+- **HDR Limit** (under Light's sliders) is the brightest the photo gets, in stops above SDR white. Highlights roll off toward it
+  rather than clipping. All the way up there's no limit.
+- **Visualize HDR** colors the parts brighter than SDR white by how far above it they are: teal for the first stop, blue
+  for the second, purple for the third and magenta for the fourth, then red, orange, yellow and cream. It works on any
+  display.
+- Highlights and Whites move bright tones into HDR and back, and the **Tone Curve** runs on into HDR on both axes.
+- **SDR Rendition**, a section that appears below Light, sets how the photo looks where there's no HDR, with Brightness,
+  Contrast, Clarity, Highlights, Shadows, Whites and Highlight Saturation. **Preview for SDR Display** shows it, and
+  **Compare HDR and SDR** shows both at once, either side of a line to drag. Thumbnails,
+  slideshows, web galleries, contact sheets and SDR exports use it.
+- Library's loupe, Compare and Survey show HDR too. Copy Settings, Sync and presets can carry the HDR settings, and they're
+  imported from Lightroom.
+
+See `docs/adr/0009-hdr-editing.md`.
 
 ## Lens Corrections (Develop)
 
@@ -1110,8 +1147,12 @@ right:
   what to do with existing files (ask, choose a new name, overwrite or skip).
 - **File Naming:** Filename, Filename - Sequence, Filename-Edit, Custom Name (with a sequence, or "x of y"), Date - Filename; lower- or
   uppercase extensions.
-- **File Settings:** JPEG (quality, or a file size limit), HEIC, JPEG XL (quality, or lossless), WebP (quality, or
+- **File Settings:** JPEG (quality, or a file size limit), HEIC, AVIF, JPEG XL (quality, or lossless), WebP (quality, or
   lossless; up to 16,383 pixels a side), TIFF (8/16-bit, LZW or ZIP), PNG (8/16-bit), PSD, or the untouched Original; sRGB, Display P3, Adobe RGB (1998) or ProPhoto RGB.
+  **HDR Output** writes photos edited in HDR with their highlights, in HDR sRGB, HDR P3 or HDR Rec. 2020: a JPEG as the SDR
+  rendition with a gain map, HEIC as 10-bit HEIF (`.hif`), AVIF at 10 bits, and JPEG XL, TIFF, PNG and PSD at 16. Other
+  photos, and WebP, are written in SDR. These files end 5.6 stops above SDR white (PQ's 10,000 nits); highlights
+  past that roll off toward it.
 - **Image Sizing:** width & height, dimensions, long or short edge, megapixels or percentage, in pixels, inches or
   cm; resolution; Don't Enlarge.
 - **Output Sharpening** for screen, matte or glossy paper; **Metadata** (from copyright only to all, removing person

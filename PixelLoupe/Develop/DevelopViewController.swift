@@ -17,6 +17,8 @@ final class DevelopViewController: NSViewController, MTKViewDelegate {
         CIContext(mtlCommandQueue: $0, options: [.workingColorSpace: CGColorSpace(name: CGColorSpace.extendedLinearDisplayP3)!])
     }
     private let colorSpace = CGColorSpace(name: CGColorSpace.displayP3)!
+    /// The canvas's while it shows a photo edited in HDR: 1 is SDR white, and highlights go above it.
+    private let hdrColorSpace = CGColorSpace(name: CGColorSpace.extendedLinearDisplayP3)!
 
     private var metalView: MTKView!
     private let previewContainer = MatteView()
@@ -124,8 +126,15 @@ final class DevelopViewController: NSViewController, MTKViewDelegate {
     /// Ends `scaleHold`'s resize once the size has stopped changing.
     private var resizeSettle: DispatchWorkItem?
     private let histogramView = HistogramView()
+    /// The header that opens and closes ``histogramView``, like the Adjust panel's sections.
+    private let histogramSection = AdjustmentSectionView(
+        title: String(localized: "Histogram / Vectorscope"), symbolName: "chart.bar.xaxis", hasToggle: false, expandedByDefault: true,
+        contentInsets: NSEdgeInsets(top: 2, left: 0, bottom: 2, right: 0)
+    )
     /// The clipping overlays drawn on the preview (switched on, or previewed by hovering).
     private var clippingDisplay: (shadows: Bool, highlights: Bool) = (false, false)
+    /// The histogram zone being Option-clicked, which shows only what's clipped.
+    private var clippingZone: HistogramZone?
     /// What the histogram was last computed for, so redraws that change nothing (such as the
     /// loupe moving) don't recompute it.
     private var histogramKey: HistogramKey?
@@ -149,6 +158,10 @@ final class DevelopViewController: NSViewController, MTKViewDelegate {
         didSet {
             if adjustments.portraitLighting != oldValue.portraitLighting { lightingPanel.portraitLighting.display(adjustments.portraitLighting) }
             if adjustments.rimLight != oldValue.rimLight { lightingPanel.rimLight.display(adjustments.rimLight) }
+            if adjustments.hdr.isEnabled != oldValue.hdr.isEnabled {
+                maskPanel.photoIsHDR = adjustments.hdr.isEnabled
+                presetsPanel.photo?.isHDR = adjustments.hdr.isEnabled
+            }
         }
     }
     private var displayedPhotoID: NSManagedObjectID?
@@ -159,6 +172,8 @@ final class DevelopViewController: NSViewController, MTKViewDelegate {
     private var superResolutionObserver: NSObjectProtocol?
     /// Where its line is, as a fraction of the photo's visible width.
     private var comparisonDivider: CGFloat = 0.5
+    /// Where Compare HDR and SDR's line is, likewise.
+    private var renditionDivider: CGFloat = 0.5
 
     init(store: CatalogStore, state: LibraryState) {
         self.store = store
@@ -226,11 +241,16 @@ final class DevelopViewController: NSViewController, MTKViewDelegate {
         }
         beforeAfterOverlay.onDrag = { [weak self] fraction in
             guard let self else { return }
-            comparisonDivider = fraction.clamped(to: 0...1)
+            if case .renditions? = beforeAfterOverlay.arrangement {
+                renditionDivider = fraction.clamped(to: 0...1)
+            } else {
+                comparisonDivider = fraction.clamped(to: 0...1)
+            }
             metalView.needsDisplay = true
         }
-        // Right-clicking the photo offers Enhance, as in Lightroom; the catalog window handles it.
+        // Right-clicking the photo offers HDR, and Enhance, as in Lightroom; the catalog window handles it.
         let photoMenu = NSMenu()
+        photoMenu.addItem(MainMenu.hdrItem())
         photoMenu.addItem(MainMenu.enhanceItem())
         zoomClickView.menu = photoMenu
         // Redraw the preview when the theme or Matte Color changes.
@@ -317,6 +337,10 @@ final class DevelopViewController: NSViewController, MTKViewDelegate {
             guard let self, let source, let ciContext else { return nil }
             return AdjustmentPipeline.autoLight(for: source, current: adjustments, context: ciContext)
         }
+        panel.onHDRDisplayChange = { [weak self] in self?.metalView.needsDisplay = true }
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(screenParametersDidChange(_:)), name: NSApplication.didChangeScreenParametersNotification, object: nil
+        )
         panel.onPickWhiteBalance = { [weak self] on in
             guard let self else { return }
             whiteBalancePicker.isHidden = !(on && state.developTool == .adjust)
@@ -485,15 +509,18 @@ final class DevelopViewController: NSViewController, MTKViewDelegate {
         panel.addEmbeddedSection(String(localized: "Presets"), symbol: "photo.on.rectangle.angled", content: presetsPanel.view, atTop: true)
         panel.addEmbeddedSection(String(localized: "Lens Corrections"), symbol: "camera", content: lensPanel.view, atTop: false)
         let content = [panel.view, lightingPanel.view, cropPanel.view, maskPanel.view, removePanel.view, retouchPanel.view, historyPanel.view]
-        for view in [histogramView, header, activeToolDot, headerLine] + content {
+        histogramSection.addControl(histogramView)
+        // The vectorscope isn't worked out while it's closed, so opening it redraws.
+        histogramSection.onExpansionChange = { [weak self] in self?.metalView.needsDisplay = true }
+        for view in [histogramSection, header, activeToolDot, headerLine] + content {
             view.translatesAutoresizingMaskIntoConstraints = false
             sidebar.addSubview(view)
         }
         NSLayoutConstraint.activate([
-            histogramView.topAnchor.constraint(equalTo: sidebar.topAnchor, constant: 12),
-            histogramView.leadingAnchor.constraint(equalTo: sidebar.leadingAnchor, constant: 14),
-            histogramView.trailingAnchor.constraint(equalTo: sidebar.trailingAnchor, constant: -14),
-            header.topAnchor.constraint(equalTo: histogramView.bottomAnchor, constant: 2),
+            histogramSection.topAnchor.constraint(equalTo: sidebar.topAnchor, constant: 12),
+            histogramSection.leadingAnchor.constraint(equalTo: sidebar.leadingAnchor, constant: 14),
+            histogramSection.trailingAnchor.constraint(equalTo: sidebar.trailingAnchor, constant: -14),
+            header.topAnchor.constraint(equalTo: histogramSection.bottomAnchor, constant: 2),
             header.leadingAnchor.constraint(equalTo: sidebar.leadingAnchor),
             header.trailingAnchor.constraint(equalTo: sidebar.trailingAnchor),
             // The active tool's dot under the icons, then the separator below it.
@@ -573,6 +600,46 @@ final class DevelopViewController: NSViewController, MTKViewDelegate {
         return image
     }
 
+    // MARK: - HDR
+
+    var canToggleHDR: Bool { source != nil && panel.isEditingEnabled }
+    var isEditingHDR: Bool { adjustments.hdr.isEnabled }
+
+    /// ⇧H, Photo ▸ Edit in HDR and the photo's context menu: the HDR checkbox in Light.
+    func toggleHDR() { panel.toggleHDR() }
+
+    /// What the preview shows of a photo edited in HDR: its highlights above SDR white, unless Preview for SDR Display is on.
+    private func previewRange(_ adjustments: PhotoAdjustments) -> PhotoDynamicRange {
+        adjustments.hdr.isEnabled && !panel.previewsSDR ? .high : .standard
+    }
+
+    /// How many stops above SDR white the window's screen shows at its current brightness. Before anything HDR is on
+    /// screen it reports none, so then the most it could.
+    private var displayHeadroom: Double {
+        guard let screen = view.window?.screen else { return 0 }
+        let current = screen.maximumExtendedDynamicRangeColorComponentValue
+        let brightest = current > 1 ? current : screen.maximumPotentialExtendedDynamicRangeColorComponentValue
+        return log2(max(Double(brightest), 1)).clamped(to: 0...HDRTone.ceilingStops)
+    }
+
+    /// The display's brightness, and so its headroom, changed (this comes often), or the screens did.
+    @objc private func screenParametersDidChange(_ notification: Notification) {
+        guard isViewLoaded, adjustments.hdr.isEnabled else { return }
+        let headroom = displayHeadroom
+        guard abs(headroom - histogramView.displayHeadroom) > 0.05 else { return }
+        histogramView.displayHeadroom = headroom
+        if clippingDisplay.highlights { metalView.needsDisplay = true }
+    }
+
+    /// Switches the canvas between its 8-bit SDR pixels and floating-point HDR ones.
+    private func setCanvasHDR(_ isHDR: Bool) {
+        let format: MTLPixelFormat = isHDR ? .rgba16Float : .bgra8Unorm
+        guard metalView.colorPixelFormat != format else { return }
+        metalView.colorPixelFormat = format
+        metalView.colorspace = isHDR ? hdrColorSpace : colorSpace
+        metalView.layer?.preferredDynamicRange = isHDR ? .high : .standard
+    }
+
     // MARK: - Histogram
 
     private func configureHistogram() {
@@ -584,6 +651,10 @@ final class DevelopViewController: NSViewController, MTKViewDelegate {
         }
         histogramView.onClippingDisplayChange = { [weak self] shadows, highlights in
             self?.clippingDisplay = (shadows, highlights)
+            self?.metalView.needsDisplay = true
+        }
+        histogramView.onClippingZoneChange = { [weak self] zone in
+            self?.clippingZone = zone
             self?.metalView.needsDisplay = true
         }
         histogramView.settings = HistogramSettings.load()
@@ -612,21 +683,24 @@ final class DevelopViewController: NSViewController, MTKViewDelegate {
         let photo: NSManagedObjectID
         let adjustments: PhotoAdjustments
         let cropping: Bool
+        /// The stops above SDR white it covers; nil in SDR.
+        let hdrStops: Double?
         /// The vectorscope's color space, or nil when it's hidden.
         let vectorscope: VectorscopeColorSpace?
     }
 
     /// Computes the histogram of the photo as drawn, off the main thread. While one is computing,
     /// only the newest request waits, so slider and histogram drags stay live.
-    private func requestHistogram(for image: CIImage, adjustments: PhotoAdjustments, cropping: Bool) {
+    private func requestHistogram(for image: CIImage, adjustments: PhotoAdjustments, cropping: Bool, hdrStops: Double?) {
         guard let photo = displayedPhotoID else { return }
         let settings = histogramView.settings ?? HistogramSettings()
-        let key = HistogramKey(photo: photo, adjustments: adjustments, cropping: cropping,
-                               vectorscope: settings.showsVectorscope ? settings.vectorscopeColorSpace : nil)
+        let key = HistogramKey(photo: photo, adjustments: adjustments, cropping: cropping, hdrStops: hdrStops,
+                               vectorscope: settings.showsVectorscope && histogramSection.isExpanded ? settings.vectorscopeColorSpace : nil)
         guard key != histogramKey else { return }
         let photoChanged = key.photo != histogramKey?.photo || key.adjustments != histogramKey?.adjustments || key.cropping != histogramKey?.cropping
+            || key.hdrStops != histogramKey?.hdrStops
         histogramKey = key
-        let input = HistogramCalculator.Input(image: image)
+        let input = HistogramCalculator.Input(image: image, hdrStops: hdrStops)
         histogramInput = cropping ? nil : input
         if photoChanged { readPointerColor() }
         if histogramTask != nil {
@@ -2627,6 +2701,7 @@ final class DevelopViewController: NSViewController, MTKViewDelegate {
         panel.cameraModel = photo.cameraModel
         loadSuperResolutionStatus()
         presetsPanel.photo = .init(cameraModel: photo.cameraModel)
+        presetsPanel.photo?.isHDR = adjustments.hdr.isEnabled
         infoLabel.stringValue = [
             photo.fileName,
             [photo.cameraMake, photo.cameraModel].compactMap { $0 }.joined(separator: " "),
@@ -2649,6 +2724,7 @@ final class DevelopViewController: NSViewController, MTKViewDelegate {
         let previews = store.standardPreviews
         let uuid = photo.id
         let showsPreview = previews.isCurrent(uuid) && previews.cachedImage(for: uuid) == nil
+        let isHDR = adjustments.hdr.isEnabled
         loadTask = Task { [weak self] in
             let info = await Self.readShootingInfo(location)
             if self?.displayedPhotoID == id { self?.histogramView.shootingInfo = info }
@@ -2663,7 +2739,7 @@ final class DevelopViewController: NSViewController, MTKViewDelegate {
                 placeholder = CIImage(cgImage: preview)
                 metalView.needsDisplay = true
             }
-            let loaded = await Self.loadSource(location)
+            let loaded = await Self.loadSource(location, preparingHDR: isHDR)
             guard let self, !Task.isCancelled, displayedPhotoID == id else { return }
             spinner.stopAnimation(nil)
             guard let source = loaded?.source else {
@@ -2692,9 +2768,11 @@ final class DevelopViewController: NSViewController, MTKViewDelegate {
             loadComparison(for: id)
 
             // The loupe's full-resolution decoder isn't needed to show the photo; load it after.
-            let loupe = await Self.loadSource(location)
+            // Measured for HDR on the way, so switching it on is quick.
+            let loupe = await Self.loadSource(location, preparingHDR: true)
             guard displayedPhotoID == id else { return }
             loupeSource = loupe?.source
+            if let loupeSource { source.takeHDRData(from: loupeSource) }
             placeholder = nil
             metalView.needsDisplay = true
         }
@@ -2776,14 +2854,14 @@ final class DevelopViewController: NSViewController, MTKViewDelegate {
         return ShootingInfo.read(from: location.original)
     }
 
-    /// The original, or its Smart Preview when the original can't be read.
+    /// The original, or its Smart Preview when the original can't be read. `preparingHDR` measures what HDR needs too.
     @concurrent
-    nonisolated private static func loadSource(_ location: PhotoSourceLocation) async -> LoadedSource? {
-        if FileManager.default.isReadableFile(atPath: location.original.path(percentEncoded: false)),
-           let source = DevelopSource(url: location.original) {
-            return LoadedSource(source: source)
-        }
-        return location.smartPreview.flatMap { DevelopSource(smartPreview: $0) }.map(LoadedSource.init)
+    nonisolated private static func loadSource(_ location: PhotoSourceLocation, preparingHDR: Bool = false) async -> LoadedSource? {
+        let isReadable = FileManager.default.isReadableFile(atPath: location.original.path(percentEncoded: false))
+        guard let source = (isReadable ? DevelopSource(url: location.original) : nil)
+            ?? location.smartPreview.flatMap({ DevelopSource(smartPreview: $0) }) else { return nil }
+        if preparingHDR { LargeStack.run { source.prepareHDR() } }
+        return LoadedSource(source: source)
     }
 
     @concurrent
@@ -2905,7 +2983,10 @@ final class DevelopViewController: NSViewController, MTKViewDelegate {
     static let resizeSettleDelay: TimeInterval = 0.15
 
     func draw(in view: MTKView) {
+        let range = previewRange(shownAdjustments)
+        setCanvasHDR(range == .high)
         guard let drawable = view.currentDrawable, let commandQueue, let ciContext else { return }
+        if range == .high { histogramView.displayHeadroom = displayHeadroom }
 
         let bounds = CGRect(origin: .zero, size: view.drawableSize)
         let matte = CIColor(cgColor: previewContainer.resolvedMatte)
@@ -2940,6 +3021,12 @@ final class DevelopViewController: NSViewController, MTKViewDelegate {
             focusOverlay.isHidden = !showsFocusPoints
             // A preset under the pointer in the Presets panel is previewed.
             let shownAdjustments = self.shownAdjustments
+            // How far HDR goes follows the photo and its edits.
+            let hdrStops = source.hdrStops(for: shownAdjustments)
+            if let hdrStops {
+                panel.hdrStops = hdrStops
+                maskPanel.hdrStops = hdrStops
+            }
             // A cropped photo renders at the size it's shown; the crop tool shows the whole frame.
             let wantedScale = cropping
                 ? source.scale(toFit: max(bounds.width, bounds.height))
@@ -2959,13 +3046,20 @@ final class DevelopViewController: NSViewController, MTKViewDelegate {
                     settings.lens.enableProfileCorrections = comparison.adjustments.lens.enableProfileCorrections
                     let enlargement = source.nativeSize.width / max(comparison.source.nativeSize.width, 1)
                     return comparison.source.image(with: settings, scale: scale * enlargement,
-                                                   geometry: cropping ? .straightenedOnly : .cropped)
+                                                   geometry: cropping ? .straightenedOnly : .cropped, dynamicRange: range)
                 }
-                let after = source.image(with: shownAdjustments, scale: scale, geometry: cropping ? .straightenedOnly : .cropped)
+                let after = source.image(with: shownAdjustments, scale: scale, geometry: cropping ? .straightenedOnly : .cropped,
+                                         dynamicRange: range)
                 guard content != .after else { return after }
+                if content == .standard {
+                    let stops = hdrStops ?? 0
+                    return HDRRenderer.standardRendition(after, shownAdjustments.hdr, stops: min(shownAdjustments.hdr.limit ?? stops, stops))
+                }
                 return content.compose(before: source.image(with: beforeAdjustments, scale: scale, geometry: .cropped), after: after)
             }
             let comparison = beforeAfter == .original ? comparison : nil
+            // SDR Rendition ▸ Compare HDR and SDR; a Before/After view shows in its place.
+            let comparesRenditions = panel.comparesRenditions && range == .high && !cropping && !masking && beforeAfter == nil
             let content: BeforeAfterContent = switch beforeAfter {
             case .beforeOnly?: .before
             case .split?: .split
@@ -2977,12 +3071,18 @@ final class DevelopViewController: NSViewController, MTKViewDelegate {
             if content == .before { loupeAdjustments = beforeAdjustments }
             if !image.extent.isEmpty, !image.extent.isInfinite {
                 // The histogram is always the edited photo's.
-                requestHistogram(for: afterImage, adjustments: shownAdjustments, cropping: cropping)
+                requestHistogram(for: afterImage, adjustments: shownAdjustments, cropping: cropping, hdrStops: range == .high ? hdrStops : nil)
                 // The sharpen-mask preview or clipping warnings, and the selected mask in red while masking.
                 func decorate(_ image: CIImage, scale: CGFloat) -> CIImage {
+                    if let clippingZone {
+                        return HDRRenderer.clipping(image, shadows: clippingZone.isDark,
+                                                    displayHeadroom: range == .high ? histogramView.displayHeadroom : nil)
+                    }
                     var shown = showsSharpenMask
                         ? SharpenRenderer.maskPreview(for: image, masking: adjustments.sharpen.masking, scale: scale)
-                        : ClippingOverlay.apply(to: image, shadows: clippingDisplay.shadows, highlights: clippingDisplay.highlights)
+                        : ClippingOverlay.apply(to: range == .high && panel.visualizesHDR ? HDRRenderer.visualize(image) : image,
+                                                shadows: clippingDisplay.shadows, highlights: clippingDisplay.highlights,
+                                                headroom: range == .high ? histogramView.displayHeadroom : 0)
                     // Masks are placed on the whole frame: made over it, then straightened and cropped as the photo is.
                     let frameSize = source.frameSize(adjustments)
                     let frameExtent = CGRect(x: 0, y: 0, width: frameSize.width * scale, height: frameSize.height * scale)
@@ -3100,6 +3200,20 @@ final class DevelopViewController: NSViewController, MTKViewDelegate {
                     newArrangement = .original(photo: points(shown, backingScale), dividerX: dividerX / backingScale)
                     pendingZoomAnimation = false
                     zoomAnimation = nil
+                } else if comparesRenditions {
+                    // Both placed alike, HDR over the SDR rendition left of the line.
+                    let beneath = output
+                    _ = place(afterImage, showing: .after, in: bounds)
+                    let high = output
+                    output = beneath
+                    rect = place(photo(from: source, scale: previewScale, showing: .standard), showing: .standard, in: bounds)
+                    let shown = rect.intersection(bounds)
+                    let dividerX = (shown.minX + shown.width * renditionDivider).rounded()
+                    output = high.cropped(to: CGRect(x: bounds.minX, y: bounds.minY, width: max(dividerX - bounds.minX, 0), height: bounds.height))
+                        .composited(over: output)
+                    newArrangement = .renditions(photo: points(shown, backingScale), dividerX: dividerX / backingScale)
+                    pendingZoomAnimation = false
+                    zoomAnimation = nil
                 } else {
                     rect = place(image, showing: content, in: bounds)
                     let visible = points(rect.intersection(bounds), backingScale)
@@ -3206,7 +3320,8 @@ final class DevelopViewController: NSViewController, MTKViewDelegate {
         if let request = loupeOverlay.renderRequest, request.magnify, let geometry {
             // Full resolution once its decoder is ready; until then, magnify the preview.
             let photo: (image: CIImage, scale: CGFloat)? = if let loupeSource {
-                (loupeSource.image(with: loupeAdjustments, scale: LoupeRenderer.renderScale(forZoom: request.zoom)),
+                (loupeSource.image(with: loupeAdjustments, scale: LoupeRenderer.renderScale(forZoom: request.zoom),
+                                   dynamicRange: range),
                  LoupeRenderer.renderScale(forZoom: request.zoom))
             } else {
                 previewImage
@@ -3229,7 +3344,7 @@ final class DevelopViewController: NSViewController, MTKViewDelegate {
         // once they are, and the frame waits only for that, as it did before (waiting for the render to finish made
         // zooming an edited photo sluggish).
         let destination = CIRenderDestination(mtlTexture: drawable.texture, commandBuffer: nil)
-        destination.colorSpace = colorSpace
+        destination.colorSpace = range == .high ? hdrColorSpace : colorSpace
         _ = try? ciContext.startTask(toRender: output, from: bounds, to: destination, at: .zero)
         if let scheduled = commandQueue.makeCommandBuffer() {
             scheduled.commit()

@@ -53,6 +53,7 @@ struct DevelopSettingsMenuTests {
         a.masks = [.init(components: [.init(shape: .radial(.init(center: .init(x: 0.5, y: 0.5), radiusX: 0.2, radiusY: 0.2)))])]
         a.spots = [.init()]
         a.blemishRemoval.isEnabled = true
+        a.hdr.isEnabled = true
         a.redEyes = [.init()]
         return a
     }

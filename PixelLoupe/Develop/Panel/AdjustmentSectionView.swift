@@ -8,6 +8,8 @@ final class AdjustmentSectionView: NSView {
     var onReset: (() -> Void)?
     var onAuto: (() -> Void)?
     var onToggle: (() -> Void)?
+    /// It was opened or closed.
+    var onExpansionChange: (() -> Void)?
 
     let title: String
     private let disclosureButton = NSButton()
@@ -32,9 +34,10 @@ final class AdjustmentSectionView: NSView {
     }
 
     /// `hasToggle`: whether it has an on/off circle (a section holding another panel, such as Presets, doesn't).
+    /// `contentInsets`: around the controls, which line up with the title unless they need the whole width.
     /// `formerTitle`: what the section was called before a rename, so it stays open or closed as it was.
     init(title: String, symbolName: String, hasAuto: Bool = false, hasToggle: Bool = true, expandedByDefault: Bool = false, scope: String = "",
-         formerTitle: String? = nil) {
+         formerTitle: String? = nil, contentInsets: NSEdgeInsets = NSEdgeInsets(top: 4, left: 26, bottom: 10, right: 0)) {
         self.title = title
         self.scope = scope
         super.init(frame: .zero)
@@ -95,7 +98,7 @@ final class AdjustmentSectionView: NSView {
         contentStack.orientation = .vertical
         contentStack.alignment = .leading
         contentStack.spacing = 10
-        contentStack.edgeInsets = NSEdgeInsets(top: 4, left: 26, bottom: 10, right: 0)
+        contentStack.edgeInsets = contentInsets
 
         separator.boxType = .separator
 
@@ -169,6 +172,7 @@ final class AdjustmentSectionView: NSView {
 
     @objc private func toggleExpanded(_ sender: Any?) {
         isExpanded.toggle()
+        onExpansionChange?()
         guard isExpanded else { return }
         // Bring newly revealed controls into view once layout has caught up.
         DispatchQueue.main.async { [weak self] in

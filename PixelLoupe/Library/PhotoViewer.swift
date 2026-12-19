@@ -90,6 +90,8 @@ final class PhotoViewer: NSView {
         clipLayer.actions = ["bounds": NSNull(), "position": NSNull()]
         for layer in [imageLayer, detailLayer] {
             layer.minificationFilter = .trilinear
+            // Photos edited in HDR show their highlights; the others have none above SDR white.
+            layer.preferredDynamicRange = .high
             layer.actions = ["contents": NSNull(), "bounds": NSNull(), "position": NSNull(), "hidden": NSNull()]
             clipLayer.addSublayer(layer)
         }
@@ -275,7 +277,7 @@ final class PhotoViewer: NSView {
                 guard let self, !Task.isCancelled, photoID == id, renderedSize == 0 else { return }
                 imageLayer.contents = preview
             }
-            let rendered = await PhotoRenderer.render(location, adjustments: adjustments, maxPixels: pixels, queue: queue)
+            let rendered = await PhotoRenderer.render(location, adjustments: adjustments, maxPixels: pixels, queue: queue, dynamicRange: .high)
             guard let self, !Task.isCancelled, photoID == id else { return }
             requestedSize = 0
             loading = nil

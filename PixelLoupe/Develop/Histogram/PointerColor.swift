@@ -11,9 +11,15 @@ nonisolated struct PointerColor: Equatable, Sendable {
     var lightness: Double
     var a: Double
     var b: Double
+    /// How far above SDR white it is, in stops, on a photo edited in HDR.
+    var stopsAboveWhite = 0.0
 
     /// The text under the histogram, for example "R 45.2  G 40.1  B 38.0 %".
     func text(_ values: HistogramSettings.ColorValues, percentages: Bool) -> String {
+        // Red, green and blue stop at 100% and say nothing more about a color in HDR; its stops do.
+        if stopsAboveWhite >= 0.05 {
+            return "HDR +" + stopsAboveWhite.formatted(.number.precision(.fractionLength(1)))
+        }
         switch values {
         case .rgb where percentages:
             let format = { (value: Double) in (value.clamped(to: 0...1) * 100).formatted(.number.precision(.fractionLength(1))) }
@@ -51,11 +57,11 @@ nonisolated enum PointerColorSampler {
 
     @concurrent
     static func color(of input: HistogramCalculator.Input, at point: CGPoint, in colorSpace: VectorscopeColorSpace) async -> PointerColor? {
-        LargeStack.run { color(of: input.image, at: point, in: colorSpace) }
+        LargeStack.run { color(of: input.image, at: point, in: colorSpace, isHDR: input.isHDR) }
     }
 
     /// The color of the pixel at `point` (in the image's coordinates).
-    static func color(of image: CIImage, at point: CGPoint, in colorSpace: VectorscopeColorSpace) -> PointerColor? {
+    static func color(of image: CIImage, at point: CGPoint, in colorSpace: VectorscopeColorSpace, isHDR: Bool = false) -> PointerColor? {
         let pixel = CGRect(x: point.x.rounded(.down), y: point.y.rounded(.down), width: 1, height: 1)
         guard image.extent.intersects(pixel) else { return nil }
         var encoded = [Float](repeating: 0, count: 4)
@@ -65,6 +71,7 @@ nonisolated enum PointerColorSampler {
                        colorSpace: CGColorSpace(name: CGColorSpace.extendedLinearSRGB)!)
         let lab = PointerColor.lab(linearRed: Double(linear[0]), green: Double(linear[1]), blue: Double(linear[2]))
         return PointerColor(red: Double(encoded[0]), green: Double(encoded[1]), blue: Double(encoded[2]),
-                            lightness: lab.l, a: lab.a, b: lab.b)
+                            lightness: lab.l, a: lab.a, b: lab.b,
+                            stopsAboveWhite: isHDR ? max(0, log2(Double(max(linear[0], linear[1], linear[2], 1)))) : 0)
     }
 }

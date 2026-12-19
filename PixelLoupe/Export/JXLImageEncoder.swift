@@ -28,13 +28,21 @@ nonisolated enum JXLImageEncoder {
         let samples = try rgbSamples(of: image)
         let color: PixelLoupeJXLColor
         var icc = Data()
-        switch settings.colorSpace {
-        case .sRGB: color = PixelLoupeJXLColorSRGB
-        case .displayP3: color = PixelLoupeJXLColorDisplayP3
-        case .adobeRGB, .proPhotoRGB:
-            color = PixelLoupeJXLColorICC
-            guard let profile = settings.colorSpace.cgColorSpace.copyICCData() as Data? else { throw EncodeError.unsupportedImage }
-            icc = profile
+        if let hdr = ExportSettings.HDRColorSpace.allCases.first(where: { $0.cgColorSpace == image.colorSpace }) {
+            color = switch hdr {
+            case .sRGB: PixelLoupeJXLColorSRGBPQ
+            case .p3: PixelLoupeJXLColorDisplayP3PQ
+            case .rec2020: PixelLoupeJXLColorRec2020PQ
+            }
+        } else {
+            switch settings.colorSpace {
+            case .sRGB: color = PixelLoupeJXLColorSRGB
+            case .displayP3: color = PixelLoupeJXLColorDisplayP3
+            case .adobeRGB, .proPhotoRGB:
+                color = PixelLoupeJXLColorICC
+                guard let profile = settings.colorSpace.cgColorSpace.copyICCData() as Data? else { throw EncodeError.unsupportedImage }
+                icc = profile
+            }
         }
         let exif = [UInt8](exifBox(for: metadata, settings: settings, width: image.width, height: image.height) ?? Data())
         let xmp = [UInt8](CGImageMetadataCreateXMPData(metadata, nil) as Data? ?? Data())
