@@ -1108,8 +1108,9 @@ right:
 
 - **Export Location:** a specific folder, the original's folder, or one chosen at export; an optional subfolder; and
   what to do with existing files (ask, choose a new name, overwrite or skip).
-- **File Naming:** Filename, Filename - Sequence, Filename-Edit, Custom Name (with a sequence, or "x of y"), Date - Filename; lower- or
-  uppercase extensions.
+- **File Naming:** Filename, Filename - Sequence, Filename-Edit, Custom Name (with a sequence, or "x of y"), Date - Filename with
+  a Date Format from the list or typed (`YYYYMMDD` gives `20261015-DSC00112.jpg`; YYYY, YY, MM and DD stand for the
+  date's parts); lower- or uppercase extensions.
 - **File Settings:** JPEG (quality, or a file size limit), HEIC, JPEG XL (quality, or lossless), WebP (quality, or
   lossless; up to 16,383 pixels a side), TIFF (8/16-bit, LZW or ZIP), PNG (8/16-bit), PSD, or the untouched Original; sRGB, Display P3, Adobe RGB (1998) or ProPhoto RGB.
 - **Image Sizing:** width & height, dimensions, long or short edge, megapixels or percentage, in pixels, inches or

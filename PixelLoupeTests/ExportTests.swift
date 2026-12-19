@@ -161,6 +161,69 @@ struct ExportNamingTests {
         #expect(name() == "IMG_0001.jpg", "the original's extension")
     }
 
+    @Test(arguments: [
+        ("YYYY-MM-DD", "2026-03-05"), ("YYYYMMDD", "20260305"), ("YYMMDD", "260305"), ("DD.MM.YYYY", "05.03.2026"),
+        ("YYYY", "2026"), ("Trip YYYY_MM", "Trip 2026_03"), ("", "2026-03-05"), ("  ", "2026-03-05"),
+    ])
+    func dateFormats(format: String, expected: String) throws {
+        let directory = try TemporaryDirectory()
+        // Just after midnight, local time: still the day before in UTC east of Greenwich.
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = .current
+        let date = try #require(calendar.date(from: DateComponents(year: 2026, month: 3, day: 5, hour: 0, minute: 30)))
+        let item = ExportItem(
+            source: directory.url.appending(path: "IMG_0001.CR2"), adjustments: PhotoAdjustments(), metadata: PhotoMetadata(),
+            keywords: [], rating: 0, captureDate: date
+        )
+        var settings = ExportSettings()
+        settings.renames = true
+        settings.namingTemplate = .dateFilename
+        settings.dateFormat = format
+        #expect(ExportNaming.fileName(for: item, index: 0, total: 1, settings: settings) == "\(expected)-IMG_0001.jpg")
+    }
+
+    @Test func datesAreLocalAndSlashesAreReplaced() throws {
+        let date = try Date("2026-03-04T23:30:00Z", strategy: .iso8601)
+        let warsaw = try #require(TimeZone(identifier: "Europe/Warsaw")), newYork = try #require(TimeZone(identifier: "America/New_York"))
+        #expect(ExportNaming.dateText(date, format: "YYYYMMDD", timeZone: warsaw) == "20260305")
+        #expect(ExportNaming.dateText(date, format: "YYYYMMDD", timeZone: newYork) == "20260304")
+
+        let directory = try TemporaryDirectory()
+        var settings = ExportSettings()
+        settings.renames = true
+        settings.namingTemplate = .dateFilename
+        settings.dateFormat = "YYYY/MM/DD"
+        let name = ExportNaming.fileName(for: try makeItem(in: directory), index: 0, total: 1, settings: settings)
+        #expect(!name.contains("/") && name.hasSuffix("-IMG_0001.jpg"), "a file name, not folders")
+    }
+
+    @Test func presetsFromBeforeDateFormatsKeepTheirNames() throws {
+        let old = try JSONDecoder().decode(ExportSettings.self, from: Data(#"{"renames": true, "namingTemplate": "dateFilename"}"#.utf8))
+        #expect(old.dateFormat == "YYYY-MM-DD")
+        var settings = old
+        settings.dateFormat = "YYMMDD"
+        #expect(try JSONDecoder().decode(ExportSettings.self, from: JSONEncoder().encode(settings)) == settings)
+    }
+
+    @Test @MainActor func theFormTakesAListedOrTypedDateFormat() throws {
+        let form = ExportSettingsForm(settings: ExportSettings(), watermarks: WatermarkPresets(directory: try TemporaryDirectory().url))
+        _ = form.section(.fileNaming, stateKey: "test")
+        #expect(!form.dateFormatBox.isEnabled && form.dateFormatBox.stringValue == "YYYY-MM-DD")
+        #expect(form.dateFormatBox.objectValues as? [String] == ExportSettings.dateFormats)
+
+        var settings = form.settings
+        settings.renames = true
+        settings.namingTemplate = .dateFilename
+        form.settings = settings
+        #expect(form.dateFormatBox.isEnabled)
+        form.dateFormatBox.stringValue = "DDMMYY"
+        form.dateFormatBox.sendAction(form.dateFormatBox.action, to: form.dateFormatBox.target)
+        #expect(form.settings.dateFormat == "DDMMYY")
+        settings.namingTemplate = .filename
+        form.settings = settings
+        #expect(!form.dateFormatBox.isEnabled)
+    }
+
     @Test func clashesAreSettled() throws {
         let directory = try TemporaryDirectory()
         let a = try makeItem(in: directory, name: "A.JPG")

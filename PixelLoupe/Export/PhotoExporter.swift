@@ -127,7 +127,6 @@ nonisolated enum ExportNaming {
         if settings.renames {
             let custom = settings.customText.trimmingCharacters(in: .whitespaces).isEmpty ? "Untitled" : settings.customText
             let number = settings.startNumber + index
-            let date = item.captureDate.formatted(.iso8601.year().month().day().dateSeparator(.dash))
             base = switch settings.namingTemplate {
             case .filename: original
             case .filenameSequence: "\(original)-\(number)"
@@ -135,12 +134,30 @@ nonisolated enum ExportNaming {
             case .customName: custom
             case .customNameSequence: "\(custom)-\(number)"
             case .customNameOfTotal: "\(custom) (\(index + 1) of \(total))"
-            case .dateFilename: "\(date)-\(original)"
+            case .dateFilename: "\(dateText(item.captureDate, format: settings.dateFormat))-\(original)"
             }
         }
         base = base.replacingOccurrences(of: "/", with: "-").replacingOccurrences(of: ":", with: "-")
         let ext = settings.format.fileExtension ?? item.source.pathExtension
         return "\(base).\(settings.extensionCase == .uppercase ? ext.uppercased() : ext.lowercased())"
+    }
+
+    /// `date` as `format` writes it ("YYYYMMDD" is "20261015"), in local time, as capture dates are shown. A blank
+    /// format is the default one.
+    static func dateText(_ date: Date, format: String, timeZone: TimeZone = .current) -> String {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = timeZone
+        let parts = calendar.dateComponents([.year, .month, .day], from: date)
+        let year = parts.year ?? 0
+        let trimmed = format.trimmingCharacters(in: .whitespaces)
+        return (trimmed.isEmpty ? ExportSettings.defaultDateFormat : trimmed).replacing(/YYYY|YY|MM|DD/) { match in
+            switch match.output {
+            case "YYYY": String(format: "%04d", year)
+            case "YY": String(format: "%02d", year % 100)
+            case "MM": String(format: "%02d", parts.month ?? 0)
+            default: String(format: "%02d", parts.day ?? 0)
+            }
+        }
     }
 
     /// "Name-2.jpg" for "Name.jpg".

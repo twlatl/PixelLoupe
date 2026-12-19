@@ -69,6 +69,8 @@ final class ExportSettingsForm: NSObject, NSTextFieldDelegate {
     let templatePopUp = NSPopUpButton()
     let customTextField = NSTextField()
     let startNumberField = NSTextField()
+    /// Lists the usual date formats; any other can be typed.
+    let dateFormatBox = NSComboBox()
     let exampleLabel = NSTextField(labelWithString: "")
     let extensionsPopUp = NSPopUpButton()
 
@@ -164,6 +166,7 @@ final class ExportSettingsForm: NSObject, NSTextFieldDelegate {
             settings.namingTemplate = ExportSettings.NamingTemplate.allCases[max(0, templatePopUp.indexOfSelectedItem)]
             settings.customText = customTextField.stringValue
             settings.startNumber = max(0, startNumberField.integerValue)
+            settings.dateFormat = dateFormatBox.stringValue
             settings.extensionCase = ExportSettings.ExtensionCase.allCases[max(0, extensionsPopUp.indexOfSelectedItem)]
 
             settings.format = requiredFormat ?? ExportSettings.Format.allCases[max(0, formatPopUp.indexOfSelectedItem)]
@@ -275,11 +278,13 @@ final class ExportSettingsForm: NSObject, NSTextFieldDelegate {
     }
 
     func controlTextDidChange(_ notification: Notification) {
-        // The example file name follows the custom text as it's typed.
-        guard notification.object as? NSTextField === customTextField || notification.object as? NSTextField === startNumberField else { return }
+        // The example file name follows the naming fields as they're typed in.
+        guard let field = notification.object as? NSTextField,
+              [customTextField, startNumberField, dateFormatBox].contains(field) else { return }
         var preview = settings
         preview.customText = customTextField.stringValue
         preview.startNumber = startNumberField.integerValue
+        preview.dateFormat = dateFormatBox.stringValue
         updateExample(preview)
     }
 
@@ -304,6 +309,8 @@ final class ExportSettingsForm: NSObject, NSTextFieldDelegate {
         customTextField.isEnabled = settings.renames && settings.namingTemplate.usesCustomText
         setText(startNumberField, String(settings.startNumber))
         startNumberField.isEnabled = settings.renames && settings.namingTemplate.usesStartNumber
+        setText(dateFormatBox, settings.dateFormat)
+        dateFormatBox.isEnabled = settings.renames && settings.namingTemplate.usesDateFormat
         extensionsPopUp.selectItem(at: ExportSettings.ExtensionCase.allCases.firstIndex(of: settings.extensionCase) ?? 0)
         updateExample(settings)
 
@@ -477,12 +484,26 @@ final class ExportSettingsForm: NSObject, NSTextFieldDelegate {
         popUp(extensionsPopUp, ExportSettings.ExtensionCase.allCases.map(\.title))
         field(customTextField)
         field(startNumberField, width: 70)
+        field(dateFormatBox, width: 150)
+        dateFormatBox.removeAllItems()
+        dateFormatBox.addItems(withObjectValues: ExportSettings.dateFormats)
+        dateFormatBox.completes = false
+        dateFormatBox.numberOfVisibleItems = ExportSettings.dateFormats.count
+        dateFormatBox.toolTip = String(localized: "YYYY or YY is the year, MM the month and DD the day")
+        dateFormatBox.setAccessibilityLabel(String(localized: "Date Format"))
+        dateFormatBox.setAccessibilityIdentifier("exportDateFormat")
         exampleLabel.setAccessibilityIdentifier("exportExampleName")
-        return grid([
+        let grid = grid([
             [renameCheckbox, templatePopUp],
             [label(String(localized: "Custom Text:")), row(customTextField, label(String(localized: "Start Number:")), startNumberField)],
+            [label(String(localized: "Date Format:")), dateFormatBox],
             [label(String(localized: "Example:")), row(exampleLabel, spacer(), label(String(localized: "Extensions:")), extensionsPopUp)],
         ])
+        // A combo box's baseline isn't its text's, so its row is centered instead.
+        let dateRow = grid.cell(for: dateFormatBox)?.row
+        dateRow?.rowAlignment = .none
+        dateRow?.yPlacement = .center
+        return grid
     }
 
     private func video() -> NSView {

@@ -59,6 +59,7 @@ nonisolated struct ExportSettings: Codable, Equatable, Sendable {
 
         var usesCustomText: Bool { [.customName, .customNameSequence, .customNameOfTotal].contains(self) }
         var usesStartNumber: Bool { [.filenameSequence, .customNameSequence].contains(self) }
+        var usesDateFormat: Bool { self == .dateFilename }
     }
 
     enum ExtensionCase: String, Codable, Sendable, CaseIterable {
@@ -67,10 +68,16 @@ nonisolated struct ExportSettings: Codable, Equatable, Sendable {
         var title: String { self == .lowercase ? String(localized: "Lowercase") : String(localized: "Uppercase") }
     }
 
+    static let defaultDateFormat = "YYYY-MM-DD"
+    /// The date formats offered; others can be typed.
+    static let dateFormats = [defaultDateFormat, "YYYYMMDD", "YYMMDD", "YYYY_MM_DD", "YYYY.MM.DD", "DD-MM-YYYY", "YYYY-MM", "YYYY"]
+
     var renames = false
     var namingTemplate = NamingTemplate.filename
     var customText = "Untitled"
     var startNumber = 1
+    /// How Date - Filename writes the capture date: YYYY, YY, MM and DD stand for its parts, and anything else is kept.
+    var dateFormat = Self.defaultDateFormat
     var extensionCase = ExtensionCase.lowercase
 
     // MARK: Video (PixelLoupe has no video yet; kept for Lightroom parity)
@@ -373,7 +380,7 @@ nonisolated struct ExportSettings: Codable, Equatable, Sendable {
         applicationBookmark = try? container.decodeIfPresent(Data.self, forKey: .applicationBookmark)
         read(.subfolderName, &subfolderName); read(.existingFiles, &existingFiles)
         read(.renames, &renames); read(.namingTemplate, &namingTemplate); read(.customText, &customText)
-        read(.startNumber, &startNumber); read(.extensionCase, &extensionCase)
+        read(.startNumber, &startNumber); read(.dateFormat, &dateFormat); read(.extensionCase, &extensionCase)
         read(.includesVideo, &includesVideo)
         read(.format, &format); read(.quality, &quality); read(.isLossless, &isLossless); read(.limitsFileSize, &limitsFileSize)
         read(.fileSizeLimit, &fileSizeLimit); read(.colorSpace, &colorSpace); read(.bitDepth, &bitDepth)
