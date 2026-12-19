@@ -1111,7 +1111,10 @@ right:
 - **File Naming:** Filename, Filename - Sequence, Filename-Edit, Custom Name (with a sequence, or "x of y"), Date - Filename with
   a Date Format from the list or typed (`YYYYMMDD_hhmmss-` gives `20261015_183005-DSC00112.jpg`; YYYY, YY, MM
   and DD stand for the date's parts, hh, mm and ss for the time's, and the name follows right after the
-  format); lower- or uppercase extensions.
+  format); lower- or uppercase extensions. **Edit…** at the end of the template menu opens the Filename Template Editor:
+  typed text mixed with the file's name, a sequence number (1 to 00001), the date and time in any of those formats, and
+  the Custom Text, with an example. Templates can be saved, updated, renamed and deleted, and are shared by every
+  catalog; Done also uses one that isn't saved. Export presets and publish services keep their own copy.
 - **File Settings:** JPEG (quality, or a file size limit), HEIC, JPEG XL (quality, or lossless), WebP (quality, or
   lossless; up to 16,383 pixels a side), TIFF (8/16-bit, LZW or ZIP), PNG (8/16-bit), PSD, or the untouched Original; sRGB, Display P3, Adobe RGB (1998) or ProPhoto RGB.
 - **Image Sizing:** width & height, dimensions, long or short edge, megapixels or percentage, in pixels, inches or

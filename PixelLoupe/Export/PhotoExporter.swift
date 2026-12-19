@@ -127,14 +127,26 @@ nonisolated enum ExportNaming {
         if settings.renames {
             let custom = settings.customText.trimmingCharacters(in: .whitespaces).isEmpty ? "Untitled" : settings.customText
             let number = settings.startNumber + index
-            base = switch settings.namingTemplate {
-            case .filename: original
-            case .filenameSequence: "\(original)-\(number)"
-            case .filenameEdit: "\(original)-Edit"
-            case .customName: custom
-            case .customNameSequence: "\(custom)-\(number)"
-            case .customNameOfTotal: "\(custom) (\(index + 1) of \(total))"
-            case .dateFilename: "\(dateText(item.captureDate, format: settings.dateFormat))\(original)"
+            if let template = settings.filenameTemplate, !template.isEmpty {
+                base = template.parts.map { part in
+                    switch part {
+                    case .text(let text): text
+                    case .filename: original
+                    case .sequence(let digits): String(format: "%0*d", digits, number)
+                    case .date(let format): dateText(item.captureDate, format: format)
+                    case .customText: custom
+                    }
+                }.joined()
+            } else {
+                base = switch settings.namingTemplate {
+                case .filename: original
+                case .filenameSequence: "\(original)-\(number)"
+                case .filenameEdit: "\(original)-Edit"
+                case .customName: custom
+                case .customNameSequence: "\(custom)-\(number)"
+                case .customNameOfTotal: "\(custom) (\(index + 1) of \(total))"
+                case .dateFilename: "\(dateText(item.captureDate, format: settings.dateFormat))\(original)"
+                }
             }
         }
         base = base.replacingOccurrences(of: "/", with: "-").replacingOccurrences(of: ":", with: "-")
