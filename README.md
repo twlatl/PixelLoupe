@@ -42,6 +42,12 @@ Sandboxed, the app reaches the user's folders through security-scoped bookmarks 
 hasn't been given: a catalog's photo folders, a memory card the first time it's used, Lightroom's folders when importing
 its catalog or presets. The Developer ID build keeps the same bookmarks but never needs them, and never asks.
 
+To submit a version, `Scripts/app-store.sh <version>` archives this scheme with the version and a build number passed to
+`xcodebuild` (the project's own version settings are placeholders), checks the archive, and uploads it to App Store
+Connect, signing automatically with the project's team. It signs in with an App Store Connect API key (`ASC_KEY`,
+`ASC_KEY_ID`, `ASC_ISSUER`) or the account signed in to Xcode. `UPLOAD=0` exports the installer package instead, and
+`SIGNING_IDENTITY=-` is a dry run that only archives and checks. The script's header has the details.
+
 ## Updates
 
 PixelLoupe updates itself with [Sparkle](https://sparkle-project.org). **PixelLoupe ▸ Check for Updates…** checks now; at
