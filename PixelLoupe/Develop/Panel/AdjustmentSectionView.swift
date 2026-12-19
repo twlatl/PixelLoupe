@@ -21,6 +21,7 @@ final class AdjustmentSectionView: NSView {
 
     /// Set apart from the photo's sections (a mask's are "Mask."), so each remembers its own.
     private let scope: String
+    private let isCompact: Bool
     private var expandedKey: String { "AdjustSectionExpanded.\(scope)\(title)" }
 
     private(set) var isExpanded: Bool {
@@ -35,11 +36,13 @@ final class AdjustmentSectionView: NSView {
 
     /// `hasToggle`: whether it has an on/off circle (a section holding another panel, such as Presets, doesn't).
     /// `contentInsets`: around the controls, which line up with the title unless they need the whole width.
+    /// `isCompact`: takes as little height as it can while it's open, without the line under it, where every point counts.
     /// `formerTitle`: what the section was called before a rename, so it stays open or closed as it was.
     init(title: String, symbolName: String, hasAuto: Bool = false, hasToggle: Bool = true, expandedByDefault: Bool = false, scope: String = "",
-         formerTitle: String? = nil, contentInsets: NSEdgeInsets = NSEdgeInsets(top: 4, left: 26, bottom: 10, right: 0)) {
+         formerTitle: String? = nil, contentInsets: NSEdgeInsets = NSEdgeInsets(top: 4, left: 26, bottom: 10, right: 0), isCompact: Bool = false) {
         self.title = title
         self.scope = scope
+        self.isCompact = isCompact
         super.init(frame: .zero)
         if Defaults.store.object(forKey: expandedKey) == nil {
             let formerKey = formerTitle.map { "AdjustSectionExpanded.\(scope)\($0)" }
@@ -106,6 +109,7 @@ final class AdjustmentSectionView: NSView {
         stack.orientation = .vertical
         stack.alignment = .leading
         stack.spacing = 6
+        if isCompact { stack.setCustomSpacing(3, after: header) }
         stack.translatesAutoresizingMaskIntoConstraints = false
         addSubview(stack)
         NSLayoutConstraint.activate([
@@ -168,6 +172,7 @@ final class AdjustmentSectionView: NSView {
         let expanded = isExpanded
         disclosureButton.state = expanded ? .on : .off
         contentStack.isHidden = !expanded
+        separator.isHidden = isCompact && expanded
     }
 
     @objc private func toggleExpanded(_ sender: Any?) {

@@ -129,7 +129,7 @@ final class DevelopViewController: NSViewController, MTKViewDelegate {
     /// The header that opens and closes ``histogramView``, like the Adjust panel's sections.
     private let histogramSection = AdjustmentSectionView(
         title: String(localized: "Histogram / Vectorscope"), symbolName: "chart.bar.xaxis", hasToggle: false, expandedByDefault: true,
-        contentInsets: NSEdgeInsets(top: 2, left: 0, bottom: 2, right: 0)
+        contentInsets: NSEdgeInsets(), isCompact: true
     )
     /// The clipping overlays drawn on the preview (switched on, or previewed by hovering).
     private var clippingDisplay: (shadows: Bool, highlights: Bool) = (false, false)
@@ -517,7 +517,7 @@ final class DevelopViewController: NSViewController, MTKViewDelegate {
             sidebar.addSubview(view)
         }
         NSLayoutConstraint.activate([
-            histogramSection.topAnchor.constraint(equalTo: sidebar.topAnchor, constant: 12),
+            histogramSection.topAnchor.constraint(equalTo: sidebar.topAnchor, constant: 8),
             histogramSection.leadingAnchor.constraint(equalTo: sidebar.leadingAnchor, constant: 14),
             histogramSection.trailingAnchor.constraint(equalTo: sidebar.trailingAnchor, constant: -14),
             header.topAnchor.constraint(equalTo: histogramSection.bottomAnchor, constant: 2),

@@ -126,7 +126,8 @@ struct DevelopSidebarTests {
 
     /// RAW-324: on a short screen (a 768pt display, like CI's), the vectorscope shrinks so the tool's panel keeps
     /// room to work in, and the window keeps its size.
-    @Test func vectorscopeGivesWayOnAShortScreen() throws {
+    /// 670 is about what CI's window comes to, under its menu bar and Dock.
+    @Test(arguments: [740.0, 670]) func vectorscopeGivesWayOnAShortScreen(height: CGFloat) throws {
         let directory = try TemporaryDirectory()
         let store = try CatalogStore.inMemory(info: Fixtures.referencedInfo, packageURL: directory.url)
         let controller = CatalogWindowController(store: store)
@@ -134,7 +135,7 @@ struct DevelopSidebarTests {
         controller.showWindow(nil)
         controller.state.mode = .develop
         let window = try #require(controller.window)
-        window.setFrame(NSRect(x: 0, y: 0, width: 1200, height: 740), display: true)
+        window.setFrame(NSRect(x: 0, y: 0, width: 1200, height: height), display: true)
         window.layoutIfNeeded()
         let adjustPanel = try #require(window.contentView!.descendants.first { $0.accessibilityIdentifier() == "adjustPanel" })
         let histogram = try #require(window.contentView!.descendants.first { $0.accessibilityIdentifier() == "histogram" })
@@ -142,7 +143,7 @@ struct DevelopSidebarTests {
         // Too short for both at full size: the scope drops to its smallest and the panel gets the rest.
         #expect(abs(vectorscope.frame.height - 120) < 0.5, "the scope gave way: \(vectorscope.frame)")
         #expect(adjustPanel.frame.height > 100, "the panel has room: \(adjustPanel.frame)")
-        #expect(window.frame.height <= 740.5, "the window didn't grow to fit: \(window.frame)")
+        #expect(window.frame.height <= height + 0.5, "the window didn't grow to fit: \(window.frame)")
     }
 
     /// RAW-260: Profile is the Adjust panel's first section, Presets its second and Lens Corrections its last, the
