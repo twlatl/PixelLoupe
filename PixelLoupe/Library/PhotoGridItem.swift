@@ -253,6 +253,9 @@ final class PhotoGridCellView: NSView {
         copyLabel.font = .systemFont(ofSize: 9)
         copyLabel.textColor = .secondaryLabelColor
         copyLabel.lineBreakMode = .byTruncatingTail
+        // In a narrow cell (the filmstrip's) the name moves off center, then truncates, before the stars are
+        // clipped. A hidden label still takes part in layout, so this goes for photos without a name too.
+        copyLabel.setContentCompressionResistancePriority(.init(490), for: .horizontal)
         copyLabel.isHidden = true
 
         // A stack's size at the bottom left of its top photo; clicking it collapses or expands the stack.
@@ -312,6 +315,8 @@ final class PhotoGridCellView: NSView {
         let infoBottom = infoBadge.bottomAnchor.constraint(equalTo: ratingLabel.topAnchor, constant: -4)
         let stackBottom = stackBadge.bottomAnchor.constraint(equalTo: ratingLabel.topAnchor, constant: -4)
         aboveBottomLabel = [(infoBottom, -4), (stackBottom, -4)]
+        let copyCenter = copyLabel.centerXAnchor.constraint(equalTo: centerXAnchor)
+        copyCenter.priority = .defaultLow
         NSLayoutConstraint.activate([
             topLabel.topAnchor.constraint(equalTo: topAnchor, constant: 4),
             topLabel.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 6),
@@ -340,7 +345,7 @@ final class PhotoGridCellView: NSView {
             copyBadge.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 8),
             copyBadge.widthAnchor.constraint(equalToConstant: 14),
             copyBadge.heightAnchor.constraint(equalToConstant: 14),
-            copyLabel.centerXAnchor.constraint(equalTo: centerXAnchor),
+            copyCenter,
             copyLabel.centerYAnchor.constraint(equalTo: ratingLabel.centerYAnchor),
             copyLabel.leadingAnchor.constraint(greaterThanOrEqualTo: ratingLabel.trailingAnchor, constant: 4),
             copyLabel.trailingAnchor.constraint(lessThanOrEqualTo: flagView.leadingAnchor, constant: -4),

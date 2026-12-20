@@ -108,6 +108,23 @@ struct FilmstripTests {
         }
     }
 
+    /// Regression (GH-230): the virtual copy's name, centered even while hidden, kept the stars to the left half
+    /// of the cell, so the filmstrip showed four stars for five.
+    @Test(arguments: [nil, "Copy 1", "A long virtual copy name"])
+    func fiveStarsFitInACell(copyName: String?) throws {
+        let photo = try #require(store.viewContext.object(with: ids[0]) as? Photo)
+        photo.rating = 5
+        photo.copyName = copyName
+        state.photoOrder = ids
+        let (_, collection) = makeFilmstrip()
+        collection.layoutSubtreeIfNeeded()
+        let item = try #require(collection.item(at: IndexPath(item: 0, section: 0)))
+        item.view.layoutSubtreeIfNeeded()
+        let stars = try #require(item.view.descendants.lazy.compactMap { $0 as? CellRatingLabel }.first)
+        #expect(stars.stringValue == "★★★★★")
+        #expect(stars.frame.width >= stars.intrinsicContentSize.width, "the fifth star is clipped")
+    }
+
     @Test func steppingMovesThroughTheStrip() {
         state.photoOrder = ids
         state.selectedPhotoIDs = [ids[0]]
