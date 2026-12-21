@@ -70,50 +70,5 @@ fastlane/test_output
 
 # Disk images from Scripts/release.sh (.github/workflows/release.yml)
 /build/
-Design/Fuji Examples/Camera Acros v2.JPG
-Design/Fuji Examples/Camera Acros+G Filter v2.JPG
-Design/Fuji Examples/Camera Acros+R Filter v2.JPG
-Design/Fuji Examples/Camera Acros+Ye Filter v2.JPG
-Design/Fuji Examples/Camera Astia Soft v2.JPG
-Design/Fuji Examples/Camera ClassiC Chrome v2.JPG
-Design/Fuji Examples/Camera Externa Cinema v2.JPG
-Design/Fuji Examples/Camera Monochrome+G FIlterv2.JPG
-Design/Fuji Examples/Camera Monochrome+R FIlterv2.JPG
-Design/Fuji Examples/Camera Monochrome+Ye FIlterv2.JPG
-Design/Fuji Examples/Camera Monochrome.JPG
-Design/Fuji Examples/Camera Pro Neg Hi v2.JPG
-Design/Fuji Examples/Camera Pro Std v2.JPG
-Design/Fuji Examples/Camera Provia Standard v2.JPG
-Design/Fuji Examples/Camera Velvia-Vivid 2.JPG
-Design/Fuji Examples/Camera Velvia-Vivid V2-2.JPG
-Design/Fuji Examples/Camera Velvia-Vivid V2-3.JPG
-Design/Fuji Examples/Camera Velvia-Vivid V2.JPG
+Design/*
 .env
-Design/Blender/frames/frame1.jpg
-Design/Blender/frames/frame2.jpg
-Design/Blender/frames/frame3.jpg
-Design/Blender/frames/frame4.jpg
-Design/Blender/frames/frame5.jpg
-Design/Blender/layers/PhotoLoupe_FilmStrip.png
-Design/Blender/layers/PhotoLoupe_Icon_Front_FilmStrip.png
-Design/Blender/layers/PhotoLoupe_Icon_Front_Loupe.png
-Design/Blender/layers/PhotoLoupe_Icon_Rotated_Black_Loupe.png
-Design/Blender/layers/PhotoLoupe_Icon_Rotated_BlueGradient_Loupe.png
-Design/Blender/layers/PhotoLoupe_Icon_Rotated_Blue_Loupe.png
-Design/Blender/layers/PhotoLoupe_Icon_Rotated_Dark_Loupe.png
-Design/Blender/layers/PhotoLoupe_Icon_Rotated_FilmStrip.png
-Design/Blender/layers/PhotoLoupe_Icon_Rotated_Loupe.png
-Design/Blender/layers/PhotoLoupe_Icon_Rotated_WhiteGray_Loupe.png
-Design/Blender/layers/PhotoLoupe_Loupe.png
-Design/Blender/FilmStrip.png
-Design/Blender/PhotoLoupe.png
-Design/Blender/PhotoLoupe_Icon_Front.png
-Design/Blender/PhotoLoupe_Icon_Rotated.png
-Design/Blender/PhotoLoupe_Icon_Rotated_Black.png
-Design/Blender/PhotoLoupe_Icon_Rotated_Blue.png
-Design/Blender/PhotoLoupe_Icon_Rotated_BlueGradient.png
-Design/Blender/PhotoLoupe_Icon_Rotated_Dark.png
-Design/Blender/PhotoLoupe_Icon_Rotated_WhiteGray.png
-/docs/design/competitive-analysis-2026-11.html
-/Design/AppStore/
-/Design/Videos/1.6/
