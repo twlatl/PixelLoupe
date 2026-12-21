@@ -59,6 +59,7 @@ nonisolated struct ExportSettings: Codable, Equatable, Sendable {
 
         var usesCustomText: Bool { [.customName, .customNameSequence, .customNameOfTotal].contains(self) }
         var usesStartNumber: Bool { [.filenameSequence, .customNameSequence].contains(self) }
+        var usesDateFormat: Bool { self == .dateFilename }
     }
 
     enum ExtensionCase: String, Codable, Sendable, CaseIterable {
@@ -67,11 +68,29 @@ nonisolated struct ExportSettings: Codable, Equatable, Sendable {
         var title: String { self == .lowercase ? String(localized: "Lowercase") : String(localized: "Uppercase") }
     }
 
+    static let defaultDateFormat = "YYYY-MM-DD-"
+    /// The date formats offered; others can be typed.
+    static let dateFormats = [
+        defaultDateFormat, "YYYYMMDD", "YYYYMMDD-", "YYYYMMDD_hhmmss", "YYYYMMDD_hhmmss-", "YYYY-MM-DD_hh-mm-ss-",
+        "YYMMDD", "YYMMDD-", "DD-MM-YYYY-", "YYYY-",
+    ]
+
     var renames = false
     var namingTemplate = NamingTemplate.filename
+    /// A template from the Filename Template Editor, used instead of `namingTemplate`. It's a copy, so presets and
+    /// publish services keep their names when the saved template changes or is deleted.
+    var filenameTemplate: FilenameTemplate?
     var customText = "Untitled"
     var startNumber = 1
+    /// What Date - Filename puts right before the file name: YYYY, YY, MM and DD stand for the capture date's
+    /// parts, hh, mm and ss for its time's, and anything else is kept, such as the hyphen that sets the name apart.
+    var dateFormat = Self.defaultDateFormat
     var extensionCase = ExtensionCase.lowercase
+
+    var namingUsesCustomText: Bool { renames && (filenameTemplate?.usesCustomText ?? namingTemplate.usesCustomText) }
+    var namingUsesStartNumber: Bool { renames && (filenameTemplate?.usesStartNumber ?? namingTemplate.usesStartNumber) }
+    /// The editor's templates have their date formats in them.
+    var namingUsesDateFormat: Bool { renames && filenameTemplate == nil && namingTemplate.usesDateFormat }
 
     // MARK: Video (PixelLoupe has no video yet; kept for Lightroom parity)
 
@@ -373,7 +392,8 @@ nonisolated struct ExportSettings: Codable, Equatable, Sendable {
         applicationBookmark = try? container.decodeIfPresent(Data.self, forKey: .applicationBookmark)
         read(.subfolderName, &subfolderName); read(.existingFiles, &existingFiles)
         read(.renames, &renames); read(.namingTemplate, &namingTemplate); read(.customText, &customText)
-        read(.startNumber, &startNumber); read(.extensionCase, &extensionCase)
+        filenameTemplate = try? container.decodeIfPresent(FilenameTemplate.self, forKey: .filenameTemplate)
+        read(.startNumber, &startNumber); read(.dateFormat, &dateFormat); read(.extensionCase, &extensionCase)
         read(.includesVideo, &includesVideo)
         read(.format, &format); read(.quality, &quality); read(.isLossless, &isLossless); read(.limitsFileSize, &limitsFileSize)
         read(.fileSizeLimit, &fileSizeLimit); read(.colorSpace, &colorSpace); read(.bitDepth, &bitDepth)

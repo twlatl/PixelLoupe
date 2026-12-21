@@ -30,11 +30,12 @@ final class ExportDialogController: NSWindowController, NSWindowDelegate, NSOutl
     let removePresetButton = NSButton(title: String(localized: "Remove"), target: nil, action: nil)
     let exportButton = NSButton(title: String(localized: "Export"), target: nil, action: nil)
 
-    init(items: [ExportItem], settings: ExportSettings, presets: ExportPresets = .shared, watermarks: WatermarkPresets = .shared) {
+    init(items: [ExportItem], settings: ExportSettings, presets: ExportPresets = .shared, watermarks: WatermarkPresets = .shared,
+         filenameTemplates: FilenameTemplates = .shared) {
         self.items = items
         self.presets = presets
         self.watermarks = watermarks
-        form = ExportSettingsForm(settings: settings, watermarks: watermarks)
+        form = ExportSettingsForm(settings: settings, watermarks: watermarks, filenameTemplates: filenameTemplates)
         form.example = items.first.map { ($0, items.count) }
         let window = NSWindow(
             contentRect: NSRect(x: 0, y: 0, width: 860, height: 820),

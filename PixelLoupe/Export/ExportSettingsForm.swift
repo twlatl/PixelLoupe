@@ -39,6 +39,7 @@ final class ExportSettingsForm: NSObject, NSTextFieldDelegate {
     }
 
     let watermarks: WatermarkPresets
+    let filenameTemplates: FilenameTemplates
     /// The settings being edited.
     var settings: ExportSettings {
         didSet { updateControls() }
@@ -69,6 +70,8 @@ final class ExportSettingsForm: NSObject, NSTextFieldDelegate {
     let templatePopUp = NSPopUpButton()
     let customTextField = NSTextField()
     let startNumberField = NSTextField()
+    /// Lists the usual date formats; any other can be typed.
+    let dateFormatBox = NSComboBox()
     let exampleLabel = NSTextField(labelWithString: "")
     let extensionsPopUp = NSPopUpButton()
 
@@ -116,13 +119,18 @@ final class ExportSettingsForm: NSObject, NSTextFieldDelegate {
     let applicationLabel = NSTextField(labelWithString: "")
     let chooseApplicationButton = NSButton(title: String(localized: "Choose…"), target: nil, action: nil)
 
-    init(settings: ExportSettings, watermarks: WatermarkPresets = .shared) {
+    init(settings: ExportSettings, watermarks: WatermarkPresets = .shared, filenameTemplates: FilenameTemplates = .shared) {
         self.settings = settings
         self.watermarks = watermarks
+        self.filenameTemplates = filenameTemplates
         super.init()
         NotificationCenter.default.addObserver(self, selector: #selector(watermarksDidChange(_:)),
                                                name: WatermarkPresets.didChangeNotification, object: watermarks)
+        NotificationCenter.default.addObserver(self, selector: #selector(filenameTemplatesDidChange(_:)),
+                                               name: FilenameTemplates.didChangeNotification, object: filenameTemplates)
     }
+
+    private var templateEditor: FilenameTemplateEditorController?
 
     /// The watermarks there were when Edit Watermarks… was chosen here, to pick one made then.
     private var watermarksBeforeEditing: Set<String>?
@@ -161,9 +169,9 @@ final class ExportSettingsForm: NSObject, NSTextFieldDelegate {
             settings.existingFiles = ExportSettings.ExistingFiles.allCases[max(0, existingFilesPopUp.indexOfSelectedItem)]
 
             settings.renames = renameCheckbox.state == .on
-            settings.namingTemplate = ExportSettings.NamingTemplate.allCases[max(0, templatePopUp.indexOfSelectedItem)]
             settings.customText = customTextField.stringValue
             settings.startNumber = max(0, startNumberField.integerValue)
+            settings.dateFormat = dateFormatBox.stringValue
             settings.extensionCase = ExportSettings.ExtensionCase.allCases[max(0, extensionsPopUp.indexOfSelectedItem)]
 
             settings.format = requiredFormat ?? ExportSettings.Format.allCases[max(0, formatPopUp.indexOfSelectedItem)]
@@ -275,12 +283,71 @@ final class ExportSettingsForm: NSObject, NSTextFieldDelegate {
     }
 
     func controlTextDidChange(_ notification: Notification) {
-        // The example file name follows the custom text as it's typed.
-        guard notification.object as? NSTextField === customTextField || notification.object as? NSTextField === startNumberField else { return }
+        // The example file name follows the naming fields as they're typed in.
+        guard let field = notification.object as? NSTextField,
+              [customTextField, startNumberField, dateFormatBox].contains(field) else { return }
         var preview = settings
         preview.customText = customTextField.stringValue
         preview.startNumber = startNumberField.integerValue
+        preview.dateFormat = dateFormatBox.stringValue
         updateExample(preview)
+    }
+
+    // MARK: - Filename templates
+
+    @objc private func templateChosen(_ sender: Any?) {
+        switch templatePopUp.selectedItem?.representedObject {
+        case let template as ExportSettings.NamingTemplate:
+            change {
+                $0.namingTemplate = template
+                $0.filenameTemplate = nil
+            }
+        case let template as FilenameTemplate:
+            change { $0.filenameTemplate = template }
+        default:
+            editFilenameTemplate()
+        }
+        updateControls()
+    }
+
+    /// Edit…: the Filename Template Editor, starting from the template chosen.
+    private func editFilenameTemplate() {
+        guard let window, templateEditor == nil else { return }
+        let editor = FilenameTemplateEditorController(settings: settings, example: example, templates: filenameTemplates)
+        guard let sheet = editor.window else { return }
+        templateEditor = editor
+        editor.onFinish = { [weak self] template in
+            window.endSheet(sheet)
+            guard let self else { return }
+            templateEditor = nil
+            if let template { change { $0.filenameTemplate = template } }
+            updateControls()
+        }
+        window.beginSheet(sheet)
+    }
+
+    @objc private func filenameTemplatesDidChange(_ notification: Notification) { updateControls() }
+
+    /// The built-in templates, the saved ones, the one in use if it's neither, and Edit….
+    private func rebuildTemplateMenu() {
+        let menu = NSMenu()
+        func add(_ title: String, _ value: Any?) {
+            let item = NSMenuItem(title: title, action: nil, keyEquivalent: "")
+            item.representedObject = value
+            menu.addItem(item)
+        }
+        for template in ExportSettings.NamingTemplate.allCases { add(template.title, template) }
+        var saved = filenameTemplates.all
+        if let used = settings.filenameTemplate, !saved.contains(used) { saved.append(used) }
+        if !saved.isEmpty { menu.addItem(.separator()) }
+        for template in saved { add(template.name ?? String(localized: "Custom"), template) }
+        menu.addItem(.separator())
+        add(String(localized: "Edit…"), nil)
+        templatePopUp.menu = menu
+        templatePopUp.select(menu.items.first { item in
+            if let used = settings.filenameTemplate { return item.representedObject as? FilenameTemplate == used }
+            return item.representedObject as? ExportSettings.NamingTemplate == settings.namingTemplate
+        })
     }
 
     // MARK: - Updating
@@ -298,12 +365,14 @@ final class ExportSettingsForm: NSObject, NSTextFieldDelegate {
         existingFilesPopUp.selectItem(at: ExportSettings.ExistingFiles.allCases.firstIndex(of: settings.existingFiles) ?? 0)
 
         renameCheckbox.state = settings.renames ? .on : .off
-        templatePopUp.selectItem(at: ExportSettings.NamingTemplate.allCases.firstIndex(of: settings.namingTemplate) ?? 0)
+        rebuildTemplateMenu()
         templatePopUp.isEnabled = settings.renames
         setText(customTextField, settings.customText)
-        customTextField.isEnabled = settings.renames && settings.namingTemplate.usesCustomText
+        customTextField.isEnabled = settings.namingUsesCustomText
         setText(startNumberField, String(settings.startNumber))
-        startNumberField.isEnabled = settings.renames && settings.namingTemplate.usesStartNumber
+        startNumberField.isEnabled = settings.namingUsesStartNumber
+        setText(dateFormatBox, settings.dateFormat)
+        dateFormatBox.isEnabled = settings.namingUsesDateFormat
         extensionsPopUp.selectItem(at: ExportSettings.ExtensionCase.allCases.firstIndex(of: settings.extensionCase) ?? 0)
         updateExample(settings)
 
@@ -473,16 +542,32 @@ final class ExportSettingsForm: NSObject, NSTextFieldDelegate {
 
     private func fileNaming() -> NSView {
         control(renameCheckbox)
-        popUp(templatePopUp, ExportSettings.NamingTemplate.allCases.map(\.title))
+        templatePopUp.target = self
+        templatePopUp.action = #selector(templateChosen(_:))
+        templatePopUp.setAccessibilityIdentifier("exportFilenameTemplate")
         popUp(extensionsPopUp, ExportSettings.ExtensionCase.allCases.map(\.title))
         field(customTextField)
         field(startNumberField, width: 70)
+        field(dateFormatBox, width: 200)
+        dateFormatBox.removeAllItems()
+        dateFormatBox.addItems(withObjectValues: ExportSettings.dateFormats)
+        dateFormatBox.completes = false
+        dateFormatBox.numberOfVisibleItems = ExportSettings.dateFormats.count
+        dateFormatBox.toolTip = String(localized: "YYYY or YY is the year, MM the month, DD the day, hh the hour, mm the minutes and ss the seconds")
+        dateFormatBox.setAccessibilityLabel(String(localized: "Date Format"))
+        dateFormatBox.setAccessibilityIdentifier("exportDateFormat")
         exampleLabel.setAccessibilityIdentifier("exportExampleName")
-        return grid([
+        let grid = grid([
             [renameCheckbox, templatePopUp],
             [label(String(localized: "Custom Text:")), row(customTextField, label(String(localized: "Start Number:")), startNumberField)],
+            [label(String(localized: "Date Format:")), dateFormatBox],
             [label(String(localized: "Example:")), row(exampleLabel, spacer(), label(String(localized: "Extensions:")), extensionsPopUp)],
         ])
+        // A combo box's baseline isn't its text's, so its row is centered instead.
+        let dateRow = grid.cell(for: dateFormatBox)?.row
+        dateRow?.rowAlignment = .none
+        dateRow?.yPlacement = .center
+        return grid
     }
 
     private func video() -> NSView {

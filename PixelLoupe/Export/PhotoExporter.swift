@@ -127,20 +127,57 @@ nonisolated enum ExportNaming {
         if settings.renames {
             let custom = settings.customText.trimmingCharacters(in: .whitespaces).isEmpty ? "Untitled" : settings.customText
             let number = settings.startNumber + index
-            let date = item.captureDate.formatted(.iso8601.year().month().day().dateSeparator(.dash))
-            base = switch settings.namingTemplate {
-            case .filename: original
-            case .filenameSequence: "\(original)-\(number)"
-            case .filenameEdit: "\(original)-Edit"
-            case .customName: custom
-            case .customNameSequence: "\(custom)-\(number)"
-            case .customNameOfTotal: "\(custom) (\(index + 1) of \(total))"
-            case .dateFilename: "\(date)-\(original)"
+            if let template = settings.filenameTemplate, !template.isEmpty {
+                base = template.parts.map { part in
+                    switch part {
+                    case .text(let text): text
+                    case .filename: original
+                    case .sequence(let digits): String(format: "%0*d", digits, number)
+                    case .date(let format): dateText(item.captureDate, format: format)
+                    case .customText: custom
+                    }
+                }.joined()
+            } else {
+                base = switch settings.namingTemplate {
+                case .filename: original
+                case .filenameSequence: "\(original)-\(number)"
+                case .filenameEdit: "\(original)-Edit"
+                case .customName: custom
+                case .customNameSequence: "\(custom)-\(number)"
+                case .customNameOfTotal: "\(custom) (\(index + 1) of \(total))"
+                case .dateFilename: "\(dateText(item.captureDate, format: settings.dateFormat))\(original)"
+                }
             }
         }
         base = base.replacingOccurrences(of: "/", with: "-").replacingOccurrences(of: ":", with: "-")
         let ext = settings.format.fileExtension ?? item.source.pathExtension
         return "\(base).\(settings.extensionCase == .uppercase ? ext.uppercased() : ext.lowercased())"
+    }
+
+    /// `date` as `format` writes it ("YYYYMMDD_hhmmss" is "20261015_183005"), in local time, as capture dates are
+    /// shown. A blank format is the default one.
+    static func dateText(_ date: Date, format: String, timeZone: TimeZone = .current) -> String {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = timeZone
+        let parts = calendar.dateComponents([.year, .month, .day, .hour, .minute, .second], from: date)
+        func digits(_ value: Int?) -> String { String(format: "%02d", (value ?? 0) % 100) }
+        func time(_ letters: String) -> String {
+            letters.replacingOccurrences(of: "hh", with: digits(parts.hour))
+                .replacingOccurrences(of: "mm", with: digits(parts.minute))
+                .replacingOccurrences(of: "ss", with: digits(parts.second))
+        }
+        let isBlank = format.trimmingCharacters(in: .whitespaces).isEmpty
+        return (isBlank ? ExportSettings.defaultDateFormat : format).replacing(/YYYY|YY|MM|DD|[a-z]+/) { match in
+            switch match.output {
+            case "YYYY": String(format: "%04d", parts.year ?? 0)
+            case "YY": digits(parts.year)
+            case "MM": digits(parts.month)
+            case "DD": digits(parts.day)
+            // Only letters that are all time parts are the time: the "mm" in "Summer" isn't the minutes.
+            case let letters where letters.wholeMatch(of: /(?:hh|mm|ss)+/) != nil: time(String(letters))
+            default: String(match.output)
+            }
+        }
     }
 
     /// "Name-2.jpg" for "Name.jpg".
