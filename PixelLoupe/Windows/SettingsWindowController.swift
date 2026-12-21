@@ -11,6 +11,7 @@ final class SettingsWindowController: NSWindowController {
         tabs.addTabViewItem(Self.tab(String(localized: "Import"), symbol: "square.and.arrow.down", ImportSettingsView()))
         tabs.addTabViewItem(Self.tab(String(localized: "Displays"), symbol: "display.2", DisplaysSettingsView()))
         tabs.addTabViewItem(Self.tab(String(localized: "External Editing"), symbol: "arrow.up.forward.app", pane: ScrollingSettingsPane(ExternalEditingSettingsView())))
+        tabs.addTabViewItem(Self.tab(String(localized: "AI"), symbol: "sparkles", AISettingsView()))
 
         let window = NSWindow(contentViewController: tabs)
         window.styleMask = [.titled, .closable]
@@ -315,5 +316,111 @@ struct AccentColorSwatches: View {
         // System: every accent around a wheel, as System Settings' multicolor swatch.
         let wheel = AppSettings.AccentColor.allCases.compactMap { Accent.palette[$0] }.filter { $0 != Accent.palette[.gray] }
         return AnyShapeStyle(AngularGradient(colors: (wheel + wheel.prefix(1)).map { Color(nsColor: $0) }, center: .center))
+    }
+}
+
+/// Settings ▸ AI: connect an AI provider so the Develop and Library AI panels appear (RAW-340).
+///
+/// Each provider takes an API key from its developer console; the key is stored in the
+/// Keychain and never leaves the machine except to that provider. There is no browser sign-in:
+/// the consumer sites (claude.ai, chatgpt.com, grok.com) don't issue tokens an app can call
+/// an API with, so the key is the honest way to connect.
+struct AISettingsView: View {
+    @State private var connections = AIConnections.shared
+    @State private var keys: [AIProvider: String] = [:]
+    @State private var errorMessage: String?
+
+    var body: some View {
+        Form {
+            ForEach(AIProvider.allCases) { provider in
+                Section {
+                    if connections.isConnected(provider) {
+                        HStack {
+                            Text(provider.displayName)
+                            Spacer()
+                            if connections.selectedProvider == provider || connections.activeProvider == provider {
+                                Text("Active")
+                                    .font(.callout)
+                                    .foregroundStyle(.secondary)
+                            }
+                            Button("Disconnect") {
+                                connections.disconnect(provider)
+                            }
+                            .accessibilityIdentifier("aiDisconnect-\(provider.rawValue)")
+                            Button("Use") {
+                                connections.select(provider)
+                            }
+                            .disabled(connections.activeProvider == provider)
+                            .accessibilityIdentifier("aiUse-\(provider.rawValue)")
+                        }
+                        .accessibilityIdentifier("aiProvider-\(provider.rawValue)")
+                    } else {
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text(provider.displayName)
+                            SecureField("API key", text: Binding(
+                                get: { keys[provider, default: ""] },
+                                set: { keys[provider] = $0 }
+                            ))
+                            .accessibilityIdentifier("aiKeyField-\(provider.rawValue)")
+                            HStack(spacing: 12) {
+                                Button(provider.connectTitle) {
+                                    connect(provider)
+                                }
+                                .accessibilityIdentifier("aiConnect-\(provider.rawValue)")
+                                Button("Get a key…") {
+                                    NSWorkspace.shared.open(provider.apiKeysURL)
+                                }
+                                .accessibilityIdentifier("aiGetKey-\(provider.rawValue)")
+                            }
+                        }
+                        .accessibilityIdentifier("aiProvider-\(provider.rawValue)")
+                    }
+                } header: {
+                    Text(provider.displayName)
+                } footer: {
+                    Text(provider.isConnectedCaption)
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            if let errorMessage {
+                Text(errorMessage)
+                    .font(.callout)
+                    .foregroundStyle(.red)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("aiError")
+            }
+            Text("With any provider connected, an AI panel appears in the Develop module after Lens Corrections and in the Library below the Location panel, and a sparkle in the toolbar opens it. The key stays in the Keychain and is only sent to \(AIProvider.allCases.map(\.displayName).joined(separator: ", ")).")
+                .font(.callout)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(20)
+        .frame(width: SettingsTabViewController.paneWidth)
+    }
+
+    private func connect(_ provider: AIProvider) {
+        do {
+            try connections.connect(provider, apiKey: keys[provider, default: ""])
+            keys[provider] = ""
+            errorMessage = nil
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+}
+
+extension AIProvider {
+    /// What the Settings ▸ AI footer says under this provider's row.
+    var isConnectedCaption: String {
+        switch self {
+        case .claude:
+            String(localized: "Anthropic's API, key from the Claude Console.")
+        case .chatgpt:
+            String(localized: "OpenAI's API, key from the Platform dashboard.")
+        case .grok:
+            String(localized: "xAI's API, key from the xAI console.")
+        }
     }
 }
