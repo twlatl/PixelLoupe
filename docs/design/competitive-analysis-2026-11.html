@@ -1,0 +1,238 @@
+<title>RAW Editor Landscape</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;800&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: a single reading column for the narrative, widening to a full-bleed matrix; columns keyed to each app's colour */
+:root{
+  --bg:#f6f7f8; --surface:#ffffff; --fg:#1b1f24; --muted:#5d6672; --line:#dde1e6;
+  --accent:#1f6f8b;
+  --yes:#2f7d4f; --part:#b07a12; --no:#b8bec6; --new:#e3f1ea;
+  --pl:#1f6f8b; --lr:#3a5bd9; --rm:#b2462e; --gc:#6b6f76; --lc:#8a4fb8;
+  --font-display:"Archivo",system-ui,sans-serif;
+  --font-body:"Inter",system-ui,sans-serif;
+  --font-mono:"JetBrains Mono",ui-monospace,Menlo,monospace;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#13161a; --surface:#1b1f24; --fg:#e7eaee; --muted:#9aa3ad; --line:#2c323a;
+  --accent:#5fb3cf; --yes:#5cc285; --part:#e0a93c; --no:#4a515a; --new:#1d3328;
+  --pl:#5fb3cf; --lr:#7e98ff; --rm:#ea7b62; --gc:#a3a8af; --lc:#c193ea; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#13161a; --surface:#1b1f24; --fg:#e7eaee; --muted:#9aa3ad; --line:#2c323a;
+  --accent:#5fb3cf; --yes:#5cc285; --part:#e0a93c; --no:#4a515a; --new:#1d3328;
+  --pl:#5fb3cf; --lr:#7e98ff; --rm:#ea7b62; --gc:#a3a8af; --lc:#c193ea; color-scheme:dark}
+body{background:var(--bg);color:var(--fg);font-family:var(--font-body);font-size:15px;line-height:1.6}
+.wrap{max-width:1160px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:40px 64px;display:flex;flex-direction:column;gap:48px}
+.prose{max-width:68ch}
+h1,h2,h3{font-family:var(--font-display);text-wrap:balance;line-height:1.15;margin:0}
+h1{font-size:clamp(28px,5vw,42px);font-weight:800;letter-spacing:-.01em}
+h2{font-size:24px;font-weight:700;margin-bottom:14px}
+h3{font-size:17px;font-weight:700;margin-bottom:6px}
+p{margin:0 0 12px}
+.eyebrow{font-family:var(--font-mono);font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-bottom:10px}
+.lede{font-size:17px;color:var(--fg);max-width:68ch;margin-top:14px}
+ul{margin:0;padding-left:20px}
+li{margin-bottom:6px}
+.apps{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px}
+.app{background:var(--surface);border:1px solid var(--line);border-top:4px solid var(--c);border-radius:6px;padding:16px;display:flex;flex-direction:column;gap:6px;min-width:0}
+.app .name{font-family:var(--font-display);font-weight:700;font-size:18px}
+.app .ver{font-family:var(--font-mono);font-size:12px;color:var(--muted)}
+.app dl{margin:6px 0 0;display:grid;grid-template-columns:auto 1fr;gap:4px 10px;font-size:13px}
+.app dt{color:var(--muted)}
+.app dd{margin:0;min-width:0}
+.scroll{overflow-x:auto;border:1px solid var(--line);border-radius:6px;background:var(--surface)}
+table{border-collapse:collapse;width:100%;min-width:980px;font-size:13px}
+th,td{padding:9px 12px;text-align:left;vertical-align:top;border-bottom:1px solid var(--line)}
+thead th{font-family:var(--font-display);font-size:14px;background:var(--surface);border-bottom:2px solid var(--line)}
+thead th span{display:block;height:3px;width:28px;background:var(--c);margin-bottom:6px;border-radius:2px}
+tbody th{font-weight:600;width:17%}
+tr.group th{font-family:var(--font-mono);font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);background:var(--bg);padding-top:14px}
+td .m{font-family:var(--font-mono);font-weight:500;margin-right:6px}
+.y .m{color:var(--yes)} .p .m{color:var(--part)} .n .m,.x .m{color:var(--no)}
+.n,.x{color:var(--muted)}
+td.new{background:var(--new)}
+.legend{display:flex;flex-wrap:wrap;gap:16px;font-size:13px;color:var(--muted);margin-top:10px}
+.legend b{font-family:var(--font-mono)}
+.legend i{display:inline-block;width:12px;height:12px;background:var(--new);border:1px solid var(--line);vertical-align:-1px;margin-right:4px}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:28px}
+.cols > div{min-width:0}
+.tag{display:inline-block;font-family:var(--font-mono);font-size:11px;padding:1px 7px;border-radius:10px;border:1px solid var(--line);color:var(--muted);margin-left:6px;vertical-align:2px}
+ol.recs{padding-left:22px}
+ol.recs li{margin-bottom:12px}
+ol.recs strong{font-family:var(--font-display)}
+.note{border-left:3px solid var(--line);padding-left:14px;font-size:13px;color:var(--muted)}
+a{color:var(--accent)}
+code{font-family:var(--font-mono);font-size:.9em}
+</style>
+
+<div class="wrap">
+
+<header>
+  <div class="eyebrow">Competitive analysis · updated 18 December 2026</div>
+  <h1>PixelLoupe against Lightroom 16, RAWmakase, Greycard and LightCraft</h1>
+  <p class="lede">PixelLoupe 1.6 adds Super Resolution, video slideshows with music and nine languages, and 1.5.1 added WebP. It's still the most complete free replacement for Lightroom's Library and output modules, and the only one of the five that relights portraits. But the open-source rivals are closing in on the Library side: LightCraft now has a Map, and RAWmakase has a People view and object masks. HDR is still the biggest gap in Develop. Object masks, finding people, automation and reach beyond macOS 27 follow.</p>
+</header>
+
+<section>
+  <h2>The five apps</h2>
+  <div class="apps">
+    <div class="app" style="--c:var(--pl)">
+      <div class="name">PixelLoupe</div><div class="ver">1.6.0 · 16 Dec 2026</div>
+      <dl>
+        <dt>Platforms</dt><dd>macOS 27+ only</dd>
+        <dt>Price</dt><dd>Free, MIT</dd>
+        <dt>RAW engine</dt><dd>Apple <code>CIRAWFilter</code></dd>
+        <dt>Library</dt><dd>Core Data catalog; copy or reference files</dd>
+        <dt>Traction</dt><dd>116 stars · 15 releases since 1.0 on 19 Oct 2026</dd>
+      </dl>
+    </div>
+    <div class="app" style="--c:var(--lr)">
+      <div class="name">Lightroom Classic</div><div class="ver">16.1 · 17 Dec 2026</div>
+      <dl>
+        <dt>Platforms</dt><dd>macOS, Windows (cloud Lightroom 10 adds iOS, Android, web)</dd>
+        <dt>Price</dt><dd>$11.99/mo with Lightroom, or $19.99/mo with Photoshop too; subscription only</dd>
+        <dt>RAW engine</dt><dd>Adobe Camera Raw</dd>
+        <dt>Library</dt><dd><code>.lrcat</code> SQLite catalog</dd>
+        <dt>Traction</dt><dd>Market default since 2007</dd>
+      </dl>
+    </div>
+    <div class="app" style="--c:var(--rm)">
+      <div class="name">RAWmakase</div><div class="ver">0.13.1 · 13 Dec 2026</div>
+      <dl>
+        <dt>Platforms</dt><dd>macOS 15+ (Apple silicon only since 0.13.1), Linux, Windows</dd>
+        <dt>Price</dt><dd>Free, MIT</dd>
+        <dt>RAW engine</dt><dd>Own Rust decoder on GPU; fitted to Camera Raw 18.7</dd>
+        <dt>Library</dt><dd>SQLite catalog; now writes XMP sidecars</dd>
+        <dt>Traction</dt><dd>1.8k stars · 5,607 commits · four releases since 3 Dec</dd>
+      </dl>
+    </div>
+    <div class="app" style="--c:var(--gc)">
+      <div class="name">Greycard</div><div class="ver">0.14.1 · 12 Dec 2026</div>
+      <dl>
+        <dt>Platforms</dt><dd>Linux, macOS, Windows</dd>
+        <dt>Price</dt><dd>Free, GPL-3.0; Ko-fi donations</dd>
+        <dt>RAW engine</dt><dd><code>rawler</code> plus darktable/RawTherapee algorithms; scene-referred, linear Rec.2020</dd>
+        <dt>Library</dt><dd>Folders and <code>.gcd</code> sidecars, no database</dd>
+        <dt>Traction</dt><dd>696 stars, up from 487 on 3 Dec · outside contributors now in every release</dd>
+      </dl>
+    </div>
+    <div class="app" style="--c:var(--lc)">
+      <div class="name">LightCraft</div><div class="ver">0.23.0 · 13 Dec 2026 · alpha</div>
+      <dl>
+        <dt>Platforms</dt><dd>macOS, Windows, Linux, FreeBSD, self-hosted web build</dd>
+        <dt>Price</dt><dd>Free, MIT or Apache-2.0; from ArtCraft, which sells AI generation plans</dd>
+        <dt>RAW engine</dt><dd>Clean-room pure-Rust decoders; wgpu GPU pipeline, linear Rec.2020</dd>
+        <dt>Library</dt><dd>Append-only log of edit operations in a library folder</dd>
+        <dt>Traction</dt><dd>17.1k stars · 9,897 commits, up from 6,711 in late November</dd>
+      </dl>
+    </div>
+  </div>
+</section>
+
+<section>
+  <h2>Feature matrix</h2>
+  <div class="scroll">
+  <table>
+    <thead><tr><th>Capability</th><th style="--c:var(--pl)"><span></span>PixelLoupe 1.6</th><th style="--c:var(--lr)"><span></span>Lightroom Classic 16.1</th><th style="--c:var(--rm)"><span></span>RAWmakase 0.13.1</th><th style="--c:var(--gc)"><span></span>Greycard 0.14.1</th><th style="--c:var(--lc)"><span></span>LightCraft 0.23</th></tr></thead>
+    <tbody>
+      <tr class="group"><th colspan="6">Library and catalog</th></tr>
+      <tr><th>Imports a Lightroom Classic catalog</th><td class="y"><span class="m">●</span>Edits, collections, profiles</td><td class="x"><span class="m">–</span>n/a</td><td class="y"><span class="m">●</span>Ratings, keywords, compatible edits</td><td class="y"><span class="m">●</span>Edits, collections, stacks, versions</td><td class="y new"><span class="m">●</span>Several at once, and zipped backups</td></tr>
+      <tr><th>Collections and smart collections</th><td class="y"><span class="m">●</span></td><td class="y"><span class="m">●</span></td><td class="y"><span class="m">●</span></td><td class="y"><span class="m">●</span>Follow photos through moves</td><td class="y"><span class="m">●</span>Albums, smart albums</td></tr>
+      <tr><th>Filtering and search</th><td class="y"><span class="m">●</span>Text, attribute, Lightroom-style column browser</td><td class="y"><span class="m">●</span></td><td class="y"><span class="m">●</span>Search field, metadata filter</td><td class="y"><span class="m">●</span>Filter language (mm&lt;=35)</td><td class="y"><span class="m">●</span>Field search (iso:&gt;800)</td></tr>
+      <tr><th>AI culling and auto stacking</th><td class="y"><span class="m">●</span>Assisted Culling, Auto Stack</td><td class="y"><span class="m">●</span>Assisted Culling, Auto Stack</td><td class="p new"><span class="m">◐</span>Auto-Stack; culling is manual</td><td class="p new"><span class="m">◐</span>Focus score, burst stacking</td><td class="p new"><span class="m">◐</span>Auto-Stack; culling is manual</td></tr>
+      <tr><th>Face recognition (People)</th><td class="n new"><span class="m">○</span>Keeps names from Lightroom; doesn’t find faces</td><td class="y"><span class="m">●</span></td><td class="p new"><span class="m">◐</span>People view, opt-in, in progress</td><td class="n new"><span class="m">○</span>Planned</td><td class="y"><span class="m">●</span>People view; models installed separately</td></tr>
+      <tr><th>Map</th><td class="y"><span class="m">●</span>Map module, location search</td><td class="y"><span class="m">●</span></td><td class="p"><span class="m">◐</span>Map in metadata panel, off by default</td><td class="n"><span class="m">○</span></td><td class="y new"><span class="m">●</span>Map view, geotagging, GPX tracks; new in 0.23</td></tr>
+      <tr><th>Catalog backups and duplicates</th><td class="y"><span class="m">●</span>Scheduled backups, duplicate detection</td><td class="p"><span class="m">◐</span>Backups; duplicates only at import</td><td class="p new"><span class="m">◐</span>Backup before upgrades; duplicates only at import</td><td class="p new"><span class="m">◐</span>Archive copies on a second drive</td><td class="p new"><span class="m">◐</span>Operation log; duplicates only at import</td></tr>
+      <tr><th>Autofocus point overlay</th><td class="y"><span class="m">●</span>Not every camera</td><td class="y new"><span class="m">●</span>Canon, Nikon, Sony</td><td class="n"><span class="m">○</span></td><td class="p new"><span class="m">◐</span>Zooms to the focus point</td><td class="y new"><span class="m">●</span>Zooms to it too</td></tr>
+      <tr><th>Tethering</th><td class="n"><span class="m">○</span></td><td class="y"><span class="m">●</span></td><td class="p new"><span class="m">◐</span>Extensions can add it; none built in</td><td class="n"><span class="m">○</span>Planned</td><td class="n"><span class="m">○</span></td></tr>
+      <tr><th>Sync and mobile</th><td class="n"><span class="m">○</span></td><td class="y"><span class="m">●</span>Cloud, Smart Previews, mobile apps</td><td class="n"><span class="m">○</span></td><td class="p"><span class="m">◐</span>Shared NAS; no cloud by design</td><td class="p"><span class="m">◐</span>Browser build; no cloud by design</td></tr>
+      <tr><th>Interface languages</th><td class="y new"><span class="m">●</span>10; nine are machine translated</td><td class="y new"><span class="m">●</span>16</td><td class="n new"><span class="m">○</span>Not documented</td><td class="y new"><span class="m">●</span>English, French, Dutch, and nine drafts</td><td class="y new"><span class="m">●</span>18</td></tr>
+      <tr class="group"><th colspan="6">Develop</th></tr>
+      <tr><th>Core tone, curves, HSL, color grading</th><td class="y"><span class="m">●</span></td><td class="y"><span class="m">●</span></td><td class="y"><span class="m">●</span></td><td class="y"><span class="m">●</span></td><td class="y"><span class="m">●</span></td></tr>
+      <tr><th>Matches Lightroom’s look</th><td class="p"><span class="m">◐</span>Vignette, grain and grading fitted to Lightroom; Apple’s RAW engine</td><td class="y"><span class="m">●</span>The reference</td><td class="p"><span class="m">◐</span>Fitted to Camera Raw, “close, not exact”</td><td class="n"><span class="m">○</span>Says its look doesn’t match yet</td><td class="p new"><span class="m">◐</span>Tracks parity; built-in color for selected cameras</td></tr>
+      <tr><th>Profiles, presets and looks</th><td class="y"><span class="m">●</span>DCP, Lightroom presets, camera matching</td><td class="y"><span class="m">●</span>Adaptive presets</td><td class="y"><span class="m">●</span>DCP, XMP, LUTs, film looks, picture-style profiles</td><td class="y"><span class="m">●</span>DCP, XMP, .lrtemplate, LUTs, .pp3</td><td class="y new"><span class="m">●</span>DCP, XMP, LUTs</td></tr>
+      <tr><th>Lens corrections</th><td class="y"><span class="m">●</span>Lensfun, Adobe LCP, auto profile, CA</td><td class="y"><span class="m">●</span></td><td class="y"><span class="m">●</span>Lensfun, Adobe LCP</td><td class="y"><span class="m">●</span>Lensfun, Adobe LCP</td><td class="y new"><span class="m">●</span>Lensfun, CA, defringe</td></tr>
+      <tr><th>AI denoise</th><td class="y new"><span class="m">●</span>On-device, RAW photos only</td><td class="y new"><span class="m">●</span>RAW, and other formats since 16.1</td><td class="y new"><span class="m">●</span>On-device, RAW photos only</td><td class="y"><span class="m">●</span>Learned denoise and demosaic</td><td class="p"><span class="m">◐</span>Bayer only, model installed separately</td></tr>
+      <tr><th>Super Resolution</th><td class="y new"><span class="m">●</span>2× or 4× the pixels, on-device</td><td class="y new"><span class="m">●</span>4× the pixels</td><td class="n new"><span class="m">○</span></td><td class="n new"><span class="m">○</span></td><td class="n new"><span class="m">○</span>Planned</td></tr>
+      <tr><th>Brush and gradient masks</th><td class="y"><span class="m">●</span></td><td class="y"><span class="m">●</span></td><td class="y"><span class="m">●</span></td><td class="y"><span class="m">●</span></td><td class="y"><span class="m">●</span></td></tr>
+      <tr><th>Range masks</th><td class="y"><span class="m">●</span>Color, luminance, depth</td><td class="y"><span class="m">●</span>Color, luminance, depth</td><td class="p"><span class="m">◐</span>Color, luminance</td><td class="y new"><span class="m">●</span>Color, lightness, depth</td><td class="p"><span class="m">◐</span>Color, luminance</td></tr>
+      <tr><th>AI masks</th><td class="p"><span class="m">◐</span>Subject, background, sky</td><td class="y"><span class="m">●</span>Subject, sky, objects, people, landscape</td><td class="y new"><span class="m">●</span>Subject, sky, background, objects</td><td class="y new"><span class="m">●</span>Subject, sky, objects, people, landscape</td><td class="y"><span class="m">●</span>Subject, sky, background; click or describe an object</td></tr>
+      <tr><th>Generative remove</th><td class="y"><span class="m">●</span>On-device, with object detection</td><td class="y"><span class="m">●</span>Cloud, uses credits</td><td class="p"><span class="m">◐</span>Experimental, needs your own API key</td><td class="y new"><span class="m">●</span>On-device; the largest model needs a GPU</td><td class="n new"><span class="m">○</span>Patch fill, heal and clone</td></tr>
+      <tr><th>AI blemish removal</th><td class="y"><span class="m">●</span>Blemishes and natural marks</td><td class="y"><span class="m">●</span>New in 16.0</td><td class="n"><span class="m">○</span></td><td class="n"><span class="m">○</span></td><td class="p new"><span class="m">◐</span>Find Blemishes adds heal spots on faces</td></tr>
+      <tr><th>Portrait relighting</th><td class="y"><span class="m">●</span>Studio, Contour, Stage, Rim Light</td><td class="n"><span class="m">○</span></td><td class="n"><span class="m">○</span></td><td class="n"><span class="m">○</span></td><td class="n"><span class="m">○</span></td></tr>
+      <tr><th>HDR and panorama merge</th><td class="y"><span class="m">●</span>Plus HDR panorama, Fill Edges</td><td class="y new"><span class="m">●</span>Plus HDR panorama, Fill Edges</td><td class="y new"><span class="m">●</span>Plus HDR panorama; still in progress</td><td class="y"><span class="m">●</span></td><td class="y new"><span class="m">●</span>Plus HDR panorama, Boundary Warp</td></tr>
+      <tr><th>Focus stacking</th><td class="y"><span class="m">●</span>Three methods</td><td class="n"><span class="m">○</span></td><td class="n"><span class="m">○</span></td><td class="y"><span class="m">●</span></td><td class="n"><span class="m">○</span></td></tr>
+      <tr><th>Film negative conversion</th><td class="n"><span class="m">○</span></td><td class="n"><span class="m">○</span>Needs a plug-in</td><td class="y new"><span class="m">●</span>Color and B&amp;W, infrared dust removal</td><td class="n"><span class="m">○</span>Not documented</td><td class="n new"><span class="m">○</span>In progress</td></tr>
+      <tr><th>HDR editing and export</th><td class="n"><span class="m">○</span></td><td class="y"><span class="m">●</span></td><td class="y"><span class="m">●</span>PQ/HLG, JPEG XL, gain-map JPEG</td><td class="n"><span class="m">○</span></td><td class="p"><span class="m">◐</span>Gain-map and PQ/HLG export; no HDR display</td></tr>
+      <tr><th>Scopes</th><td class="p"><span class="m">◐</span>Histogram, vectorscope</td><td class="p"><span class="m">◐</span>Histogram, vectorscope</td><td class="p"><span class="m">◐</span>Histogram, vectorscope</td><td class="y"><span class="m">●</span>Waveform, parade, vectorscope</td><td class="y new"><span class="m">●</span>Waveform, vectorscope</td></tr>
+      <tr class="group"><th colspan="6">Output and automation</th></tr>
+      <tr><th>Export formats</th><td class="y new"><span class="m">●</span>JPEG, JPEG XL, WebP, HEIC, TIFF, PNG, PSD; borders, watermarks</td><td class="y"><span class="m">●</span>JPEG, JPEG XL, AVIF, TIFF, PSD, PNG, DNG</td><td class="y"><span class="m">●</span>JPEG, JPEG XL, TIFF, PNG; batch export</td><td class="p"><span class="m">◐</span>JPEG, PNG, TIFF, WebP; watermarks</td><td class="y"><span class="m">●</span>JPEG, JPEG XL, AVIF, WebP, TIFF, PSD, PNG, DNG</td></tr>
+      <tr><th>Publish services</th><td class="y"><span class="m">●</span>Hard Drive, Flickr, albums</td><td class="y"><span class="m">●</span>Plus plug-ins</td><td class="p new"><span class="m">◐</span>Extensions can add destinations</td><td class="n"><span class="m">○</span></td><td class="n new"><span class="m">○</span>Planned</td></tr>
+      <tr><th>Video slideshows</th><td class="y new"><span class="m">●</span>Ken Burns, music, text; MP4, MOV, M4V</td><td class="y new"><span class="m">●</span>Music; MP4</td><td class="n new"><span class="m">○</span></td><td class="n new"><span class="m">○</span></td><td class="p new"><span class="m">◐</span>MP4, WebM; no music yet</td></tr>
+      <tr><th>Print and web galleries</th><td class="p new"><span class="m">◐</span>Web Gallery, Contact Sheet PDF; no Print</td><td class="y new"><span class="m">●</span>Print, Book, Web</td><td class="n new"><span class="m">○</span></td><td class="n new"><span class="m">○</span></td><td class="p new"><span class="m">◐</span>Print layouts to PDF; no web gallery</td></tr>
+      <tr><th>Command line and scripting</th><td class="n"><span class="m">○</span></td><td class="p"><span class="m">◐</span>Lua plug-in SDK</td><td class="y new"><span class="m">●</span>CLI, render server, MCP server, MIDI, extensions</td><td class="p new"><span class="m">◐</span>Command-line export</td><td class="y"><span class="m">●</span>CLI, MCP server, JSON control</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <div class="legend"><span><b style="color:var(--yes)">●</b> Has it</span><span><b style="color:var(--part)">◐</b> Partial</span><span><b style="color:var(--no)">○</b> Missing or not documented</span><span><i></i>Changed since the 3 December version</span></div>
+</section>
+
+<section class="cols">
+  <div>
+    <h2>Where PixelLoupe wins</h2>
+    <ul>
+      <li><strong>Library and output depth.</strong> Publish services, web galleries, Assisted Culling, scheduled backups and duplicate detection across the catalog. No open-source rival has built-in publishing, web galleries or AI culling.</li>
+      <li><strong>Super Resolution.</strong> 2× or 4× the pixels, on the Mac. It matches Lightroom Classic, whose 2× per side is also 4× the pixels. No open-source rival has it.</li>
+      <li><strong>Video slideshows.</strong> Ken Burns, music, text and a graphic. LightCraft exports slideshow video without music; the other two have none.</li>
+      <li><strong>Merges.</strong> The only one with HDR, panorama, HDR panorama, Fill Edges and focus stacking. Only Greycard also focus stacks.</li>
+      <li><strong>Portrait relighting.</strong> None of the other four has it. Greycard lists a relight tool in its backlog.</li>
+      <li><strong>Private AI.</strong> Every model runs on the Mac and is downloaded from inside the app when first used. Lightroom's generative fill needs the cloud and credits, RAWmakase's needs an API key, and LightCraft ships no denoise weights.</li>
+      <li><strong>Stability.</strong> 1.x, with catalogs that migrate themselves. All three open-source rivals are before 1.0. LightCraft rebuilt its interface in 0.23 and its libraries can't go back to 0.22.</li>
+    </ul>
+  </div>
+  <div>
+    <h2>Where it trails</h2>
+    <ul>
+      <li><strong>HDR.</strong> Lightroom, RAWmakase and LightCraft edit and export HDR. RAWmakase 0.13 extended it to masks and added a Lightroom-style HDR histogram.</li>
+      <li><strong>AI mask breadth.</strong> All four rivals now select objects. Lightroom and Greycard also do people's features and landscape parts.</li>
+      <li><strong>Finding people.</strong> Lightroom and LightCraft have a People view, and RAWmakase added an opt-in one in 0.13. PixelLoupe already keeps the names and face regions from a Lightroom import.</li>
+      <li><strong>The engine.</strong> Apple's RAW engine limits both how close it gets to Lightroom's look and which files it opens.</li>
+      <li><strong>Reach.</strong> macOS 27 only. The three open-source rivals run on Mac, Windows and Linux.</li>
+      <li><strong>Automation.</strong> No CLI or scripting. RAWmakase added a headless render server; LightCraft's MCP server now works in its open window.</li>
+      <li><strong>Smaller items.</strong> AI denoise for non-RAW photos (Lightroom 16.1), tethering and Print (Lightroom), film negatives (RAWmakase; LightCraft has started), and AVIF export (Lightroom, LightCraft).</li>
+    </ul>
+  </div>
+</section>
+
+<section class="prose">
+  <h2>What each rival means</h2>
+  <h3>Lightroom Classic 16.1 <span class="tag">incumbent</span></h3>
+  <p>16.1 (17 December) is a small release: AI Denoise now works on JPEG, HEIC, TIFF and other non-RAW files, and a preference turns generative AI off. Classic's Super Resolution is still 2× per side (4× the pixels), the same as PixelLoupe's maximum. Adobe's larger Gigapixel upscaling is only in cloud Lightroom, uses credits, and Adobe says it has no plans to bring it to Classic. From 16.0, Glow and color grading inside masks are still unanswered.</p>
+  <h3>LightCraft <span class="tag">largest community, broadest</span></h3>
+  <p>0.23 (13 December) added a Map view with geotagging and GPX tracks, a vectorscope and waveform, choosing a lens profile by hand, a channel mixer, and an interface rebuilt on ArtCraft's shared framework. It's in 18 languages. It took about 3,200 commits in three weeks. It's now the rival closest to Lightroom Classic's whole feature list. Its own gap list still has publish services, Book, tethering, Super Resolution and generative remove, and its AI features need models the user installs.</p>
+  <h3>RAWmakase <span class="tag">same pitch, moving fast</span></h3>
+  <p>0.12 and 0.13 added object selection with edge refinement, an opt-in People view, reading Lightroom edits from XMP sidecars, infrared dust removal for film scans, a floating Masks palette, and a standalone render server with S3 support. 0.13.1 dropped Intel Macs. It's strongest on film scanning, HDR and servers. It still has no publishing, AI culling, slideshow, print or Super Resolution.</p>
+  <h3>Greycard <span class="tag">different audience</span></h3>
+  <p>0.14 added depth masks, HEIC and GoPro RAW files, ProPhoto and custom-profile export, and a signed Windows installer. More of Develop runs on the GPU. Stars are up 40% in two weeks and outside contributors are now regular. It's still scene-referred and folder-based, for darktable and RawTherapee users more than Lightroom ones.</p>
+</section>
+
+<section class="prose">
+  <h2>Recommendations</h2>
+  <ol class="recs">
+    <li><strong>HDR editing and export.</strong> Still the largest Develop gap, and RAWmakase is widening it. The GH-181 spike found it feasible as a stacked project. It needs an HDR display to judge by eye.</li>
+    <li><strong>Object and people masks.</strong> Object selection is now in every rival. Remove's object detection is a start.</li>
+    <li><strong>A People view.</strong> Names and face regions already come in from Lightroom, and Vision already finds faces for blemish removal and slideshows. What's missing is grouping and the view.</li>
+    <li><strong>Decide on the RAW engine (RAW-235).</strong> Look parity and camera coverage depend on it.</li>
+    <li><strong>Denoise for non-RAW photos.</strong> Lightroom 16.1 just added it, and PixelLoupe already has an on-device denoise model.</li>
+    <li><strong>A small automation surface.</strong> App Intents or AppleScript for import, apply preset and export.</li>
+    <li><strong>Glow, and color grading inside masks.</strong> The visible Lightroom 16.0 features still missing.</li>
+    <li><strong>Get native speakers to check the translations.</strong> Nine languages are machine translated. LightCraft and Greycard both recruit reviewers for theirs.</li>
+  </ol>
+</section>
+
+<section class="note prose">
+  <p><strong>Corrected in this version.</strong> Some earlier cells were wrong, not just out of date. LightCraft already drew autofocus points and had Find Blemishes, and it never had people or landscape masks. Greycard could already zoom to the focus point. RAWmakase and LightCraft already flagged duplicates at import, and RAWmakase already had Auto-Stack.</p>
+  <p><strong>Sources.</strong> PixelLoupe from its README and release notes at v1.6.0. RAWmakase 0.13.1, Greycard 0.14.1 and LightCraft 0.23.0 from the README, release notes and docs folder in each repository at that release. Lightroom from Adobe's product page, search extracts of Adobe's help pages (they refuse automated reading), Lightroom Queen and TidBITS. Capabilities are as each project documents them; none of the rival apps was run. Adobe doesn't state that Classic lacks focus stacking or negative conversion; that's inferred from its feature lists and open requests. Star and commit counts are from GitHub on 18 December.</p>
+</section>
+
+</div>
