@@ -20,9 +20,12 @@ final class LibraryInspectorViewController: NSViewController {
     let keywordField = KeywordField()
     private lazy var keywordsSection = InspectorSectionView(title: String(localized: "Keywords"), content: keywordField)
     private(set) lazy var keywordList = KeywordListView(store: store)
+    private var aiSection: InspectorSectionView?
     private lazy var keywordListSection = InspectorSectionView(title: String(localized: "Keyword List"), content: keywordList)
     let metadataPanel = MetadataPanelView()
     let locationPanel = LocationPanelView()
+    /// AI search, below the Location panel (RAW-340).
+    let aiPanel = LibraryAIPanelView()
     let cullingPanel = CullingPanelView()
     let cullingInfoPanel = CullingInfoPanelView()
     private(set) var cullingCriteria = CullingCriteria.saved
@@ -105,6 +108,15 @@ final class LibraryInspectorViewController: NSViewController {
         metadataPanel.show(MetadataSet.named(setPopUp.selectedItem?.representedObject as? String ?? "Default"))
         locationPanel.onApply = { [weak self] location, replace in self?.setLocation(location, replacing: replace) }
         locationPanel.onRemove = { [weak self] in self?.removeLocation() }
+        aiPanel.onSubmit = { [weak self] prompt in
+            guard let self else { return [] }
+            return try await AILibrarySearcher(store: store).search(prompt)
+        }
+        aiPanel.onSelect = { [weak self] ids in self?.state.selectedPhotoIDs = ids }
+        aiPanel.isEnabled = AIConnections.shared.anyConnected
+        aiPanel.status = AIConnections.shared.anyConnected
+            ? String(localized: "Ask for photos, e.g. “select photos of airplanes”.")
+            : String(localized: "Connect an AI provider in Settings ▸ AI to use this panel.")
         cullingPanel.criteria = cullingCriteria
         cullingPanel.onCriteriaChange = { [weak self] criteria in self?.setCullingCriteria(criteria) }
         cullingPanel.onReview = { [weak self] kind in self?.reviewCulling(kind) }
@@ -121,6 +133,9 @@ final class LibraryInspectorViewController: NSViewController {
             view.widthAnchor.constraint(equalTo: metadataContent.widthAnchor).isActive = true
         }
 
+        // Kept so the toolbar's sparkle can expand the panel.
+        let ai = InspectorSectionView(title: String(localized: "AI"), content: aiPanel)
+        aiSection = ai
         let sections = [
             InspectorSectionView(title: String(localized: "Histogram"), content: histogram),
             InspectorSectionView(title: String(localized: "Assisted Culling"), accessory: cullingPanel.actionButton, content: cullingPanel),
@@ -129,6 +144,7 @@ final class LibraryInspectorViewController: NSViewController {
             keywordListSection,
             InspectorSectionView(title: String(localized: "Metadata"), accessory: setPopUp, content: metadataContent),
             InspectorSectionView(title: String(localized: "Location"), content: locationPanel),
+            ai,
         ]
         let stack = NSStackView(views: sections)
         stack.orientation = .vertical
@@ -190,6 +206,10 @@ final class LibraryInspectorViewController: NSViewController {
         NotificationCenter.default.addObserver(
             self, selector: #selector(sourceStatusDidChange(_:)),
             name: FileAvailability.didChangeNotification, object: store.availability
+        )
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(aiConnectionsDidChange(_:)),
+            name: AIConnections.didChangeNotification, object: nil
         )
         keywordList.reload()
         selectionChanged()
@@ -309,6 +329,21 @@ final class LibraryInspectorViewController: NSViewController {
     }
 
     /// Photo ▸ Add Keywords (⌘K): opens the Keywords panel and puts the cursor in it.
+    /// Expands the AI panel and puts the cursor in its field, for the toolbar's sparkle.
+    func focusAI() {
+        aiSection?.expand()
+        view.layoutSubtreeIfNeeded()
+        aiPanel.focus()
+    }
+
+    @objc private func aiConnectionsDidChange(_ notification: Notification) {
+        let connected = AIConnections.shared.anyConnected
+        aiPanel.isEnabled = connected
+        if !connected {
+            aiPanel.status = String(localized: "Connect an AI provider in Settings ▸ AI to use this panel.")
+        }
+    }
+
     func focusKeywords() {
         keywordsSection.expand()
         view.layoutSubtreeIfNeeded()

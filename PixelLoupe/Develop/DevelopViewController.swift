@@ -101,6 +101,10 @@ final class DevelopViewController: NSViewController, MTKViewDelegate {
     private var showsMaskMap = false
     /// Lens Corrections, in a section at the bottom of the Adjust panel (RAW-260).
     private let lensPanel = LensPanelViewController(embedded: true)
+    /// The AI panel, in a section after Lens Corrections (RAW-340).
+    private let aiPanel = DevelopAIPanelViewController()
+    /// The AI section in the Adjust panel, so the toolbar's sparkle can open it.
+    private var aiSection: AdjustmentSectionView?
     /// What's known about the displayed photo's lens: its built-in profile, the LensFun profile that
     /// matches it, and the profiles that fit its camera.
     private var lensContext: LensContext?
@@ -207,6 +211,7 @@ final class DevelopViewController: NSViewController, MTKViewDelegate {
         addChild(panel)
         addChild(cropPanel)
         addChild(lensPanel)
+        addChild(aiPanel)
         addChild(lightingPanel)
         // The panel isn't part of this view: it lives in the window's right column, shared with the
         // Library's inspector (see ``MainSplitViewController``).
@@ -484,6 +489,14 @@ final class DevelopViewController: NSViewController, MTKViewDelegate {
         // Presets above the Adjust panel's sections and Lens Corrections below them, as Lightroom's Develop panels are.
         panel.addEmbeddedSection(String(localized: "Presets"), symbol: "photo.on.rectangle.angled", content: presetsPanel.view, atTop: true)
         panel.addEmbeddedSection(String(localized: "Lens Corrections"), symbol: "camera", content: lensPanel.view, atTop: false)
+        // AI is the last section: after Lens Corrections, the panel it follows in Develop (RAW-340).
+        aiPanel.currentAdjustments = { [weak self] in self?.currentAdjustments }
+        aiPanel.onApply = { [weak self] settings, actionName in
+            guard let self else { return }
+            panel.display(settings, asShotWhiteBalance: source?.asShotWhiteBalance ?? (6500, 0), isRaw: source?.isRaw ?? true)
+            adjustmentsChanged(settings, isFinal: true, actionName: actionName)
+        }
+        aiSection = panel.addEmbeddedSection(String(localized: "AI"), symbol: "sparkles", content: aiPanel.view, atTop: false)
         let content = [panel.view, lightingPanel.view, cropPanel.view, maskPanel.view, removePanel.view, retouchPanel.view, historyPanel.view]
         for view in [histogramView, header, activeToolDot, headerLine] + content {
             view.translatesAutoresizingMaskIntoConstraints = false
@@ -2365,6 +2378,14 @@ final class DevelopViewController: NSViewController, MTKViewDelegate {
 
     /// The Presets panel (for tests).
     var presetsPanelForTesting: PresetsPanelViewController { presetsPanel }
+    var aiPanelForTesting: DevelopAIPanelViewController { aiPanel }
+
+    /// Expands the AI section and puts the cursor in its field, for the toolbar's sparkle.
+    func focusAI() {
+        aiSection?.expand()
+        view.layoutSubtreeIfNeeded()
+        aiPanel.focus()
+    }
     /// The Adjust and Crop panels, and the settings a hover preview is showing (for tests).
     var adjustmentsPanelForTesting: AdjustmentsPanelViewController { panel }
     var cropPanelForTesting: CropPanelViewController { cropPanel }
@@ -2565,6 +2586,7 @@ final class DevelopViewController: NSViewController, MTKViewDelegate {
             placeholder = nil
             panel.isEditingEnabled = false
             presetsPanel.isEditingEnabled = false
+            aiPanel.hasPhoto = false
             panel.display(PhotoAdjustments(), asShotWhiteBalance: (6500, 0))
             panel.denoiseStatus = nil
             panel.superResolutionView.status = nil
@@ -2594,6 +2616,7 @@ final class DevelopViewController: NSViewController, MTKViewDelegate {
         clearMutedWheels()
         closeColorWells()
         displayedPhotoID = id
+        aiPanel.hasPhoto = true
         loadFocusPoints()
         historyCursor = nil
         _ = cancelPendingRemove()

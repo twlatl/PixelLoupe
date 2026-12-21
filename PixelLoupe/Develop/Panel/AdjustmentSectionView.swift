@@ -161,6 +161,11 @@ final class AdjustmentSectionView: NSView {
         toggleButton.setAccessibilityValue(isApplied ? String(localized: "on") : String(localized: "off"))
     }
 
+    /// Opens the section, for a control that jumps straight to it (the toolbar's sparkle).
+    func expand() {
+        if !isExpanded { isExpanded = true }
+    }
+
     private func updateExpansion() {
         let expanded = isExpanded
         disclosureButton.state = expanded ? .on : .off

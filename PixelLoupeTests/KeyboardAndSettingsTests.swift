@@ -358,7 +358,7 @@ struct QuitConfirmationTests {
         #expect(AppSettings.shared.confirmsQuit, "on until the user turns it off")
         let controller = SettingsWindowController()
         let tabs = try #require(controller.window?.contentViewController as? NSTabViewController)
-        #expect(tabs.tabViewItems.map(\.label) == ["General", "Appearance", "Import", "Displays", "External Editing"], "General comes first")
+        #expect(tabs.tabViewItems.map(\.label) == ["General", "Appearance", "Import", "Displays", "External Editing", "AI"], "General comes first, AI last")
     }
 
     @Test func theAlertMakesQuitTheDefault() {

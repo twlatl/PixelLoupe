@@ -111,8 +111,8 @@ struct DevelopSidebarTests {
         #expect(window.frame.height <= 740.5, "the window didn't grow to fit: \(window.frame)")
     }
 
-    /// RAW-260: Profile is the Adjust panel's first section, Presets its second and Lens Corrections its last, the
-    /// last two each a whole panel.
+    /// RAW-260: Profile is the Adjust panel's first section, Presets its second and Lens Corrections its
+    /// last of the tool sections, each a whole panel. RAW-340: AI follows Lens Corrections.
     @Test func presetsAndLensCorrectionsAreSectionsOfAdjust() throws {
         let directory = try TemporaryDirectory()
         let store = try CatalogStore.inMemory(info: Fixtures.referencedInfo, packageURL: directory.url)
@@ -128,12 +128,15 @@ struct DevelopSidebarTests {
         try #require(sections.count > 2)
         #expect(sections[0].title == "Profile")
         #expect(sections[1].title == "Presets")
-        #expect(sections.last?.title == "Lens Corrections")
+        #expect(sections.dropLast().last?.title == "Lens Corrections")
+        #expect(sections.last?.title == "AI")
         let presets = try #require(window.contentView!.descendants.first { $0.accessibilityIdentifier() == "presetsPanel" })
         let lens = try #require(window.contentView!.descendants.first { $0.accessibilityIdentifier() == "lensPanel" })
-        #expect(presets.isDescendant(of: sections[1]) && lens.isDescendant(of: sections.last!))
-        // Neither has an on/off circle of its own.
-        for section in [sections[1], sections.last!] {
+        #expect(presets.isDescendant(of: sections[1]) && lens.isDescendant(of: sections.dropLast().last!))
+        let ai = try #require(window.contentView!.descendants.first { $0.accessibilityIdentifier() == "aiDevelopPanel" })
+        #expect(ai.isDescendant(of: sections.last!))
+        // None has an on/off circle of its own.
+        for section in [sections[1], sections.dropLast().last!, sections.last!] {
             let toggle = section.descendants.first { $0.accessibilityIdentifier() == "toggle.\(section.title)" }
             #expect(toggle?.isHidden == true)
         }
