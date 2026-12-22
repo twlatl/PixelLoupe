@@ -785,6 +785,12 @@ final class CatalogWindowController: NSWindowController, NSWindowDelegate, NSToo
     }
 
     @objc func showAI(_ sender: Any?) {
+        // No provider connected: the sparkle is the way in, so open Settings ▸ AI instead of a
+        // panel that can only explain itself.
+        guard AIConnections.shared.anyConnected else {
+            (NSApp.delegate as? AppDelegate)?.showSettings(selectingPane: String(localized: "AI"))
+            return
+        }
         // The AI panel lives in whichever module is showing: Develop's Adjust panel or the
         // Library's right sidebar.
         if !rootViewController.main.isRightSidebarVisible { rootViewController.main.isRightSidebarVisible = true }
@@ -797,8 +803,13 @@ final class CatalogWindowController: NSWindowController, NSWindowDelegate, NSToo
         }
     }
 
+    /// Always shown (the tooltip says what it does), so connecting is discoverable before any
+    /// provider is set up. Hiding it when nothing was connected left no button to start with.
     private func updateAIButton() {
-        aiButton.isHidden = !AIConnections.shared.anyConnected
+        aiButton.isHidden = false
+        aiButton.toolTip = AIConnections.shared.anyConnected
+            ? String(localized: "Ask AI to edit the selected photo, or find photos in the Library")
+            : String(localized: "Connect an AI provider — Claude, ChatGPT or Grok")
     }
 
     @objc private func aiConnectionsDidChange(_ notification: Notification) {

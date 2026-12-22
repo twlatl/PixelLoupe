@@ -11,7 +11,7 @@ final class SettingsWindowController: NSWindowController {
         tabs.addTabViewItem(Self.tab(String(localized: "Import"), symbol: "square.and.arrow.down", ImportSettingsView()))
         tabs.addTabViewItem(Self.tab(String(localized: "Displays"), symbol: "display.2", DisplaysSettingsView()))
         tabs.addTabViewItem(Self.tab(String(localized: "External Editing"), symbol: "arrow.up.forward.app", pane: ScrollingSettingsPane(ExternalEditingSettingsView())))
-        tabs.addTabViewItem(Self.tab(String(localized: "AI"), symbol: "sparkles", AISettingsView()))
+        tabs.addTabViewItem(Self.tab(String(localized: "AI"), symbol: "sparkles", pane: ScrollingSettingsPane(AISettingsView())))
 
         let window = NSWindow(contentViewController: tabs)
         window.styleMask = [.titled, .closable]
@@ -22,6 +22,13 @@ final class SettingsWindowController: NSWindowController {
         super.init(window: window)
         tabs.fitWindowToSelectedPane(animated: false)
         window.center()
+    }
+
+    /// Switches to the pane titled `name` (e.g. "AI"), refitting the window to it.
+    func selectPane(_ name: String) {
+        guard let tabs = contentViewController as? SettingsTabViewController,
+              let index = tabs.tabViewItems.firstIndex(where: { $0.label == name }) else { return }
+        tabs.selectedTabViewItemIndex = index
     }
 
     /// A pane sized to its SwiftUI content, titled with its label (the window shows the pane's title).

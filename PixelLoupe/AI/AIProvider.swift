@@ -62,8 +62,9 @@ nonisolated enum AIError: LocalizedError, Equatable {
     case notConnected(AIProvider)
     /// The key entered to connect a provider was empty.
     case emptyKey(AIProvider)
-    /// The provider answered with an HTTP error.
-    case refused(AIProvider, Int)
+    /// The provider answered with an HTTP error. `detail` is the provider's own message
+    /// when it sent one ("invalid x-api-key", "model not found", …), else `nil`.
+    case refused(AIProvider, Int, detail: String? = nil)
     /// The answer wasn't in the shape the provider promises.
     case unexpectedResponse(AIProvider)
 
@@ -73,8 +74,12 @@ nonisolated enum AIError: LocalizedError, Equatable {
             String(localized: "Connect \(provider.displayName) in Settings ▸ AI first.")
         case .emptyKey(let provider):
             String(localized: "Enter a \(provider.displayName) API key first.")
-        case .refused(let provider, let status):
-            String(localized: "\(provider.displayName) refused the request (\(status)). Check the API key in Settings ▸ AI.")
+        case .refused(let provider, let status, let detail):
+            if let detail, !detail.isEmpty {
+                String(localized: "\(provider.displayName) refused the request (\(status)): \(detail)")
+            } else {
+                String(localized: "\(provider.displayName) refused the request (\(status)). Check the API key in Settings ▸ AI.")
+            }
         case .unexpectedResponse(let provider):
             String(localized: "\(provider.displayName) sent an unexpected response.")
         }

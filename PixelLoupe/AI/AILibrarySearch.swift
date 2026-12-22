@@ -42,10 +42,14 @@ nonisolated struct AILibrarySearch: Sendable {
                 }
             }
         }
-        // Camera make or model.
+        // Camera make or model: every word has to appear in the make or the model, so
+        // "Canon R5" matches "Canon" + "Canon EOS R5" even though the two words are never
+        // adjacent in the model string (matching the joined phrase as one substring missed it).
         if let camera = cameraDescription(in: prompt) {
             matchedSomething = true
-            predicates.append(NSPredicate(format: "cameraMake CONTAINS[cd] %@ OR cameraModel CONTAINS[cd] %@", camera, camera))
+            for word in camera.split(separator: " ") {
+                predicates.append(NSPredicate(format: "cameraMake CONTAINS[cd] %@ OR cameraModel CONTAINS[cd] %@", String(word), String(word)))
+            }
         }
         // ISO, aperture and focal length.
         if let iso = number(after: ["iso", "iso "], in: text) {
@@ -150,12 +154,22 @@ nonisolated struct AILibrarySearch: Sendable {
             // Take the words up to "lens", "photo", "shot" or a comma.
             let words = rest.split(whereSeparator: { $0.isWhitespace || $0 == "," }).prefix(3)
             let candidate = words.joined(separator: " ").trimmingCharacters(in: .whitespaces)
-            if candidate.count >= 3 && !["the", "a", "an"].contains(candidate.lowercased()) {
+            guard candidate.count >= 3, !["the", "a", "an"].contains(candidate.lowercased()) else { continue }
+            // A candidate that leads with a known camera make is a camera; anything else after
+            // "with a"/"on a" ("a red shirt", "a 35mm lens") is picture content, not a camera.
+            let first = candidate.lowercased().split(separator: " ").first.map(String.init) ?? ""
+            if ["shot on", "taken with", "taken on"].contains(marker) || knownCameraMakes.contains(first) {
                 return candidate
             }
         }
         return nil
     }
+
+    /// Camera makes a prompt can name by their first word.
+    private static let knownCameraMakes: Set<String> = [
+        "canon", "nikon", "sony", "fujifilm", "fuji", "olympus", "om", "pentax", "leica",
+        "panasonic", "kodak", "hasselblad", "mamiya", "rollei", "gopro", "apple", "samsung",
+    ]
 
     /// The first number after one of `markers`, if the text has one there.
     static func number(after markers: [String], in text: String, wholeNumbersOnly: Bool = false) -> Double? {
@@ -242,12 +256,16 @@ final class AILibrarySearcher {
         let request = Photo.fetchRequest()
         request.predicate = NSPredicate(format: "isHiddenInStack == NO")
         request.sortDescriptors = [NSSortDescriptor(keyPath: \Photo.captureDate, ascending: true)]
-        request.propertiesToFetch = ["id", "titleText", "captionText", "tagNames"]
+        // Fetch whole photos (at most 500) and prefetch their tags in one extra query, so
+        // the listing can carry each photo's keywords. `propertiesToFetch` can't be used
+        // here: `tagNames` is a computed property, and a to-many relationship (`tags`) is
+        // not a valid property to fetch — both raise NSInvalidArgumentException.
+        request.relationshipKeyPathsForPrefetching = ["tags"]
         request.fetchLimit = 500
         let photos = try store.viewContext.fetch(request)
         guard !photos.isEmpty else { return [] }
         let listing = photos.map { photo in
-            let words = [photo.titleText, photo.captionText, photo.tagNames.joined(separator: ", ")]
+            let words = [photo.titleText, photo.captionText, photo.tags.map(\.name).sorted().joined(separator: ", ")]
                 .compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " — ")
             return "\(photo.id.uuidString): \(words.isEmpty ? "(no description)" : words)"
         }.joined(separator: "\n")

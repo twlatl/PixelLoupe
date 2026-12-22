@@ -18,17 +18,26 @@ protocol AIChatting {
     func chat(_ messages: [AIChatMessage], provider: AIProvider) async throws -> String
 }
 
+/// The wire an `AIClient` sends on: `URLSession` in the app, a canned one in tests.
+/// `URLSession.data(for:)` is a protocol witness on `URLSession`, not on a type, so the seam
+/// is this protocol rather than a `URLSessionProtocol` the SDK doesn't offer.
+protocol AITransport: Sendable {
+    func data(for request: URLRequest) async throws -> (Data, URLResponse)
+}
+
+extension URLSession: AITransport {}
+
 /// Talks to the three providers over their HTTP APIs, off the main thread.
 ///
 /// Each provider speaks its own dialect, but all three take a system instruction and a user
 /// message and answer with text. The calls are deliberately plain `URLSession` requests with the
 /// key in a header: no SDK, no OAuth dance (see `AIProvider`).
 nonisolated struct AIClient: AIChatting {
-    private let session: URLSession
+    private let transport: any AITransport
     private let credentialStore: any AICredentialStore
 
-    init(session: URLSession = .shared, credentialStore: any AICredentialStore) {
-        self.session = session
+    init(transport: any AITransport = URLSession.shared, credentialStore: any AICredentialStore) {
+        self.transport = transport
         self.credentialStore = credentialStore
     }
 
@@ -93,10 +102,23 @@ nonisolated struct AIClient: AIChatting {
     }
 
     private func send(_ request: URLRequest, provider: AIProvider) async throws -> Data {
-        let (data, response) = try await session.data(for: request)
+        let (data, response) = try await transport.data(for: request)
         guard let http = response as? HTTPURLResponse else { throw AIError.unexpectedResponse(provider) }
-        guard (200..<300).contains(http.statusCode) else { throw AIError.refused(provider, http.statusCode) }
+        guard (200..<300).contains(http.statusCode) else {
+            // The provider's own words (its `error.message`) say what went wrong — an expired
+            // key, an unknown model, a bad request — better than a bare status number.
+            throw AIError.refused(provider, http.statusCode, detail: Self.errorDetail(from: data))
+        }
         return data
+    }
+
+    /// The provider's error message from a refused response, e.g. Anthropic's
+    /// `{"error": {"message": "..."}}` or OpenAI/xAI's same shape.
+    static func errorDetail(from data: Data) -> String? {
+        guard let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let error = json["error"] as? [String: Any],
+              let message = error["message"] as? String, !message.isEmpty else { return nil }
+        return message
     }
 }
 

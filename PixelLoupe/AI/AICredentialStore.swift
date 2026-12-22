@@ -9,14 +9,30 @@ nonisolated struct AICredentials: Codable, Equatable, Sendable {
 
 /// Where AI providers' API keys live, by provider. Kept out of the catalog and out of
 /// `UserDefaults`, like Flickr's credentials.
-protocol AICredentialStore: AnyObject {
+/// `nonisolated` (the project defaults to the main actor): `credentials(for:)` is a blocking
+/// `SecItemCopyMatching` and the async form must be able to run it on a background queue.
+nonisolated protocol AICredentialStore: AnyObject, Sendable {
     func credentials(for provider: AIProvider) -> AICredentials?
     func save(_ credentials: AICredentials, for provider: AIProvider) throws
     func remove(for provider: AIProvider)
 }
 
+extension AICredentialStore {
+    /// The Keychain decrypt behind `credentials(for:)` is a blocking `mach_msg` to
+    /// securityd — minutes, not milliseconds, when the Keychain is cold (measured in a
+    /// test run: window construction hung on it). So the async form does the read on a
+    /// background queue and the main actor never waits on the Keychain. The synchronous
+    /// form is only for callers already off the main actor (a network call's `chat()`).
+    ///
+    /// `nonisolated` so the call can be made from the main actor (refresh) without the
+    /// detached task capturing main-actor-isolated state.
+    nonisolated func credentialsAsync(for provider: AIProvider) async -> AICredentials? {
+        await Task.detached(priority: .userInitiated) { self.credentials(for: provider) }.value
+    }
+}
+
 /// The login Keychain: one generic password per provider, its key as JSON.
-final class KeychainAICredentialStore: AICredentialStore {
+nonisolated final class KeychainAICredentialStore: AICredentialStore, @unchecked Sendable {
     static let shared = KeychainAICredentialStore()
 
     struct KeychainError: LocalizedError {
@@ -30,7 +46,7 @@ final class KeychainAICredentialStore: AICredentialStore {
 
     private let service: String
 
-    init(service: String = "net.pixegen.PixelLoupe.AI") {
+    nonisolated init(service: String = "net.pixegen.PixelLoupe.AI") {
         self.service = service
     }
 
@@ -70,7 +86,7 @@ final class KeychainAICredentialStore: AICredentialStore {
 }
 
 /// In memory, for tests and for anyone who doesn't want the Keychain involved.
-final class InMemoryAICredentialStore: AICredentialStore {
+nonisolated final class InMemoryAICredentialStore: AICredentialStore, @unchecked Sendable {
     private var keys: [AIProvider: AICredentials] = [:]
 
     func credentials(for provider: AIProvider) -> AICredentials? { keys[provider] }

@@ -170,9 +170,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     @objc func showSettings(_ sender: Any?) {
+        showSettings()
+    }
+
+    /// Opens (or brings forward) Settings, optionally on a named pane. Other parts of the app
+    /// (the AI sparkle with no provider connected) go through here instead of building their
+    /// own window, so there's exactly one Settings window.
+    func showSettings(selectingPane pane: String? = nil) {
         if settingsWindowController == nil {
             settingsWindowController = SettingsWindowController()
         }
+        if let pane { settingsWindowController?.selectPane(pane) }
         settingsWindowController?.showWindow(nil)
     }
 

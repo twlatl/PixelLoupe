@@ -20,6 +20,9 @@ final class LibraryAIPanelView: NSView {
     private let examplesLabel = NSTextField(labelWithString: "")
 
     private var task: Task<Void, Never>?
+    /// Bumped by every submit; a task that finishes after a newer submit returns without
+    /// touching the view, since the newer one already called `beginWork()`.
+    private var submission = 0
 
     init() {
         super.init(frame: .zero)
@@ -77,12 +80,14 @@ final class LibraryAIPanelView: NSView {
     private func submit(_ prompt: String) {
         guard let onSubmit else { return }
         task?.cancel()
+        submission += 1
+        let mine = submission
         promptView.beginWork()
         task = Task { [weak self] in
             guard let self else { return }
             do {
                 let ids = try await onSubmit(prompt)
-                guard !Task.isCancelled else { return }
+                guard mine == submission else { return }
                 promptView.endWork(message: ids.count == 1
                     ? String(localized: "Selected 1 photo.")
                     : String(localized: "Selected \(ids.count) photos."))
@@ -90,7 +95,9 @@ final class LibraryAIPanelView: NSView {
             } catch let error as AIError {
                 promptView.endWork(message: error.localizedDescription)
             } catch is CancellationError {
-                // Superseded by a newer prompt.
+                // Superseded by a newer prompt (which owns the spinner now), or cancelled
+                // outright — only a current task ends the work.
+                if mine == submission { promptView.endWork(message: "") }
             } catch {
                 promptView.endWork(message: String(localized: "The request didn't go through. Check your connection and try again."))
             }

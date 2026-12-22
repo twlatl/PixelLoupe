@@ -16,6 +16,9 @@ final class DevelopAIPanelViewController: NSViewController {
 
     private let connections: AIConnections
     private var task: Task<Void, Never>?
+    /// Bumped by every submit; a task that finishes after a newer submit returns without
+    /// touching the view, since the newer one already called `beginWork()`.
+    private var submission = 0
 
     init(connections: AIConnections = .shared) {
         self.connections = connections
@@ -88,6 +91,8 @@ final class DevelopAIPanelViewController: NSViewController {
         }
         guard let current = currentAdjustments() else { return }
         task?.cancel()
+        submission += 1
+        let mine = submission
         promptView.beginWork()
         task = Task { [weak self] in
             guard let self else { return }
@@ -96,6 +101,7 @@ final class DevelopAIPanelViewController: NSViewController {
                     AIChatMessage(.system, AIEditPlan.systemPrompt),
                     AIChatMessage(.user, prompt),
                 ], provider: provider)
+                guard mine == submission else { return }
                 guard !Task.isCancelled, let plan = AIEditPlan.parse(answer) else {
                     promptView.endWork(message: String(localized: "\(provider.displayName) didn't return an edit. Try rephrasing."))
                     return
@@ -110,7 +116,9 @@ final class DevelopAIPanelViewController: NSViewController {
             } catch let error as AIError {
                 promptView.endWork(message: error.localizedDescription)
             } catch is CancellationError {
-                // Superseded by a newer prompt.
+                // Superseded by a newer prompt (which owns the spinner now), or cancelled
+                // outright — only a current task ends the work.
+                if mine == submission { promptView.endWork(message: "") }
             } catch {
                 promptView.endWork(message: String(localized: "The request didn't go through. Check your connection and try again."))
             }
