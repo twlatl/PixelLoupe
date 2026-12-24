@@ -104,6 +104,8 @@ nonisolated enum FolderSync {
             photo.pixelHeight = Int32(metadata.pixelHeight)
             photo.orientation = Int16(metadata.orientation)
             photo.apply(metadata.shooting)
+            // Searches keep looking at what was typed, or came from an XMP sidecar.
+            photo.metadata = photo.metadata
             for keyword in metadata.keywords where !photo.tags.contains(where: { $0.name.lowercased() == keyword.lowercased() }) {
                 photo.tags.insert(Tag.findOrCreate(named: keyword, in: context))
             }

@@ -332,6 +332,10 @@ new name, and second copies keep the original names.
 **Metadata** preset and **Keywords** (completed from the catalog's keywords). A file's own rating comes in too: stars as
 its rating, −1 as Rejected. All of these except the keywords are remembered for each catalog.
 
+An XMP sidecar beside a file (`IMG_1.xmp` or `IMG_1.CR3.xmp`) is read as well: its keywords, rating, IPTC fields and
+location win over the file's own, and it's copied along with the photo. Develop settings and color labels in a sidecar
+aren't read.
+
 The **Metadata** pop-up lists None and your metadata presets, then **New…** (makes a preset and chooses it once saved)
 and **Edit Presets…** (opens the editor on the chosen preset, or the first one). The editor, as in Lightroom, has the
 preset's name, a Preset pop-up to switch presets (asking whether to save unsaved changes), and sections of fields:
