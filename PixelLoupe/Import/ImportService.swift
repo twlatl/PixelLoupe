@@ -146,6 +146,7 @@ final class ImportService {
                     captureDate: captureDate,
                     metadata: metadata,
                     extensionCase: renaming?.extensionCase ?? .leave,
+                    xmp: candidate.xmp,
                     secondCopy: secondCopy.map {
                         Self.uniqueDestination(in: $0, fileName: candidate.source.url.lastPathComponent, reserved: &reservedSecondCopies)
                     }
@@ -400,6 +401,8 @@ final class ImportService {
         var url: URL
         /// Extensions of image files that go with this one (a JPEG shot with a raw file).
         var sidecars: [String] = []
+        /// A JPEG (or similar) kept apart from the raw file of the same name, which `IMG_1.xmp` belongs to.
+        var sharesNameWithRaw = false
         /// Folder whose subfolders become root folders in the catalog's folder tree (referenced mode).
         var anchor: URL
     }
@@ -409,6 +412,7 @@ final class ImportService {
         var metadata: ImageMetadata?
         var fileSize: Int64
         var fileDate: Date
+        var xmp: XMPSidecar?
     }
 
     nonisolated struct PlannedImport: Sendable {
@@ -423,6 +427,7 @@ final class ImportService {
         var metadata: ImageMetadata
         /// File Renaming's Extensions, for the sidecars that come along.
         var extensionCase: ImportRenaming.ExtensionCase = .leave
+        var xmp: XMPSidecar?
         /// Make a Second Copy: where the backup goes (under the file's own name).
         var secondCopy: URL?
     }
@@ -470,7 +475,17 @@ final class ImportService {
         let sorted = sources.map { ($0.url.path(), $0) }
             .sorted { $0.0.localizedStandardCompare($1.0) == .orderedAscending }
             .map(\.1)
-        return separateJPEGs ? sorted : pairSidecars(sorted)
+        return separateJPEGs ? markRawNamesakes(sorted) : pairSidecars(sorted)
+    }
+
+    nonisolated static func markRawNamesakes(_ sources: [ImportSource]) -> [ImportSource] {
+        func key(_ url: URL) -> String { url.deletingPathExtension().path(percentEncoded: false).lowercased() }
+        let raws = Set(sources.filter { SupportedImageTypes.isRaw($0.url) }.map { key($0.url) })
+        return sources.map { source in
+            var source = source
+            source.sharesNameWithRaw = !SupportedImageTypes.isRaw(source.url) && raws.contains(key(source.url))
+            return source
+        }
     }
 
     /// A JPEG (or similar image) with the same name as a raw file beside it, both being imported, is that
@@ -539,11 +554,17 @@ final class ImportService {
             for (index, source) in sources.enumerated() {
                 group.addTask {
                     let values = try? source.url.resourceValues(forKeys: [.fileSizeKey, .creationDateKey])
+                    var metadata = await ImageMetadata.readMedia(from: source.url)
+                    let xmp = metadata == nil ? nil
+                        : XMPSidecar.read(for: source.url, sharesNameWithRaw: source.sharesNameWithRaw)
+                    if let keywords = xmp?.keywords { metadata?.keywords = keywords }
+                    if let xmp, xmp.hasRating { metadata?.rating = xmp.rating }
                     let candidate = Candidate(
                         source: source,
-                        metadata: await ImageMetadata.readMedia(from: source.url),
+                        metadata: metadata,
                         fileSize: Int64(values?.fileSize ?? 0),
-                        fileDate: values?.creationDate ?? Date()
+                        fileDate: values?.creationDate ?? Date(),
+                        xmp: xmp
                     )
                     return (index, candidate)
                 }
@@ -574,7 +595,9 @@ final class ImportService {
         if copies {
             do {
                 // The images that go with it (a raw file's JPEG) come along under its (new) name.
-                try copy(item.source, sidecars: item.sidecars, to: item.destination, extensionCase: item.extensionCase)
+                try copy(
+                    item.source, sidecars: item.sidecars, xmp: item.xmp, to: item.destination,
+                    extensionCase: item.extensionCase)
             } catch {
                 return .failure("\(item.source.lastPathComponent): \(error.localizedDescription)")
             }
@@ -582,7 +605,7 @@ final class ImportService {
         var warning: String?
         if let backup = item.secondCopy {
             do {
-                try copy(item.source, sidecars: item.sidecars, to: backup)
+                try copy(item.source, sidecars: item.sidecars, xmp: item.xmp, to: backup)
             } catch {
                 warning = "\(item.source.lastPathComponent): the second copy failed (\(error.localizedDescription))"
             }
@@ -601,14 +624,18 @@ final class ImportService {
         return .success(item, warning: warning)
     }
 
-    /// Copies `source` and the images that go with it (a raw file's JPEG) to `destination`, the sidecars
-    /// named to match it.
+    /// Copies `source`, the images that go with it (a raw file's JPEG) and its XMP sidecar to
+    /// `destination`, all named to match it.
     nonisolated private static func copy(
-        _ source: URL, sidecars: [String], to destination: URL, extensionCase: ImportRenaming.ExtensionCase = .leave
+        _ source: URL, sidecars: [String], xmp: XMPSidecar?, to destination: URL,
+        extensionCase: ImportRenaming.ExtensionCase = .leave
     ) throws {
         let fileManager = FileManager.default
         try fileManager.createDirectory(at: destination.deletingLastPathComponent(), withIntermediateDirectories: true)
         try fileManager.copyItem(at: source, to: destination)
+        if let xmp {
+            try? fileManager.copyItem(at: xmp.url, to: xmp.destination(for: destination, of: source, extensionCase: extensionCase))
+        }
         for ext in sidecars {
             for candidate in [ext, ext.lowercased()] {
                 let sidecar = source.deletingPathExtension().appendingPathExtension(candidate)
@@ -681,6 +708,7 @@ final class ImportService {
                 default: break
                 }
                 if item.metadata.isHDR, AppSettings.startsHDRPhotosInHDR { photo.adjustments.hdr.isEnabled = true }
+                item.xmp?.apply(to: photo)
                 extras.metadata?.apply(to: photo)
                 for keyword in item.metadata.keywords + extras.keywords {
                     let tag = tags[keyword.lowercased()] ?? Tag.findOrCreate(named: keyword, in: context)
