@@ -304,7 +304,7 @@ nonisolated enum GridColors {
 
 /// A view filled with the matte color. It follows appearance and Matte Color changes and adopts a
 /// light or dark appearance for its contents to match the matte.
-final class MatteView: NSView {
+class MatteView: NSView {
     var onMatteChange: (() -> Void)?
 
     override init(frame frameRect: NSRect) {
