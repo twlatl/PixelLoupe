@@ -21,6 +21,7 @@ final class CatalogWindowController: NSWindowController, NSWindowDelegate, NSToo
     private static let modeItem = NSToolbarItem.Identifier("mode")
     private static let importItem = NSToolbarItem.Identifier("import")
     private static let loupeItem = NSToolbarItem.Identifier("loupe")
+    private static let aiItem = NSToolbarItem.Identifier("ai")
     private static let inspectorItem = NSToolbarItem.Identifier("inspector")
     static let displayItem = NSToolbarItem.Identifier("secondaryDisplay")
     /// The secondary window (Window ▸ Secondary Display), while it's showing.
@@ -39,6 +40,8 @@ final class CatalogWindowController: NSWindowController, NSWindowDelegate, NSToo
     private(set) var displayToolbarItem: NSMenuToolbarItem?
     private let inspectorButton = NSButton()
     private let loupeButton = NSButton()
+    private let aiButton = NSButton()
+    private var aiToolbarItem: NSToolbarItem?
 
     init(store: CatalogStore) {
         self.store = store
@@ -99,6 +102,9 @@ final class CatalogWindowController: NSWindowController, NSWindowDelegate, NSToo
         store.externalEdits.start()
         NotificationCenter.default.addObserver(
             self, selector: #selector(settingsDidChange(_:)), name: AppSettings.didChangeNotification, object: nil
+        )
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(aiConnectionsDidChange(_:)), name: AIConnections.didChangeNotification, object: nil
         )
         NotificationCenter.default.addObserver(
             self, selector: #selector(screenParametersDidChange(_:)),
@@ -823,6 +829,23 @@ final class CatalogWindowController: NSWindowController, NSWindowDelegate, NSToo
     /// Like the system's left sidebar button, it doesn't light up while its sidebar shows.
     private func updateInspectorButton() {
         inspectorButton.setAccessibilityValue(rootViewController.main.isRightSidebarVisible ? String(localized: "on") : String(localized: "off"))
+    }
+
+    /// The toolbar's sparkle: opens the AI panel of the module that's showing.
+    @objc func showAI(_ sender: Any?) {
+        guard AIConnections.shared.anyConnected else { return }
+        if !rootViewController.main.isRightSidebarVisible { rootViewController.main.isRightSidebarVisible = true }
+        updateInspectorButton()
+        if state.mode == .develop {
+            if state.developTool != .adjust { state.developTool = .adjust }
+            rootViewController.main.develop.focusAI()
+        } else {
+            rootViewController.main.inspector.focusAI()
+        }
+    }
+
+    @objc private func aiConnectionsDidChange(_ notification: Notification) {
+        aiToolbarItem?.isHidden = !AIConnections.shared.anyConnected
     }
 
     private func updateLoupeButton() {
@@ -1573,7 +1596,7 @@ final class CatalogWindowController: NSWindowController, NSWindowDelegate, NSToo
 
     func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
         // The flexible space puts the sidebar button flush right in the sidebar, clear of the Navigator below.
-        [.flexibleSpace, .toggleSidebar, .sidebarTrackingSeparator, .flexibleSpace, Self.modeItem, .flexibleSpace, Self.loupeItem, Self.importItem,
+        [.flexibleSpace, .toggleSidebar, .sidebarTrackingSeparator, .flexibleSpace, Self.modeItem, .flexibleSpace, Self.aiItem, Self.loupeItem, Self.importItem,
          Self.displayItem, Self.inspectorItem]
     }
 
@@ -1599,6 +1622,22 @@ final class CatalogWindowController: NSWindowController, NSWindowDelegate, NSToo
             return NSTrackingSeparatorToolbarItem(
                 identifier: itemIdentifier, splitView: rootViewController.main.splitView, dividerIndex: 0
             )
+        case Self.aiItem:
+            let item = NSToolbarItem(itemIdentifier: itemIdentifier)
+            item.label = String(localized: "AI")
+            item.toolTip = String(localized: "Ask AI to edit the selected photo, or find photos in the Library")
+            aiButton.image = NSImage(systemSymbolName: "sparkles", accessibilityDescription: String(localized: "AI"))
+            aiButton.setButtonType(.momentaryPushIn)
+            aiButton.bezelStyle = .toolbar
+            aiButton.imagePosition = .imageOnly
+            aiButton.toolTip = item.toolTip
+            aiButton.target = self
+            aiButton.action = #selector(showAI(_:))
+            aiButton.setAccessibilityIdentifier("aiToolbarButton")
+            item.view = aiButton
+            item.isHidden = !AIConnections.shared.anyConnected
+            aiToolbarItem = item
+            return item
         case Self.loupeItem:
             let item = NSToolbarItem(itemIdentifier: itemIdentifier)
             item.label = String(localized: "Loupe")

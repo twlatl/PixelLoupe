@@ -11,6 +11,7 @@ final class SettingsWindowController: NSWindowController {
         tabs.addTabViewItem(Self.tab(String(localized: "Import"), symbol: "square.and.arrow.down", ImportSettingsView()))
         tabs.addTabViewItem(Self.tab(String(localized: "Displays"), symbol: "display.2", DisplaysSettingsView()))
         tabs.addTabViewItem(Self.tab(String(localized: "External Editing"), symbol: "arrow.up.forward.app", pane: ScrollingSettingsPane(ExternalEditingSettingsView())))
+        tabs.addTabViewItem(Self.tab(String(localized: "AI"), symbol: "sparkles", AISettingsView()))
 
         let window = NSWindow(contentViewController: tabs)
         window.styleMask = [.titled, .closable]

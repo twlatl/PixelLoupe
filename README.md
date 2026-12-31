@@ -718,6 +718,32 @@ it is for the selected photos:
   on every selected photo (not just the target photo, whatever Metadata's Target Photo / Selected Photos says), are
   saved in the catalog only (the original files keep theirs, and exports use the catalog's) and are undoable.
 
+## AI (Develop and Library)
+
+Settings ▸ AI connects Claude, ChatGPT or Grok with an API key from the provider's developer console (billed by the
+provider, separately from any chat subscription). The key is checked with the provider and kept in the Keychain. With
+a provider connected, the toolbar gains a sparkle button and two panels appear:
+
+- **Develop**, below Lens Corrections: describe an edit ("warm it up and lift the shadows"). The provider is shown the
+  photo's thumbnail and current values, and can move the Develop sliders for the whole photo, add grain, crop and
+  straighten ("crop tight around the guitar"). It says what it couldn't do, and each request is one step to undo.
+- **Library**, below Location: describe what to select ("shot with the Fuji XF 35 1.4", "a person in a red shirt").
+  The selection is made from the photos the grid is showing. Metadata is matched in the catalog; what's *in* a picture
+  is answered by sending the provider small copies of the photos, 20 at a time. Every photo that the metadata
+  doesn't rule out is looked at, so thousands of photos take several minutes and are billed accordingly. Ask for a
+  collection ("…and create a new collection '2018 Guitars'") and the matches go into a new one.
+
+The menu beside **Submit** picks the model the request runs on, from every connected provider: Claude Sonnet 5.6
+(the default), Opus 5.6, Fable 5.2 and Haiku 5.5; GPT-6.2 Sol (the default), 6.3 Astra, 6.1 Terra and 6 Luna; Grok 4.7
+(the default) and 4.3. The choice is remembered. Larger models cost more, which matters most when thousands of photos
+are searched.
+
+When a request finishes, the line under the prompt shows the tokens it used, as the provider counted them (**in** is
+what was sent, pictures included; **out** is the answer and the model's thinking). A Library search shows the running
+total as it goes. After **Cancel**, the count leaves out calls that hadn't answered yet, which may still be billed.
+
+Return submits, Option-Return starts a new line, and Cancel stops a request. Originals are never sent.
+
 ## Tone Curve (Develop)
 
 The Tone Curve section (named as in Lightroom) has **Parametric**, **Point** and **R / G / B** modes, picked with the
@@ -1179,8 +1205,13 @@ right:
 
 - **Export Location:** a specific folder, the original's folder, or one chosen at export; an optional subfolder; and
   what to do with existing files (ask, choose a new name, overwrite or skip).
-- **File Naming:** Filename, Filename - Sequence, Filename-Edit, Custom Name (with a sequence, or "x of y"), Date - Filename; lower- or
-  uppercase extensions.
+- **File Naming:** Filename, Filename - Sequence, Filename-Edit, Custom Name (with a sequence, or "x of y"), Date - Filename with
+  a Date Format from the list or typed (`YYYYMMDD_hhmmss-` gives `20261015_183005-DSC00112.jpg`; YYYY, YY, MM
+  and DD stand for the date's parts, hh, mm and ss for the time's, and the name follows right after the
+  format); lower- or uppercase extensions. **Edit…** at the end of the template menu opens the Filename Template Editor:
+  typed text mixed with the file's name, a sequence number (1 to 00001), the date and time in any of those formats, and
+  the Custom Text, with an example. Templates can be saved, updated, renamed and deleted, and are shared by every
+  catalog; Done also uses one that isn't saved. Export presets and publish services keep their own copy.
 - **File Settings:** JPEG (quality, or a file size limit), HEIC, AVIF, JPEG XL (quality, or lossless), WebP (quality, or
   lossless; up to 16,383 pixels a side), TIFF (8/16-bit, LZW or ZIP), PNG (8/16-bit), PSD, or the untouched Original; sRGB, Display P3, Adobe RGB (1998) or ProPhoto RGB.
   **HDR Output** writes photos edited in HDR with their highlights, in HDR sRGB, HDR P3 or HDR Rec. 2020: a JPEG as the SDR
