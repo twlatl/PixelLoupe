@@ -39,7 +39,7 @@ struct PhotoContextMenuTests {
         let expected = [
             "Open in Loupe", "Open in Compare", "Open in Reference View", "Set as Reference Photo", "Lock to Second Window",
             "Show in Finder", "Go to Folder in Library", "Go to Collection", "Render to DNG", "Set Flag", "Set Rating",
-            "Set Color Label", "Add to Quick Collection and Next", "Clear History Steps", "Develop Settings",
+            "Set Color Label", "Add to Quick Collection and Next", "Stacking", "Create Virtual Copy", "Clear History Steps", "Develop Settings",
             "Rotate Left (CCW)", "Rotate Right (CW)", "Metadata", "Export", "Email Photo…", "Remove Photo…", "View Options…",
         ]
         #expect(titles.filter(expected.contains) == expected)

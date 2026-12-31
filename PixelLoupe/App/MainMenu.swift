@@ -77,6 +77,11 @@ import AppKit
     @objc optional func removeFromStack(_ sender: Any?)
     @objc optional func collapseAllStacks(_ sender: Any?)
     @objc optional func expandAllStacks(_ sender: Any?)
+    @objc optional func splitStack(_ sender: Any?)
+    @objc optional func moveUpInStack(_ sender: Any?)
+    @objc optional func moveDownInStack(_ sender: Any?)
+    @objc optional func autoStack(_ sender: Any?)
+    @objc optional func autoStackByCaptureTime(_ sender: Any?)
     @objc optional func enhancePhotos(_ sender: Any?)
     @objc optional func enhanceFromPanel(_ sender: Any?)
     @objc optional func compareWithOriginal(_ sender: Any?)
@@ -236,6 +241,29 @@ enum MainMenu {
 
     /// Photo ▸ Edit In, also in the grid's context menu: the editors from Settings ▸ External
     /// Editing, with Lightroom's ⌘E and ⌥⌘E. Rebuilt whenever it opens (see ``EditInMenu``).
+    /// Lightroom's stacking commands, shared by the Photo menu and the photo context menu: ⌘G, ⇧⌘G, and
+    /// S / ⇧S (handled as single keys by the window).
+    static func stackingItem() -> NSMenuItem {
+        let menu = NSMenu(title: String(localized: "Stacking"))
+        menu.addItem(item(String(localized: "Group into Stack"), #selector(PixelLoupeActions.groupIntoStack(_:)), "g"))
+        menu.addItem(item(String(localized: "Unstack"), #selector(PixelLoupeActions.unstack(_:)), "g", modifiers: [.command, .shift]))
+        menu.addItem(item(String(localized: "Remove from Stack"), #selector(PixelLoupeActions.removeFromStack(_:))))
+        menu.addItem(item(String(localized: "Split Stack"), #selector(PixelLoupeActions.splitStack(_:))))
+        menu.addItem(.separator())
+        menu.addItem(item(String(localized: "Collapse Stack"), #selector(PixelLoupeActions.toggleStack(_:)), "s", modifiers: []))
+        menu.addItem(.separator())
+        menu.addItem(item(String(localized: "Collapse All Stacks"), #selector(PixelLoupeActions.collapseAllStacks(_:))))
+        menu.addItem(item(String(localized: "Expand All Stacks"), #selector(PixelLoupeActions.expandAllStacks(_:))))
+        menu.addItem(.separator())
+        menu.addItem(item(String(localized: "Move to Top of Stack"), #selector(PixelLoupeActions.moveToTopOfStack(_:)), "s", modifiers: .shift))
+        menu.addItem(item(String(localized: "Move Up in Stack"), #selector(PixelLoupeActions.moveUpInStack(_:))))
+        menu.addItem(item(String(localized: "Move Down in Stack"), #selector(PixelLoupeActions.moveDownInStack(_:))))
+        menu.addItem(.separator())
+        menu.addItem(item(String(localized: "Auto-Stack…"), #selector(PixelLoupeActions.autoStack(_:))))
+        menu.addItem(item(String(localized: "Auto-Stack by Capture Time…"), #selector(PixelLoupeActions.autoStackByCaptureTime(_:))))
+        return submenuItem(menu)
+    }
+
     static func editInItem() -> NSMenuItem {
         let menu = NSMenu(title: String(localized: "Edit In"))
         EditInMenu.shared.menuNeedsUpdate(menu)
@@ -381,17 +409,7 @@ enum MainMenu {
         // Lightroom's shortcut for Create Virtual Copy is ⌘'.
         menu.addItem(item(String(localized: "Create Virtual Copy"), #selector(PixelLoupeActions.createVirtualCopy(_:)), "'"))
         menu.addItem(item(String(localized: "Set Copy as Master"), #selector(PixelLoupeActions.setCopyAsMaster(_:))))
-        // Lightroom's stacking commands: ⌘G, ⇧⌘G, and S / ⇧S (handled as single keys by the window).
-        let stacking = NSMenu(title: String(localized: "Stacking"))
-        stacking.addItem(item(String(localized: "Group into Stack"), #selector(PixelLoupeActions.groupIntoStack(_:)), "g"))
-        stacking.addItem(item(String(localized: "Unstack"), #selector(PixelLoupeActions.unstack(_:)), "g", modifiers: [.command, .shift]))
-        stacking.addItem(item(String(localized: "Collapse Stack"), #selector(PixelLoupeActions.toggleStack(_:)), "s", modifiers: []))
-        stacking.addItem(item(String(localized: "Move to Top of Stack"), #selector(PixelLoupeActions.moveToTopOfStack(_:)), "s", modifiers: .shift))
-        stacking.addItem(item(String(localized: "Remove from Stack"), #selector(PixelLoupeActions.removeFromStack(_:))))
-        stacking.addItem(.separator())
-        stacking.addItem(item(String(localized: "Collapse All Stacks"), #selector(PixelLoupeActions.collapseAllStacks(_:))))
-        stacking.addItem(item(String(localized: "Expand All Stacks"), #selector(PixelLoupeActions.expandAllStacks(_:))))
-        menu.addItem(submenuItem(stacking))
+        menu.addItem(stackingItem())
         menu.addItem(enhanceItem())
         menu.addItem(photoMergeItem())
         menu.addItem(editInItem())

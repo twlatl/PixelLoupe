@@ -659,7 +659,7 @@ menu:
 
 Right-click a photo in the grid or filmstrip to open it in Loupe, Compare or Reference View, set it as the Reference
 photo, lock it to the second window, go to its folder or one of its collections, flag, rate and label it, clear old
-history steps, and copy, paste or re-read its metadata. **Render to DNG** bakes the photo's edits into a new Linear DNG
+history steps, work with stacks (**Stacking**, also under the Photo menu), and copy, paste or re-read its metadata. **Render to DNG** bakes the photo's edits into a new Linear DNG
 beside it (`IMG_0001-Render.dng`). **Email Photo** attaches JPEGs, 2,048 pixels on the long edge, to a new message.
 
 In the filmstrip, Set as Reference Photo and Lock to Second Window come first, and **View Options** at the bottom chooses

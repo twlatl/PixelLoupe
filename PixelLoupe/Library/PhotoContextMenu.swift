@@ -123,6 +123,7 @@ extension GridViewController {
             menu.addItem(.separator())
         }
 
+        menu.addItem(MainMenu.stackingItem())
         menu.addItem(NSMenuItem(title: String(localized: "Create Virtual Copy"), action: #selector(PixelLoupeActions.createVirtualCopy(_:)), keyEquivalent: ""))
         if photos.count == 1, photos[0].isVirtualCopy {
             menu.addItem(NSMenuItem(title: String(localized: "Set Copy as Master"), action: #selector(PixelLoupeActions.setCopyAsMaster(_:)), keyEquivalent: ""))

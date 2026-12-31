@@ -1120,6 +1120,29 @@ final class CatalogWindowController: NSWindowController, NSWindowDelegate, NSToo
         editing.removeFromStack(state.selectedPhotoIDs)
     }
 
+    @objc func splitStack(_ sender: Any?) {
+        editing.splitStack(state.selectedPhotoIDs)
+    }
+
+    @objc func moveUpInStack(_ sender: Any?) { moveInStack(by: -1) }
+    @objc func moveDownInStack(_ sender: Any?) { moveInStack(by: 1) }
+
+    private func moveInStack(by offset: Int) {
+        guard state.selectedPhotoIDs.count == 1, let id = state.selectedPhotoIDs.first else { return }
+        editing.moveInStack(id, by: offset)
+        // Moved below the top of a collapsed stack, the photo is hidden.
+        selectTopsOfCollapsedStacks()
+    }
+
+    /// Auto Stack, by whichever method it last used.
+    @objc func autoStack(_ sender: Any?) {
+        rootViewController.main.inspector.showAutoStack()
+    }
+
+    @objc func autoStackByCaptureTime(_ sender: Any?) {
+        rootViewController.main.inspector.showAutoStack(method: .captureTime)
+    }
+
     @objc func collapseAllStacks(_ sender: Any?) {
         let photos = editing.photos(state.selectedPhotoIDs)
         editing.setAllStacksCollapsed(true)
@@ -1515,6 +1538,13 @@ final class CatalogWindowController: NSWindowController, NSWindowDelegate, NSToo
             return state.selectedPhotoIDs.count >= 2
         case #selector(unstack(_:)), #selector(removeFromStack(_:)):
             return stacksInSelection
+        case #selector(splitStack(_:)):
+            return !editing.splittable(state.selectedPhotoIDs).isEmpty
+        case #selector(moveUpInStack(_:)), #selector(moveDownInStack(_:)):
+            guard state.selectedPhotoIDs.count == 1, let id = state.selectedPhotoIDs.first else { return false }
+            return editing.canMoveInStack(id, by: item.action == #selector(moveUpInStack(_:)) ? -1 : 1)
+        case #selector(autoStack(_:)), #selector(autoStackByCaptureTime(_:)):
+            return window?.attachedSheet == nil
         case #selector(toggleStack(_:)), #selector(moveToTopOfStack(_:)):
             // Shown with S and ⇧S in the menu; disabled while typing so the keys reach the text field.
             let typing = (window?.firstResponder as? NSText)?.isEditable ?? false
