@@ -7,6 +7,8 @@ import os
 /// many of these sections are in use.
 nonisolated enum ColorLUT {
     static let dimension = 33
+    /// The steps in ``toneData(for:)``'s table.
+    static let toneCount = 1025
     private static let tableSize = 1024
 
     /// The adjustments that feed the table. Equal keys produce identical tables.
@@ -24,6 +26,25 @@ nonisolated enum ColorLUT {
         var calibration: PhotoAdjustments.Calibration?
         /// The photo's bright end, which per-pixel Shadows measures against: set only while it's in use.
         var shadowsReference: Double?
+        /// The photo is edited in HDR, and covers this many stops above SDR white.
+        var hdrStops: Double?
+
+        /// An HDR photo's settings apart, in the order they apply (``HDRRenderer/apply(_:to:)``): color, then tone (Light,
+        /// Levels and the curves, which treat each channel by itself), then more color. The color stages work on colors
+        /// brought down to SDR white, so they need nothing above it.
+        var stages: (before: Key?, tone: Key?, after: Key?) {
+            var before = Key(profile: profile, calibration: calibration, shadowsReference: shadowsReference)
+            if let light, Transform.hasGainShadows(light) {
+                before.light = PhotoAdjustments.Light()
+                before.light?.shadows = light.shadows
+                before.light?.shadowsProcess = light.shadowsProcess
+            }
+            var tone = Key(light: light, levels: levels, curves: curves, hdrStops: hdrStops)
+            tone.light?.shadows = 0
+            let after = Key(color: color, selectiveColor: selectiveColor, blackAndWhite: blackAndWhite, boost: boost)
+            let hasTone = levels != nil || curves != nil || light.map { Transform.hasToneCurve($0, isHDR: hdrStops != nil) } == true
+            return (before == Key() ? nil : before, hasTone ? tone : nil, after == Key() ? nil : after)
+        }
     }
 
     struct Boost: Equatable, Sendable {
@@ -33,11 +54,11 @@ nonisolated enum ColorLUT {
 
     /// `nil` when no table-based adjustment is active. `shadowsReference` is the photo's
     /// (``DevelopSource/shadowsReference(exposure:)``), rounded so nearby measurements share a table.
-    static func key(for adjustments: PhotoAdjustments, shadowsReference: Double = Transform.defaultShadowsReference) -> Key? {
+    static func key(for adjustments: PhotoAdjustments, shadowsReference: Double = Transform.defaultShadowsReference, hdrStops: Double? = nil) -> Key? {
         let light = adjustments.light
         let gainShadows = light.isEnabled && Transform.hasGainShadows(light)
-        let lightUsesTable = light.isEnabled && (Transform.hasToneCurve(light) || gainShadows)
-        let key = Key(
+        let lightUsesTable = light.isEnabled && (Transform.hasToneCurve(light, isHDR: hdrStops != nil) || gainShadows)
+        var key = Key(
             light: lightUsesTable ? light : nil,
             levels: adjustments.levels.isActive ? adjustments.levels : nil,
             curves: adjustments.curves.isActive ? adjustments.curves : nil,
@@ -51,13 +72,30 @@ nonisolated enum ColorLUT {
             calibration: adjustments.calibration.isActive ? adjustments.calibration : nil,
             shadowsReference: gainShadows ? (shadowsReference * 100).rounded() / 100 : nil
         )
-        return key == Key() ? nil : key
+        if key == Key() { return nil }
+        // Exposure comes before the table, so dragging it doesn't make a new one.
+        key.light?.exposure = 0
+        key.hdrStops = hdrStops
+        return key
     }
 
     /// The most recent tables, most recently used last: the photo's and each of its masks' (RAW-193), so a render
     /// doesn't build them again for each other.
     private static let cache = OSAllocatedUnfairLock<[(key: Key, data: Data)]>(initialState: [])
-    private static let cacheLimit = 6
+    private static let cacheLimit = 12
+
+    /// For an HDR photo's tone stage: RGBA floats, what each of ``toneCount`` places across SDR and its stops
+    /// (``HDRTone/fraction(of:stops:)``) becomes in each channel.
+    static func toneData(for key: Key) -> Data { cubeData(for: key) }
+
+    private static func makeToneData(for key: Key) -> Data {
+        let transform = Transform(key: key)
+        let values = (0..<toneCount).map { i -> SIMD4<Float> in
+            let x = Double(i) / Double(toneCount - 1), rgb = transform.sample(x, x, x)
+            return SIMD4(Float(rgb.r), Float(rgb.g), Float(rgb.b), 1)
+        }
+        return values.withUnsafeBytes { Data($0) }
+    }
 
     /// RGBA float cube data for `CIColorCubeWithColorSpace`, cached for the most recent keys.
     static func cubeData(for key: Key) -> Data {
@@ -68,7 +106,7 @@ nonisolated enum ColorLUT {
             return entry.data
         }
         if let cached { return cached }
-        let data = makeCubeData(for: key)
+        let data = key.hdrStops == nil ? makeCubeData(for: key) : makeToneData(for: key)
         cache.withLock { entries in
             entries.removeAll { $0.key == key }
             entries.append((key, data))
@@ -80,19 +118,45 @@ nonisolated enum ColorLUT {
     private static func makeCubeData(for key: Key) -> Data {
         let transform = Transform(key: key)
         let n = dimension
-        var values = [Float](repeating: 0, count: n * n * n * 4)
-        var index = 0
-        for b in 0..<n {
-            for g in 0..<n {
-                for r in 0..<n {
-                    let rgb = transform.apply(
-                        Double(r) / Double(n - 1), Double(g) / Double(n - 1), Double(b) / Double(n - 1)
-                    )
-                    values[index] = Float(rgb.r)
-                    values[index + 1] = Float(rgb.g)
-                    values[index + 2] = Float(rgb.b)
-                    values[index + 3] = 1
-                    index += 4
+        let count = n * n * n * 4
+        let values = [Float](unsafeUninitializedCapacity: count) { buffer, initialized in
+            nonisolated(unsafe) let base = buffer.baseAddress!
+            initialized = count
+            let stages = key.stages
+            if stages.before == nil, stages.after == nil {
+                // Light, Levels and the curves treat each channel by itself: n values of it say what all n³ colors become.
+                let channels = (0..<n).map { i -> SIMD3<Float> in
+                    let x = Double(i) / Double(n - 1), rgb = transform.apply(x, x, x)
+                    return SIMD3(Float(rgb.r), Float(rgb.g), Float(rgb.b))
+                }
+                var index = 0
+                for b in 0..<n {
+                    for g in 0..<n {
+                        for r in 0..<n {
+                            base[index] = channels[r].x
+                            base[index + 1] = channels[g].y
+                            base[index + 2] = channels[b].z
+                            base[index + 3] = 1
+                            index += 4
+                        }
+                    }
+                }
+                return
+            }
+            // Shared out by blue, to keep slider drags live.
+            DispatchQueue.concurrentPerform(iterations: n) { b in
+                var index = b * n * n * 4
+                for g in 0..<n {
+                    for r in 0..<n {
+                        let rgb = transform.apply(
+                            Double(r) / Double(n - 1), Double(g) / Double(n - 1), Double(b) / Double(n - 1)
+                        )
+                        base[index] = Float(rgb.r)
+                        base[index + 1] = Float(rgb.g)
+                        base[index + 2] = Float(rgb.b)
+                        base[index + 3] = 1
+                        index += 4
+                    }
                 }
             }
         }
@@ -100,8 +164,10 @@ nonisolated enum ColorLUT {
     }
 
     /// The color transform the table samples, exposed for tests.
-    struct Transform {
+    struct Transform: Sendable {
         private let key: Key
+        /// The brightest tone: 1, or in HDR the photo's (``HDRTone``).
+        let maximum: Double
         private let tone: [Double]?
         /// Shadows under the per-pixel process, -1…1, and the photo's bright end it's measured against.
         private let shadows: Double?
@@ -114,60 +180,107 @@ nonisolated enum ColorLUT {
 
         init(key: Key) {
             self.key = key
+            let isHDR = key.hdrStops != nil
+            let maximum = key.hdrStops.map(HDRTone.maximum(stops:)) ?? 1
+            self.maximum = maximum
+            // As fine over SDR whatever is above it.
+            let size = ColorLUT.tableSize * Int(maximum.rounded(.up))
             primaries = key.calibration.map(Self.primariesMatrix)
             shadows = key.light.flatMap { Self.hasGainShadows($0) ? $0.shadows : nil }
             shadowsReference = key.shadowsReference ?? Self.defaultShadowsReference
             var base: [Double]?
-            if let light = key.light, Self.hasToneCurve(light) {
-                base = (0..<ColorLUT.tableSize).map {
-                    Self.lightTone(Double($0) / Double(ColorLUT.tableSize - 1), light)
+            if let light = key.light, Self.hasToneCurve(light, isHDR: isHDR) {
+                base = (0..<size).map {
+                    let x = Double($0) / Double(size - 1) * maximum
+                    return isHDR ? Self.hdrLightTone(x, light) : Self.lightTone(x, light)
                 }
             }
             if let levels = key.levels {
-                base = Self.compose(base) { Self.level($0, levels) }
+                base = Self.compose(base, upTo: maximum) { Self.level($0, levels, upTo: maximum) }
             }
             if let curves = key.curves, !curves.parametric.isIdentity {
-                // Lightroom applies the parametric curve before the point curve.
-                base = Self.compose(base) { curves.parametric.value(at: $0) }
+                // Lightroom applies the parametric curve before the point curve. Its regions divide SDR; what's
+                // brighter passes through.
+                base = Self.compose(base, upTo: maximum) { $0 > 1 ? $0 : curves.parametric.value(at: $0) }
             }
             if let curves = key.curves, !curves.rgb.isIdentity {
-                base = Self.compose(base) { curves.rgb.value(at: $0) }
+                base = Self.compose(base, upTo: maximum) { curves.rgb.value(at: $0, upTo: maximum) }
             }
             tone = base
             func channel(_ curve: ToneCurve?) -> [Double]? {
                 guard let curve, !curve.isIdentity else { return nil }
-                return curve.table(count: ColorLUT.tableSize)
+                return curve.table(count: size, upTo: maximum)
             }
             red = channel(key.curves?.red)
             green = channel(key.curves?.green)
             blue = channel(key.curves?.blue)
         }
 
+        /// ``apply(_:_:_:)`` for ``toneData(for:)``, whose values are places across SDR and its stops, 0…1.
+        func sample(_ r: Double, _ g: Double, _ b: Double) -> (r: Double, g: Double, b: Double) {
+            guard let stops = key.hdrStops else { return apply(r, g, b) }
+            func tone(_ f: Double) -> Double { HDRTone.tone(at: f, stops: stops) }
+            func place(_ x: Double) -> Double { HDRTone.fraction(of: x, stops: stops) }
+            let rgb = apply(tone(r), tone(g), tone(b))
+            return (place(rgb.r), place(rgb.g), place(rgb.b))
+        }
+
+        /// Colors are sRGB-encoded, 0…1; in HDR they're tones (``HDRTone``), up to ``maximum``.
         func apply(_ r: Double, _ g: Double, _ b: Double) -> (r: Double, g: Double, b: Double) {
             var (r, g, b) = (r, g, b)
-            if let profile = key.profile { (r, g, b) = Self.look(r, g, b, profile) }
-            if let primaries, let calibration = key.calibration { (r, g, b) = Self.calibrate(r, g, b, primaries, calibration) }
-            if let shadows { (r, g, b) = Self.shadows(r, g, b, shadows, reference: shadowsReference) }
-            if let tone { (r, g, b) = (Self.lookup(tone, r), Self.lookup(tone, g), Self.lookup(tone, b)) }
-            if let red { r = Self.lookup(red, r) }
-            if let green { g = Self.lookup(green, g) }
-            if let blue { b = Self.lookup(blue, b) }
-            if let color = key.color { (r, g, b) = Self.grade(r, g, b, color) }
-            if let selective = key.selectiveColor { (r, g, b) = Self.selective(r, g, b, selective) }
-            if let boost = key.boost { (r, g, b) = Self.boost(r, g, b, boost) }
-            if let bw = key.blackAndWhite { (r, g, b) = Self.monochrome(r, g, b, bw) }
-            return (r.clamped(to: 0...1), g.clamped(to: 0...1), b.clamped(to: 0...1))
+            if key.profile != nil || primaries != nil || shadows != nil {
+                (r, g, b) = withinSDR(r, g, b) { r, g, b in
+                    var (r, g, b) = (r, g, b)
+                    if let profile = key.profile { (r, g, b) = Self.look(r, g, b, profile) }
+                    if let primaries, let calibration = key.calibration { (r, g, b) = Self.calibrate(r, g, b, primaries, calibration) }
+                    if let shadows { (r, g, b) = Self.shadows(r, g, b, shadows, reference: shadowsReference) }
+                    return (r, g, b)
+                }
+            }
+            if let tone { (r, g, b) = (lookup(tone, r), lookup(tone, g), lookup(tone, b)) }
+            if let red { r = lookup(red, r) }
+            if let green { g = lookup(green, g) }
+            if let blue { b = lookup(blue, b) }
+            if key.color != nil || key.selectiveColor != nil || key.boost != nil || key.blackAndWhite != nil {
+                (r, g, b) = withinSDR(r, g, b) { r, g, b in
+                    var (r, g, b) = (r, g, b)
+                    if let color = key.color { (r, g, b) = Self.grade(r, g, b, color) }
+                    if let selective = key.selectiveColor { (r, g, b) = Self.selective(r, g, b, selective) }
+                    if let boost = key.boost { (r, g, b) = Self.boost(r, g, b, boost) }
+                    if let bw = key.blackAndWhite { (r, g, b) = Self.monochrome(r, g, b, bw) }
+                    return (r, g, b)
+                }
+            }
+            return (r.clamped(to: 0...maximum), g.clamped(to: 0...maximum), b.clamped(to: 0...maximum))
+        }
+
+        /// Applies `color`, which works on SDR colors, to one that may be brighter: it's brought down until its
+        /// brightest channel is at SDR white, and back up after, so its hue and saturation change as white's would.
+        private func withinSDR(
+            _ r: Double, _ g: Double, _ b: Double, _ color: (Double, Double, Double) -> (Double, Double, Double)
+        ) -> (Double, Double, Double) {
+            guard maximum > 1 else { return color(r, g, b) }
+            guard max(r, g, b) > 1 else {
+                let result = color(r, g, b)
+                return (result.0.clamped(to: 0...1), result.1.clamped(to: 0...1), result.2.clamped(to: 0...1))
+            }
+            let gain = HDRTone.decode(max(r, g, b))
+            func down(_ x: Double) -> Double { HDRTone.encode(HDRTone.decode(x) / gain) }
+            func up(_ x: Double) -> Double { HDRTone.encode(HDRTone.decode(x) * gain) }
+            let result = color(down(r), down(g), down(b))
+            // Clipped at white as it would be in SDR, and as the table's values are.
+            return (up(result.0.clamped(to: 0...1)), up(result.1.clamped(to: 0...1)), up(result.2.clamped(to: 0...1)))
         }
 
         // MARK: Tone
 
-        private static func compose(_ table: [Double]?, _ f: (Double) -> Double) -> [Double] {
-            let size = ColorLUT.tableSize
-            return (0..<size).map { i in f(table?[i] ?? Double(i) / Double(size - 1)) }
+        private static func compose(_ table: [Double]?, upTo maximum: Double, _ f: (Double) -> Double) -> [Double] {
+            let size = ColorLUT.tableSize * Int(maximum.rounded(.up))
+            return (0..<size).map { i in f(table?[i] ?? Double(i) / Double(size - 1) * maximum) }
         }
 
-        private static func lookup(_ table: [Double], _ x: Double) -> Double {
-            let position = x.clamped(to: 0...1) * Double(table.count - 1)
+        private func lookup(_ table: [Double], _ x: Double) -> Double {
+            let position = (x / maximum).clamped(to: 0...1) * Double(table.count - 1)
             let lower = Int(position)
             let upper = min(lower + 1, table.count - 1)
             let t = position - Double(lower)
@@ -175,7 +288,9 @@ nonisolated enum ColorLUT {
         }
 
         /// Whether Light needs ``lightTone``.
-        static func hasToneCurve(_ light: PhotoAdjustments.Light) -> Bool {
+        static func hasToneCurve(_ light: PhotoAdjustments.Light, isHDR: Bool = false) -> Bool {
+            // In HDR the table also does what Core Image's highlight filter does in SDR, which goes wrong past white.
+            (isHDR && (light.highlights < 0 || light.brilliance > 0)) ||
             light.brightness != 0 || light.contrast != 0 || light.blackPoint != 0 || light.whites != 0 || light.highlights > 0
         }
 
@@ -250,6 +365,36 @@ nonisolated enum ColorLUT {
             return x.clamped(to: 0...1)
         }
 
+        /// ``lightTone`` for HDR's tones (``HDRTone``). Nothing clips at SDR white: Highlights and Whites move the bright tones
+        /// along the axis, into HDR and back (Whites at 100 takes SDR white up by 1.2 stops, Highlights by 0.8), and
+        /// the sliders for the dark tones leave everything from SDR white up alone.
+        static func hdrLightTone(_ x: Double, _ light: PhotoAdjustments.Light) -> Double {
+            var x = x
+            if x < 1 {
+                let bp = light.blackPoint * 0.15
+                if bp > 0 {
+                    x = max(0, (x - bp) / (1 - bp))
+                } else if bp < 0 {
+                    x = -bp + x * (1 + bp)
+                }
+                if light.brightness != 0 { x = pow(x, pow(2, -0.8 * light.brightness)) }
+            }
+            // Brilliance holds the highlights back as it lifts the shadows, as in SDR.
+            let highlights = light.highlights - 0.3 * max(light.brilliance, 0)
+            x += highlights * (highlights > 0 ? 0.2 : 0.3) * smoothstep(0.35, 1.05, x)
+            x += light.whites * 0.3 * smoothstep(0.4, 1.2, x)
+            if light.contrast != 0 {
+                if x < 0.5 {
+                    x = contrast(x, light.contrast)
+                } else {
+                    // As steep as in SDR at middle gray, then easing off to a steady climb.
+                    let u = x - 0.5, a = light.contrast
+                    x = 0.5 + u * (1 + 0.6 * a) + (a > 0 ? 0.9 * a * u * exp(-8 * u) : 0)
+                }
+            }
+            return x.clamped(to: 0...HDRTone.ceiling)
+        }
+
         /// S-curve around middle gray: positive increases contrast, negative flattens.
         static func contrast(_ x: Double, _ amount: Double) -> Double {
             if amount < 0 { return 0.5 + (x - 0.5) * (1 + 0.6 * amount) }
@@ -257,9 +402,9 @@ nonisolated enum ColorLUT {
             return x < 0.5 ? 0.5 * pow(2 * x, k) : 1 - 0.5 * pow(2 * (1 - x), k)
         }
 
-        static func level(_ x: Double, _ levels: PhotoAdjustments.Levels) -> Double {
+        static func level(_ x: Double, _ levels: PhotoAdjustments.Levels, upTo maximum: Double = 1) -> Double {
             let range = max(levels.inputWhite - levels.inputBlack, 0.001)
-            let normalized = ((x - levels.inputBlack) / range).clamped(to: 0...1)
+            let normalized = ((x - levels.inputBlack) / range).clamped(to: 0...maximum)
             let curved = pow(normalized, 1 / max(levels.gamma, 0.01))
             return levels.outputBlack + curved * (levels.outputWhite - levels.outputBlack)
         }

@@ -182,6 +182,7 @@ final class SurveyPhotoView: NSView {
         layerContentsRedrawPolicy = .never
         imageLayer.contentsGravity = .resize
         imageLayer.minificationFilter = .trilinear
+        imageLayer.preferredDynamicRange = .high
         imageLayer.actions = ["contents": NSNull(), "bounds": NSNull(), "position": NSNull()]
         layer?.addSublayer(imageLayer)
 

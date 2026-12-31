@@ -28,7 +28,7 @@ nonisolated enum LightroomDevelopCoverage {
     static let lens = Group(key: "lens-corrections", title: String(localized: "Lens corrections not imported"))
     static let profile = Group(key: "preset", title: String(localized: "Presets and AI looks not imported"))
     static let masks = Group(key: "point-color-blur", title: String(localized: "Point color, lens blur and depth maps not imported"))
-    static let hdr = Group(key: "hdr", title: String(localized: "HDR and glow not imported"))
+    static let hdr = Group(key: "hdr", title: String(localized: "Glow not imported"))
 
     // MARK: - The table
 
@@ -66,10 +66,11 @@ nonisolated enum LightroomDevelopCoverage {
             "BlueHue", "BlueSaturation",
             "MaskGroupBasedCorrections", "GradientBasedCorrections", "CircularGradientBasedCorrections", "PaintBasedCorrections",
             "RetouchInfo", "RetouchAreas", "RedEyeInfo",
+            "HDREditMode", "HDRMaxValue", "SDRBlend", "SDRBrightness", "SDRClarity", "SDRContrast", "SDRHighlights", "SDRShadows", "SDRWhites",
         ] + colors.flatMap { ["HueAdjustment\($0)", "SaturationAdjustment\($0)", "LuminanceAdjustment\($0)", "GrayMixer\($0)"] })
         add(.bookkeeping, [
             "Version", "ProcessVersion", "CompatibleVersion", "HasCrop", "HasSettings", "AlreadyApplied", "RawFileName", "CameraProfileDigest", "ToggleStyleAmount", "ToggleStyleDigest",
-            "OverrideLookVignette", "EnableDistractionRemoval", "AutoTone", "AutoGrayscaleMix", "HDRMaxValue",
+            "OverrideLookVignette", "EnableDistractionRemoval", "AutoTone", "AutoGrayscaleMix",
             "LensProfileDigest", "LensProfileIsEmbedded",
             "CustomLensProfileFilename", "CustomLensProfileName", "CustomLensProfileDigest", "CustomLensProfileIsEmbedded",
             "UprightVersion", "UprightPreview", "UprightCenterMode", "UprightCenterNormX", "UprightCenterNormY",
@@ -92,8 +93,7 @@ nonisolated enum LightroomDevelopCoverage {
         add(.unsupported(profile), ["Preset", "AILook", "SupportsAmount"])
         add(.unsupported(masks), ["PointColors", "LensBlur", "DepthMapInfo", "FilterList"])
         add(.unsupported(hdr), [
-            "HDREditMode", "SDRBlend", "SDRBrightness", "SDRClarity", "SDRContrast", "SDRHighlights", "SDRShadows",
-            "SDRWhites", "Glow", "GlowRange", "GlowSpread", "GlowStyle", "GlowWarmth", "CurveRefineSaturation",
+            "Glow", "GlowRange", "GlowSpread", "GlowStyle", "GlowWarmth", "CurveRefineSaturation",
         ])
         return table
     }()

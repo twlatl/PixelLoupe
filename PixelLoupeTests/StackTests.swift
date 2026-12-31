@@ -192,9 +192,11 @@ struct StackTests {
         let photoMenu = try #require(MainMenu.make().items.first { $0.title == "Photo" }?.submenu)
         let stacking = try #require(photoMenu.items.first { $0.title == "Stacking" }?.submenu)
         #expect(stacking.items.map(\.title) == [
-            "Group into Stack", "Unstack", "Collapse Stack", "Move to Top of Stack", "Remove from Stack", "", "Collapse All Stacks", "Expand All Stacks",
+            "Group into Stack", "Unstack", "Remove from Stack", "Split Stack", "", "Collapse Stack", "",
+            "Collapse All Stacks", "Expand All Stacks", "", "Move to Top of Stack", "Move Up in Stack", "Move Down in Stack", "",
+            "Auto-Stack…", "Auto-Stack by Capture Time…",
         ])
-        let group = stacking.items[0], unstack = stacking.items[1], toggle = stacking.items[2], top = stacking.items[3]
+        let group = stacking.items[0], unstack = stacking.items[1], toggle = stacking.items[5], top = stacking.items[10]
         #expect(group.keyEquivalent == "g" && group.keyEquivalentModifierMask == .command)
         #expect(unstack.keyEquivalent == "g" && unstack.keyEquivalentModifierMask == [.command, .shift])
         #expect(toggle.keyEquivalent == "s" && toggle.keyEquivalentModifierMask.isEmpty)
@@ -205,6 +207,24 @@ struct StackTests {
         #expect(toggle.title == "Collapse Stack", "the stack is open, so the command collapses it")
         controller.unstack(nil)
         #expect(!controller.validateUserInterfaceItem(unstack) && !controller.validateUserInterfaceItem(toggle))
+    }
+
+    @Test("Split Stack and Move Up/Down reorder an open stack")
+    func splitAndMove() throws {
+        let setup = try makeSetup()
+        let p = setup.photos
+        grouped(setup) { _ = setup.editing.groupIntoStack(p[0...3].map(\.objectID)) }
+        #expect(setup.editing.splittable([p[2].objectID]).isEmpty, "collapsed")
+        grouped(setup) { setup.editing.toggleCollapsed([p[0].objectID]) }
+        #expect(setup.editing.splittable([p[0].objectID]).isEmpty, "the whole stack")
+
+        grouped(setup) { setup.editing.moveInStack(p[2].objectID, by: -1) }
+        #expect(p[0].stack?.orderedPhotos == [p[0], p[2], p[1], p[3]])
+        #expect(!setup.editing.canMoveInStack(p[0].objectID, by: -1) && !setup.editing.canMoveInStack(p[3].objectID, by: 1))
+
+        grouped(setup) { setup.editing.splitStack([p[1].objectID]) }
+        #expect(p[0].stack?.orderedPhotos == [p[0], p[2]])
+        #expect(p[1].stack?.orderedPhotos == [p[1], p[3]] && p[1].stack !== p[0].stack)
     }
 
     @Test("Cells show a stack's count on its top photo and tint the members of an open stack")

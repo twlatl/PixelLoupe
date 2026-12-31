@@ -7,6 +7,8 @@ import UniformTypeIdentifiers
 final class CatalogWindowController: NSWindowController, NSWindowDelegate, NSToolbarDelegate, NSUserInterfaceValidations {
     let store: CatalogStore
     let state = LibraryState()
+    /// The displays when they were last looked at (`screenParametersDidChange`).
+    var knownDisplays: [String] = []
     var onClose: (() -> Void)?
 
     let rootViewController: RootViewController
@@ -257,7 +259,7 @@ final class CatalogWindowController: NSWindowController, NSWindowDelegate, NSToo
 
     // MARK: - Modes
 
-    private func switchTo(_ mode: AppMode) {
+    func switchTo(_ mode: AppMode) {
         state.presentation = .grid
         state.mode = mode
     }
@@ -424,6 +426,9 @@ final class CatalogWindowController: NSWindowController, NSWindowDelegate, NSToo
         case .addToTargetCollection:
             guard !state.selectedPhotoIDs.isEmpty else { return false }
             addToTargetCollection(nil)
+        case .addToTargetCollectionAndNext:
+            guard !state.selectedPhotoIDs.isEmpty else { return false }
+            addToTargetCollectionAndNext(nil)
         case .toggleSidebars:
             rootViewController.main.toggleSidebars()
             updateInspectorButton()
@@ -465,6 +470,9 @@ final class CatalogWindowController: NSWindowController, NSWindowDelegate, NSToo
             } else {
                 state.developTool = state.developTool == .retouch ? .adjust : .retouch
             }
+        case .hdr:
+            guard state.mode == .develop, develop.canToggleHDR else { return false }
+            develop.toggleHDR()
         case .linearMask:
             guard state.mode == .develop else { return false }
             develop.addMask(.linear)
@@ -491,7 +499,15 @@ final class CatalogWindowController: NSWindowController, NSWindowDelegate, NSToo
             // photo their own way, so they close (as in Lightroom).
             guard state.mode == .develop, !selection.isEmpty else { return false }
             if [.crop, .mask, .remove, .retouch].contains(state.developTool) { state.developTool = .adjust }
+            state.referenceView = nil
             state.beforeAfter = state.beforeAfter == view ? nil : view
+        case .referenceView:
+            if state.mode == .develop, state.referenceView != nil {
+                state.referenceView = nil
+            } else {
+                guard !selection.isEmpty else { return false }
+                showReferenceView(ReferenceView(photoID: referencePhotoID))
+            }
         case .whiteBalanceTool:
             guard state.mode == .develop, state.developTool == .adjust else { return false }
             develop.toggleWhiteBalancePicker()
@@ -548,7 +564,7 @@ final class CatalogWindowController: NSWindowController, NSWindowDelegate, NSToo
             // Live and Locked show a photo of their own; ← / → step the selection in Normal.
             guard secondary.view == .loupe else { return false }
             secondary.state.stepSelection(by: command == .previous ? -1 : 1)
-        case .rating, .adjustRating, .flag, .colorLabel, .secondaryView, .showLibrary, .showDevelop, .addToTargetCollection:
+        case .rating, .adjustRating, .flag, .colorLabel, .secondaryView, .showLibrary, .showDevelop, .addToTargetCollection, .addToTargetCollectionAndNext:
             return perform(command)
         default:
             return false
@@ -676,6 +692,7 @@ final class CatalogWindowController: NSWindowController, NSWindowDelegate, NSToo
     @objc func maskingTool(_ sender: Any?) { _ = perform(.maskingTool) }
     @objc func removeTool(_ sender: Any?) { _ = perform(.removeTool) }
     @objc func spotRemovalTool(_ sender: Any?) { _ = perform(.spotRemovalTool) }
+    @objc func toggleHDR(_ sender: Any?) { _ = perform(.hdr) }
     @objc func addLinearMask(_ sender: Any?) { _ = perform(.linearMask) }
     @objc func addRadialMask(_ sender: Any?) { _ = perform(.radialMask) }
     @objc func addBrushMask(_ sender: Any?) { _ = perform(.brushMask) }
@@ -714,6 +731,33 @@ final class CatalogWindowController: NSWindowController, NSWindowDelegate, NSToo
     @objc func showBeforeAfter(_ sender: NSMenuItem) {
         guard let view = BeforeAfterView(rawValue: sender.tag) else { return }
         _ = perform(.beforeAfter(view))
+    }
+
+    /// Open in Reference View: the photo right-clicked, or from the Photo menu the active one, becomes the Reference
+    /// photo. With more selected, another of them is the Active photo; otherwise the same photo is, until another is
+    /// chosen in the filmstrip.
+    @objc func openInReferenceView(_ sender: Any?) {
+        let selection = state.selectedPhotoIDs
+        guard let reference = referenceCandidate(sender) else { return }
+        showReferenceView(ReferenceView(photoID: reference))
+        state.selectedPhotoIDs = [selection.first { $0 != reference } ?? reference]
+    }
+
+    /// The photo Open in Reference View would hold as the Reference (`nil` for none, or a video).
+    private func referenceCandidate(_ sender: Any?) -> NSManagedObjectID? {
+        let clicked = (sender as? NSMenuItem)?.representedObject as? NSManagedObjectID
+        guard let id = clicked ?? state.selectedPhotoIDs.first, editing.photos([id]).first?.isVideo == false else { return nil }
+        return id
+    }
+
+    func showReferenceView(_ referenceView: ReferenceView) {
+        if state.mode != .develop { switchTo(.develop) }
+        state.beforeAfter = nil
+        state.referenceView = referenceView
+    }
+
+    @objc func toggleReferenceView(_ sender: Any?) {
+        _ = perform(.referenceView)
     }
 
     /// \ in Library, as in Lightroom. Hiding the bar keeps its filters.
@@ -758,6 +802,8 @@ final class CatalogWindowController: NSWindowController, NSWindowDelegate, NSToo
     var mergeSheet: NSWindowController?
     /// HDR Panorama finding the selection's bracket sets, before its sheet opens.
     var bracketTask: Task<Void, Never>?
+    /// Metadata ▸ Read Metadata from File reading the files.
+    var metadataReadTask: Task<Void, Never>?
     /// Photo ▸ Edit In's copies being written.
     var editInTask: Task<Void, Never>?
     var editInSheet: EditPhotoSheetController?
@@ -1097,6 +1143,29 @@ final class CatalogWindowController: NSWindowController, NSWindowDelegate, NSToo
         editing.removeFromStack(state.selectedPhotoIDs)
     }
 
+    @objc func splitStack(_ sender: Any?) {
+        editing.splitStack(state.selectedPhotoIDs)
+    }
+
+    @objc func moveUpInStack(_ sender: Any?) { moveInStack(by: -1) }
+    @objc func moveDownInStack(_ sender: Any?) { moveInStack(by: 1) }
+
+    private func moveInStack(by offset: Int) {
+        guard state.selectedPhotoIDs.count == 1, let id = state.selectedPhotoIDs.first else { return }
+        editing.moveInStack(id, by: offset)
+        // Moved below the top of a collapsed stack, the photo is hidden.
+        selectTopsOfCollapsedStacks()
+    }
+
+    /// Auto Stack, by whichever method it last used.
+    @objc func autoStack(_ sender: Any?) {
+        rootViewController.main.inspector.showAutoStack()
+    }
+
+    @objc func autoStackByCaptureTime(_ sender: Any?) {
+        rootViewController.main.inspector.showAutoStack(method: .captureTime)
+    }
+
     @objc func collapseAllStacks(_ sender: Any?) {
         let photos = editing.photos(state.selectedPhotoIDs)
         editing.setAllStacksCollapsed(true)
@@ -1295,7 +1364,8 @@ final class CatalogWindowController: NSWindowController, NSWindowDelegate, NSToo
             let typing = (window?.firstResponder as? NSText)?.isEditable ?? false
             let target = targetCollectionName
             (item as? NSMenuItem)?.title = target.map { String(localized: "Add to Target Collection (\($0))") } ?? String(localized: "Add to Target Collection")
-            return !typing && target != nil && !state.selectedPhotoIDs.isEmpty
+            // With no target, B makes Quick Collection (RAW-355).
+            return !typing && !state.selectedPhotoIDs.isEmpty
         case #selector(removeFromCollection(_:)):
             return isShowingCollection && !state.selectedPhotoIDs.isEmpty
         case #selector(addToCollection(_:)):
@@ -1327,6 +1397,31 @@ final class CatalogWindowController: NSWindowController, NSWindowDelegate, NSToo
                 && editing.photos(state.selectedPhotoIDs).filter { !$0.isVideo }.count >= 2
         case #selector(cancelPhotoMerge(_:)):
             return mergeTask != nil
+        case #selector(openInLoupe(_:)), #selector(setAsReferencePhoto(_:)), #selector(copyMetadata(_:)),
+             #selector(readMetadataFromFile(_:)):
+            let id = (item as? NSMenuItem)?.representedObject as? NSManagedObjectID ?? state.selectedPhotoIDs.first
+            guard let id, let photo = editing.photos([id]).first else { return false }
+            return item.action != #selector(setAsReferencePhoto(_:)) || !photo.isVideo
+        case #selector(openInCompare(_:)):
+            return ComparePair.make(selection: state.selectedPhotoIDs, order: state.photoOrder) != nil
+        case #selector(lockToSecondWindow(_:)):
+            return hasSecondaryDisplay && !state.selectedPhotoIDs.isEmpty
+        case #selector(goToFolderInLibrary(_:)):
+            let id = (item as? NSMenuItem)?.representedObject as? NSManagedObjectID ?? state.selectedPhotoIDs.first
+            return id.flatMap { editing.photos([$0]).first?.folder } != nil
+        case #selector(addToTargetCollectionAndNext(_:)):
+            let typing = (window?.firstResponder as? NSText)?.isEditable ?? false
+            return !typing && !state.selectedPhotoIDs.isEmpty
+        case #selector(clearHistorySteps(_:)):
+            guard let age = (item as? NSMenuItem).flatMap({ HistoryAge(rawValue: $0.tag) }) else { return false }
+            let cutoff = age.cutoff()
+            return editing.photos(state.selectedPhotoIDs).contains { $0.historySteps.contains { $0.date < cutoff } }
+        case #selector(pasteMetadata(_:)):
+            return MetadataClipboard.content != nil && !state.selectedPhotoIDs.isEmpty
+        case #selector(renderToDNG(_:)):
+            return mergeTask == nil && !renderablePhotos.isEmpty
+        case #selector(emailPhotos(_:)):
+            return exportTask == nil && !selectedExportItems.isEmpty
         case #selector(editInPrimary(_:)):
             return canEditIn(.primary)
         case #selector(editInAdditional(_:)):
@@ -1394,6 +1489,12 @@ final class CatalogWindowController: NSWindowController, NSWindowDelegate, NSToo
             let typing = (window?.firstResponder as? NSText)?.isEditable ?? false
             (item as? NSMenuItem)?.state = state.mode == .develop && state.developTool == .retouch ? .on : .off
             return !typing && (state.mode == .develop || !state.selectedPhotoIDs.isEmpty)
+        case #selector(toggleHDR(_:)):
+            // Shown with ⇧H in the menu; disabled while typing so the key reaches the text field.
+            let typing = (window?.firstResponder as? NSText)?.isEditable ?? false
+            let develop = rootViewController.main.develop
+            (item as? NSMenuItem)?.state = state.mode == .develop && develop.isEditingHDR ? .on : .off
+            return !typing && state.mode == .develop && develop.canToggleHDR
         case #selector(addLinearMask(_:)), #selector(addRadialMask(_:)), #selector(addBrushMask(_:)), #selector(addSubjectMask(_:)),
              #selector(addSkyMask(_:)), #selector(addBackgroundMask(_:)):
             let typing = (window?.firstResponder as? NSText)?.isEditable ?? false
@@ -1413,6 +1514,14 @@ final class CatalogWindowController: NSWindowController, NSWindowDelegate, NSToo
                 return !typing && state.mode == .develop && editing.photos(state.selectedPhotoIDs).first?.enhancedSourceID != nil
             }
             return !typing && state.mode == .develop && !state.selectedPhotoIDs.isEmpty
+        case #selector(openInReferenceView(_:)):
+            return referenceCandidate(item) != nil
+        case #selector(toggleReferenceView(_:)):
+            // Shown with ⇧R in the menu; disabled while typing so the key reaches the text field.
+            let typing = (window?.firstResponder as? NSText)?.isEditable ?? false
+            let isOpen = state.mode == .develop && state.referenceView != nil
+            (item as? NSMenuItem)?.state = isOpen ? .on : .off
+            return !typing && (isOpen || !state.selectedPhotoIDs.isEmpty)
         case #selector(whiteBalanceSelector(_:)):
             // Shown with W in the menu; disabled while typing so the key reaches the text field.
             let typing = (window?.firstResponder as? NSText)?.isEditable ?? false
@@ -1452,6 +1561,13 @@ final class CatalogWindowController: NSWindowController, NSWindowDelegate, NSToo
             return state.selectedPhotoIDs.count >= 2
         case #selector(unstack(_:)), #selector(removeFromStack(_:)):
             return stacksInSelection
+        case #selector(splitStack(_:)):
+            return !editing.splittable(state.selectedPhotoIDs).isEmpty
+        case #selector(moveUpInStack(_:)), #selector(moveDownInStack(_:)):
+            guard state.selectedPhotoIDs.count == 1, let id = state.selectedPhotoIDs.first else { return false }
+            return editing.canMoveInStack(id, by: item.action == #selector(moveUpInStack(_:)) ? -1 : 1)
+        case #selector(autoStack(_:)), #selector(autoStackByCaptureTime(_:)):
+            return window?.attachedSheet == nil
         case #selector(toggleStack(_:)), #selector(moveToTopOfStack(_:)):
             // Shown with S and ⇧S in the menu; disabled while typing so the keys reach the text field.
             let typing = (window?.firstResponder as? NSText)?.isEditable ?? false

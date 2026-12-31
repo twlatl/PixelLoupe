@@ -39,6 +39,8 @@ nonisolated struct PhotoAdjustments: Codable, Equatable, Sendable {
     var redEyes: [RedEyeSpot] = []
     /// Remove's Blemish Removal (RAW-306): blemishes found on skin and removed, after the spots.
     var blemishRemoval = BlemishRemoval()
+    /// Editing in high dynamic range (RAW-350).
+    var hdr = HDR()
 
     static let `default` = PhotoAdjustments()
 
@@ -93,6 +95,30 @@ nonisolated struct PhotoAdjustments: Codable, Equatable, Sendable {
             case .highlightShadowFilter: return LightroomScales.filterShadows(lightroom)
             }
         }
+    }
+
+    /// Editing in high dynamic range (RAW-350): highlights go past SDR white, as far as the photo has data for. Off on a
+    /// new photo, which then renders as it always has.
+    struct HDR: Codable, Equatable, Sendable {
+        var isEnabled = false
+        /// The brightest the photo gets, in stops above SDR white (Lightroom's HDR Limit); nil is as bright as it has data for.
+        var limit: Double?
+        /// How it looks where there's no HDR.
+        var sdr = SDRRendition()
+    }
+
+    /// Lightroom's SDR Rendition Settings: how an HDR photo is tone mapped for SDR displays, files and prints. All -1…1.
+    struct SDRRendition: Codable, Equatable, Sendable {
+        var isEnabled = true
+        var brightness = 0.0
+        var contrast = 0.0
+        var clarity = 0.0
+        var highlights = 0.0
+        var shadows = 0.0
+        var whites = 0.0
+        var highlightSaturation = 0.0
+
+        var isActive: Bool { isEnabled && self != SDRRendition() }
     }
 
     /// Lightroom's Presence sliders: local contrast at two scales, haze, and color strength.
@@ -734,7 +760,7 @@ nonisolated extension PhotoAdjustments {
     private enum CodingKeys: String, CodingKey {
         case light, color, blackAndWhite, redEye, whiteBalance, curves, levels, definition
         case selectiveColor, noiseReduction, sharpen, denoise, vignette, crop, orientation, lens, presence, effects, transform, profile, calibration, portraitLighting, rimLight
-        case masks, spots, redEyes, blemishRemoval
+        case masks, spots, redEyes, blemishRemoval, hdr
     }
 
     /// Sections missing from older saved settings decode as their defaults.
@@ -771,6 +797,7 @@ nonisolated extension PhotoAdjustments {
         spots = try decode(.spots, spots)
         redEyes = try decode(.redEyes, redEyes)
         blemishRemoval = try decode(.blemishRemoval, blemishRemoval)
+        hdr = try decode(.hdr, hdr)
         // Grain used to belong to Black & White.
         if !container.contains(.effects), let legacy = try? container.nestedContainer(keyedBy: LegacyBlackAndWhiteKeys.self, forKey: .blackAndWhite),
            let grain = try? legacy.decodeIfPresent(Double.self, forKey: .grain), grain > 0 {
@@ -806,6 +833,19 @@ nonisolated extension PhotoAdjustments.PortraitLighting {
         isEnabled = try container.decodeIfPresent(Bool.self, forKey: .isEnabled) ?? isEnabled
         effect = (try? container.decodeIfPresent(String.self, forKey: .effect)).flatMap { $0.flatMap(Effect.init(rawValue:)) } ?? effect
         intensity = try container.decodeIfPresent(Double.self, forKey: .intensity) ?? intensity
+    }
+}
+
+/// HDR's fields missing from saved settings decode as their defaults, so it can grow.
+nonisolated extension PhotoAdjustments.HDR {
+    private enum CodingKeys: String, CodingKey { case isEnabled, limit, sdr }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.init()
+        isEnabled = try container.decodeIfPresent(Bool.self, forKey: .isEnabled) ?? isEnabled
+        limit = try container.decodeIfPresent(Double.self, forKey: .limit)?.clamped(to: 0...HDRTone.ceilingStops)
+        sdr = try container.decodeIfPresent(PhotoAdjustments.SDRRendition.self, forKey: .sdr) ?? sdr
     }
 }
 

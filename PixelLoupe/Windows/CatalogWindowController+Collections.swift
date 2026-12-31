@@ -128,7 +128,7 @@ extension CatalogWindowController {
     /// B: adds the selected photos to the target collection, or removes them if they're all in it.
     /// The target can be a publish service (RAW-184): B adds the photos to it, or takes them out.
     @objc func addToTargetCollection(_ sender: Any?) {
-        guard let id = store.viewState.targetCollectionID, !state.selectedPhotoIDs.isEmpty else {
+        guard !state.selectedPhotoIDs.isEmpty, let id = ensureTargetCollection() else {
             NSSound.beep()
             return
         }

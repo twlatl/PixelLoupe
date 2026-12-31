@@ -58,6 +58,23 @@ final class AdjustmentsPanelViewController: NSViewController {
     var onDropGradingColor: ((ColorGradingTab, NSPoint) -> Void)?
     /// Option-dragging the Masking slider asks for the mask to be shown in the preview.
     var onSharpenMaskPreview: ((Bool) -> Void)?
+    /// Visualize HDR or Preview for SDR Display was switched, which change the preview only.
+    var onHDRDisplayChange: (() -> Void)?
+    /// Visualize HDR: the preview shows how many stops above SDR white each part of the photo is.
+    private(set) var visualizesHDR = false
+    /// Preview for SDR Display: the preview shows the photo's SDR rendition.
+    private(set) var previewsSDR = false
+    /// Compare HDR and SDR: the preview shows both, either side of a line to drag. Not together with ``previewsSDR``.
+    private(set) var comparesRenditions = false
+    /// How many stops above SDR white the photo covers, for HDR Limit and the Tone Curve.
+    var hdrStops = HDRTone.minimumStops {
+        didSet { if hdrStops != oldValue, isViewLoaded { updateSectionStates() } }
+    }
+    /// For a mask's sections: whether the photo is edited in HDR, which its Tone Curve follows.
+    var photoIsHDR = false {
+        didSet { if photoIsHDR != oldValue, isViewLoaded { updateSectionStates() } }
+    }
+    private var isHDR: Bool { scope == .mask ? photoIsHDR : adjustments.hdr.isEnabled }
     /// Where AI Denoise stands for the photo shown (RAW-316); nil hides the note.
     var denoiseStatus: DenoiseStore.Status? {
         didSet { if denoiseStatus != oldValue { refreshDenoiseNote?() } }
@@ -320,6 +337,7 @@ final class AdjustmentsPanelViewController: NSViewController {
         // First among the tone and color controls, as at the top of Lightroom's Basic panel.
         buildWhiteBalance()
         buildLight()
+        buildSDRRendition()
         buildPresence()
         buildColor()
         buildBlackAndWhite()
@@ -544,6 +562,108 @@ final class AdjustmentsPanelViewController: NSViewController {
                 to: section, title, name, keyPath: \.light, enabled: \.isEnabled, range: range,
                 get: { $0.light[keyPath: valuePath] }, set: { $0.light[keyPath: valuePath] = $1 }
             )
+        }
+        if scope == .photo { addHDRControls(to: section) }
+    }
+
+    /// A checkbox that isn't part of a section's sliders.
+    private func checkbox(_ title: String, identifier: String, toolTip: String, _ action: @escaping (Bool) -> Void) -> NSButton {
+        let target = ActionTarget { control in action((control as! NSButton).state == .on) }
+        actionTargets.append(target)
+        let button = NSButton(checkboxWithTitle: title, target: target, action: #selector(ActionTarget.fire(_:)))
+        button.controlSize = .small
+        button.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
+        button.toolTip = toolTip
+        button.setAccessibilityIdentifier(identifier)
+        return button
+    }
+
+    func toggleHDR() {
+        change(String(localized: "HDR"), isFinal: true) { $0.hdr.isEnabled.toggle() }
+        refresh()
+    }
+
+    /// HDR at the top of Light, and HDR Limit and Visualize HDR under its sliders while it's on (RAW-350).
+    private func addHDRControls(to section: AdjustmentSectionView) {
+        let title = String(localized: "HDR")
+        let toggle = checkbox(title, identifier: "hdrToggle",
+                              toolTip: String(localized: "Edit in high dynamic range, with highlights brighter than SDR white, by as many stops as the photo has data for (⇧H)")) { [weak self] _ in
+            self?.toggleHDR()
+        }
+        section.insertControl(toggle, at: 0)
+
+        let limit = SliderRow(title: String(localized: "HDR Limit"), range: 0...hdrStops, defaultValue: hdrStops,
+                              format: { String(format: "%.1f", $0) })
+        limit.slider.setAccessibilityIdentifier("slider.Light.HDR Limit")
+        limit.toolTip = String(localized: "The brightest the photo gets, in stops above SDR white")
+        limit.onChange = { [weak self] value, isFinal in
+            guard let self else { return }
+            // All the way up is no limit, however much the photo is brightened later.
+            let limit = (value * 10).rounded() / 10
+            change(title, isFinal: isFinal) { $0.hdr.limit = limit >= self.hdrStops ? nil : limit }
+        }
+        section.addControl(limit)
+        let visualize = checkbox(String(localized: "Visualize HDR"), identifier: "visualizeHDR",
+                                 toolTip: String(localized: "Show the parts of the photo brighter than SDR white, in a color for each stop")) { [weak self] on in
+            self?.visualizesHDR = on
+            self?.onHDRDisplayChange?()
+        }
+        section.addControl(visualize)
+
+        sectionStates.append { [weak self, weak toggle, weak limit, weak visualize] in
+            guard let self else { return }
+            let isOn = adjustments.hdr.isEnabled
+            toggle?.state = isOn ? .on : .off
+            limit?.isHidden = !isOn
+            limit?.setRange(0...hdrStops, defaultValue: hdrStops)
+            limit?.value = min(adjustments.hdr.limit ?? hdrStops, hdrStops)
+            visualize?.isHidden = !isOn
+            visualize?.state = visualizesHDR ? .on : .off
+            visualize?.isEnabled = isEditingEnabled && !previewsSDR
+        }
+    }
+
+    /// Lightroom's SDR Rendition Settings: how an HDR photo looks where there's no HDR. Shown while HDR is on.
+    private func buildSDRRendition() {
+        let title = String(localized: "SDR Rendition")
+        let section = addSection(
+            title, symbol: "sun.min", keyPath: \.hdr.sdr, enabled: \.isEnabled, defaultValue: .init(),
+            isApplied: { $0.hdr.isEnabled && $0.hdr.sdr.isActive }
+        )
+        let preview = checkbox(String(localized: "Preview for SDR Display"), identifier: "previewForSDR",
+                               toolTip: String(localized: "Show the photo as SDR displays, files and prints get it")) { [weak self] on in
+            self?.previewsSDR = on
+            if on { self?.comparesRenditions = false }
+            self?.updateSectionStates()
+            self?.onHDRDisplayChange?()
+        }
+        section.addControl(preview)
+        let compare = checkbox(String(localized: "Compare HDR and SDR"), identifier: "compareRenditions",
+                               toolTip: String(localized: "Show HDR and SDR in one view, either side of a line you can drag")) { [weak self] on in
+            self?.comparesRenditions = on
+            if on { self?.previewsSDR = false }
+            self?.updateSectionStates()
+            self?.onHDRDisplayChange?()
+        }
+        section.addControl(compare)
+        let sliders: [(String, WritableKeyPath<Adjustments.SDRRendition, Double>)] = [
+            (String(localized: "Brightness"), \.brightness),
+            (String(localized: "Contrast"), \.contrast),
+            (String(localized: "Clarity"), \.clarity),
+            (String(localized: "Highlights"), \.highlights),
+            (String(localized: "Shadows"), \.shadows),
+            (String(localized: "Whites"), \.whites),
+            (String(localized: "Highlight Saturation"), \.highlightSaturation),
+        ]
+        for (name, valuePath) in sliders {
+            addSlider(to: section, title, name, keyPath: \.hdr.sdr, enabled: \.isEnabled, range: -1...1,
+                      get: { $0.hdr.sdr[keyPath: valuePath] }, set: { $0.hdr.sdr[keyPath: valuePath] = $1 })
+        }
+        sectionStates.append { [weak self, weak section, weak preview, weak compare] in
+            guard let self else { return }
+            section?.isHidden = !adjustments.hdr.isEnabled
+            preview?.state = previewsSDR ? .on : .off
+            compare?.state = comparesRenditions ? .on : .off
         }
     }
 
@@ -1402,7 +1522,7 @@ final class AdjustmentsPanelViewController: NSViewController {
             let target = ActionTarget { [weak editor] control in
                 guard let editor, let field = control as? NSTextField, !field.stringValue.isEmpty,
                       editor.selectedPoint != nil else { return }
-                move(editor, Double(field.integerValue.clamped(to: 0...255)) / 255)
+                move(editor, Double(field.integerValue.clamped(to: 0...editor.maximumLevel)) / 255)
                 // Show where the point ended up (it stays between its neighbors), even while the field is focused.
                 if let levels = editor.selectedPoint.map(CurveEditorView.levels) {
                     field.stringValue = String(name == String(localized: "Input") ? levels.input : levels.output)
@@ -1433,8 +1553,11 @@ final class AdjustmentsPanelViewController: NSViewController {
 
         // Dots under the changed curves, the levels and the Point Curve menu, kept up to date with every edit
         // (not just refreshes).
-        sectionStates.append { [weak self, weak picker, weak presetPopUp, weak presetRow, weak levelsRow] in
+        sectionStates.append { [weak self, weak editor, weak splitBar, weak picker, weak presetPopUp, weak presetRow, weak levelsRow] in
             guard let self, let picker, let presetPopUp, let presetRow, let levelsRow else { return }
+            editor?.hdrStops = isHDR ? hdrStops : nil
+            splitBar?.isHDR = isHDR
+            levelsFormatter.maximum = NSNumber(value: editor?.maximumLevel ?? 255)
             let curves = adjustments.curves
             picker.edited = modes.map { $0.channel.map { !curves[$0].isIdentity } ?? !curves.parametric.isIdentity }
             presetPopUp.selectItem(withTitle: curves.pointCurveTitle)

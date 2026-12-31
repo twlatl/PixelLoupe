@@ -34,6 +34,24 @@ extension CatalogWindowController {
         }
     }
 
+    /// Edit ▸ Copy (⌘C) with photos selected in Library: Copy Settings…, asking which settings.
+    /// A text field being edited, or selected text, gets ⌘C before the window does.
+    @objc func copy(_ sender: Any?) {
+        guard canCopyOrPasteInLibrary else { return }
+        copySettingsChoosing(sender)
+    }
+
+    /// Edit ▸ Paste (⌘V) with photos selected in Library: Paste Settings.
+    @objc func paste(_ sender: Any?) {
+        guard canCopyOrPasteInLibrary else { return }
+        pasteSettings(sender)
+    }
+
+    /// Whether ⌘C and ⌘V mean the selected photos' settings.
+    private var canCopyOrPasteInLibrary: Bool {
+        state.mode == .library && !state.selectedPhotoIDs.isEmpty && window?.attachedSheet == nil
+    }
+
     /// The photo Sync Settings copies from: the one the menu was opened on, else the first selected.
     private func syncSource(_ sender: Any?) -> NSManagedObjectID? {
         if let id = (sender as? NSMenuItem)?.representedObject as? NSManagedObjectID, state.selectedPhotoIDs.contains(id) { return id }
@@ -137,6 +155,10 @@ extension CatalogWindowController {
     func validateDevelopSettingsItem(_ item: any NSValidatedUserInterfaceItem) -> Bool? {
         let selected = state.selectedPhotoIDs
         switch item.action {
+        case #selector(NSText.copy(_:)):
+            return canCopyOrPasteInLibrary
+        case #selector(NSText.paste(_:)):
+            return canCopyOrPasteInLibrary && SettingsClipboard.content != nil
         case #selector(copySettingsChoosing(_:)):
             return selected.count >= 1 && window?.attachedSheet == nil
         case #selector(syncDevelopSettings(_:)):

@@ -5,6 +5,8 @@ import AppKit
 final class ParametricSplitBar: NSView {
     var parametric = ParametricCurve() { didSet { needsDisplay = true; updateAccessibility() } }
     var onChange: ((ParametricCurve, Bool) -> Void)?
+    /// The graph above is an HDR photo's: the regions divide its SDR half.
+    var isHDR = false { didSet { if isHDR != oldValue { needsDisplay = true } } }
 
     /// The curve graph's inset, so the splits line up with its regions.
     private let inset: CGFloat = 6
@@ -32,7 +34,7 @@ final class ParametricSplitBar: NSView {
         setAccessibilityValue(parametric.splits.map { String(Int(($0 * 100).rounded())) }.joined(separator: ", "))
     }
 
-    private var trackRect: CGRect { CGRect(x: inset, y: bounds.maxY - barHeight, width: bounds.width - inset * 2, height: barHeight) }
+    private var trackRect: CGRect { CGRect(x: inset, y: bounds.maxY - barHeight, width: (bounds.width - inset * 2) / (isHDR ? 2 : 1), height: barHeight) }
 
     private func x(of split: Double) -> CGFloat { trackRect.minX + split * trackRect.width }
 

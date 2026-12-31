@@ -64,6 +64,48 @@ extension PhotoEditing {
         commit(String(localized: "Remove from Stack"))
     }
 
+    /// The photos Split Stack would move to a new stack, in stack order: with one photo selected, it and those
+    /// below it; with several, the ones selected. Empty unless they're part (not all) of one open stack.
+    func splittable(_ ids: [NSManagedObjectID]) -> [Photo] {
+        let selected = photos(ids)
+        guard let stack = selected.first?.stack, !stack.isCollapsed, selected.allSatisfy({ $0.stack === stack }) else { return [] }
+        let ordered = stack.orderedPhotos
+        let moving = selected.count == 1
+            ? Array(ordered.drop { $0 !== selected[0] })
+            : ordered.filter(selected.contains)
+        return moving.count < ordered.count ? moving : []
+    }
+
+    /// Splits the stack in two. A side left with one photo is no longer stacked.
+    func splitStack(_ ids: [NSManagedObjectID]) {
+        let moving = splittable(ids)
+        guard !moving.isEmpty else { return }
+        for photo in moving { PhotoStack.remove(photo, in: store.viewContext) }
+        if moving.count > 1 {
+            let stack = PhotoStack(context: store.viewContext)
+            stack.isCollapsed = false
+            for photo in moving { photo.stack = stack }
+            stack.renumber(moving)
+        }
+        commit(String(localized: "Split Stack"))
+    }
+
+    /// Whether the photo can move `offset` places (-1 is up) within its stack.
+    func canMoveInStack(_ id: NSManagedObjectID, by offset: Int) -> Bool {
+        guard let photo = photos([id]).first, let ordered = photo.stack?.orderedPhotos,
+              let index = ordered.firstIndex(of: photo) else { return false }
+        return ordered.indices.contains(index + offset)
+    }
+
+    func moveInStack(_ id: NSManagedObjectID, by offset: Int) {
+        guard canMoveInStack(id, by: offset), let photo = photos([id]).first, let stack = photo.stack else { return }
+        var ordered = stack.orderedPhotos
+        guard let index = ordered.firstIndex(of: photo) else { return }
+        ordered.swapAt(index, index + offset)
+        stack.renumber(ordered)
+        commit(offset < 0 ? String(localized: "Move Up in Stack") : String(localized: "Move Down in Stack"))
+    }
+
     private func dissolve(_ stack: PhotoStack) {
         for photo in stack.photos {
             photo.stack = nil

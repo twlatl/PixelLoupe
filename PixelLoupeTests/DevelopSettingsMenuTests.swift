@@ -53,6 +53,7 @@ struct DevelopSettingsMenuTests {
         a.masks = [.init(components: [.init(shape: .radial(.init(center: .init(x: 0.5, y: 0.5), radiusX: 0.2, radiusY: 0.2)))])]
         a.spots = [.init()]
         a.blemishRemoval.isEnabled = true
+        a.hdr.isEnabled = true
         a.redEyes = [.init()]
         return a
     }
@@ -207,16 +208,16 @@ struct DevelopSettingsMenuTests {
         try #require(controller.store.viewContext.existingObject(with: id) as? Photo)
     }
 
-    @Test("The grid's context menu has Develop Settings after Add to Collection, with Lightroom's items")
+    @Test("The grid's context menu has Develop Settings after Clear History Steps, with Lightroom's items")
     func contextMenu() throws {
         let (controller, order, directory) = try makeWindow()
         defer { controller.close(); _ = directory }
         controller.state.selectedPhotoIDs = [order[0]]
         let menu = controller.rootViewController.main.library.grid.contextMenu(clickedPhoto: order[0])
         let titles = menu.items.map(\.title)
-        let add = try #require(titles.firstIndex(of: "Add to Collection"))
-        #expect(titles[add + 1] == "Develop Settings")
-        let submenu = try #require(menu.items[add + 1].submenu)
+        let develop = try #require(titles.firstIndex(of: "Develop Settings"))
+        #expect(titles[develop - 2] == "Clear History Steps")
+        let submenu = try #require(menu.items[develop].submenu)
         #expect(submenu.items.filter { !$0.isSeparatorItem }.map(\.title) == [
             "Reset", "Copy Settings…", "Paste Settings", "Sync Settings…", "Delete All Empty Masks",
             "Auto White Balance", "Auto Settings", "Convert to Black & White",
@@ -272,6 +273,22 @@ struct DevelopSettingsMenuTests {
         #expect(dialog.purpose == .copy && dialog.selection == DevelopSetting.defaultSelection)
         // Not finished here: SettingsClipboard is shared by tests running in parallel, so the
         // copy itself is covered through `SettingsClipboard.applied` above.
+        dialog.onFinish?(nil)
+    }
+
+    @Test("⌘C and ⌘V copy and paste settings for the photos selected in Library")
+    func commandCopyAndPaste() throws {
+        let (controller, order, directory) = try makeWindow()
+        defer { controller.close(); _ = directory }
+        let copy = NSMenuItem(title: "Copy", action: #selector(NSText.copy(_:)), keyEquivalent: "c")
+        let paste = NSMenuItem(title: "Paste", action: #selector(NSText.paste(_:)), keyEquivalent: "v")
+        controller.state.selectedPhotoIDs = []
+        #expect(!controller.validateUserInterfaceItem(copy) && !controller.validateUserInterfaceItem(paste))
+        controller.state.selectedPhotoIDs = [order[0]]
+        #expect(controller.validateUserInterfaceItem(copy))
+        controller.copy(nil)
+        let dialog = try #require(controller.lastDevelopSettingsDialog)
+        #expect(dialog.purpose == .copy)
         dialog.onFinish?(nil)
     }
 

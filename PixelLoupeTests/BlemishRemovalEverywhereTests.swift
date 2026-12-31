@@ -48,7 +48,7 @@ struct BlemishRemovalEverywhereTests {
 
     @Test("New Preset starts with Blemish Removal unchecked, as Copy Settings and Sync do")
     func uncheckedByDefault() {
-        #expect(!PresetSection.blemishRemoval.isCheckedByDefault && PresetSection.allCases.filter { !$0.isCheckedByDefault } == [.blemishRemoval])
+        #expect(!PresetSection.blemishRemoval.isCheckedByDefault && PresetSection.allCases.filter { !$0.isCheckedByDefault } == [.hdr, .blemishRemoval])
         #expect(!DevelopSetting.defaultSelection.contains(.blemishRemoval))
         #expect(PresetSection.blemishRemoval.title == "Blemish Removal")
     }

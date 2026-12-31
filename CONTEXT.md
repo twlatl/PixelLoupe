@@ -72,3 +72,13 @@ tickets use. Where Lightroom has a name for something, PixelLoupe uses it.
   (`SuperResolutionModel`) and stacked on its original: a Linear DNG for a RAW photo, a JPEG for a JPEG, a 16-bit
   TIFF for a TIFF. The catalog records which photo it came from (`Photo.enhancedSourceID`), and a result can't be enhanced
   again. *Not* AI Denoise, which is an edit on the same photo (`docs/adr/0008-super-resolution-files.md`).
+
+## HDR
+
+- **HDR**: editing a photo with highlights above SDR white (RAW-350): the HDR checkbox in Light, `PhotoAdjustments.HDR`.
+  *Not* Photo Merge ▸ HDR, which merges bracketed exposures into one DNG.
+- **SDR white**: the brightest an SDR photo gets, 1.0 in linear light. HDR brightness is given in *stops* above it.
+- **HDR Limit**: the brightest a photo gets, in stops above SDR white; with none, as bright as it has data for.
+- **SDR Rendition**: an HDR photo tone mapped for SDR displays, files and prints, with its own sliders. It's what every
+  rendering is unless it asks for HDR (`docs/adr/0009-hdr-editing.md`).
+- **Headroom**: how many stops above SDR white a display shows, which changes with its brightness.
