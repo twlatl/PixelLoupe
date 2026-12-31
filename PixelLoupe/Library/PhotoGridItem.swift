@@ -430,7 +430,12 @@ final class PhotoGridCellView: NSView {
     /// The number in the cell's appearance: white or black at 15%.
     private func colorIndexNumber() {
         let dark = effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
-        indexLayer.fillColor = NSColor(white: dark ? 1 : 0, alpha: options.usesSmallIndex ? 0.55 : 0.15).cgColor
+        // The small number lies over the picture, so it carries its own contrast; the large one sits behind it.
+        indexLayer.fillColor = options.usesSmallIndex ? NSColor.white.cgColor : NSColor(white: dark ? 1 : 0, alpha: 0.15).cgColor
+        indexLayer.zPosition = options.usesSmallIndex ? 1 : 0
+        indexLayer.shadowOpacity = options.usesSmallIndex ? 0.9 : 0
+        indexLayer.shadowRadius = 1.5
+        indexLayer.shadowOffset = .zero
     }
 
     override func viewDidChangeBackingProperties() {

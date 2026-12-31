@@ -54,7 +54,7 @@ nonisolated struct GridViewOptions: Codable, Equatable, Sendable {
     // Set only by the filmstrip (``FilmstripViewOptions``).
     var showsStars = true
     var showsStackCounts = true
-    /// The index number as small digits above the picture rather than large ones behind it.
+    /// The index number as small digits in the corner, over the picture, rather than large ones behind it.
     var usesSmallIndex = false
     /// Whether clicking the stars, flag and rotate buttons does anything, and clicking a badge.
     var clicksMarks = true
@@ -121,7 +121,7 @@ nonisolated struct GridViewOptions: Codable, Equatable, Sendable {
     /// number sits behind the picture.)
     var headerHeight: CGFloat {
         guard showsExtras else { return 0 }
-        return style == .compact ? (showsTopLabel ? 18 : usesSmallIndex && showsIndexNumber ? 14 : 0) : (showsHeaderLabels ? 42 : 0)
+        return style == .compact ? (showsTopLabel ? 18 : 0) : (showsHeaderLabels ? 42 : 0)
     }
     /// The line below the picture for the bottom label.
     var bottomLabelHeight: CGFloat { showsExtras && style == .compact && showsBottomLabel ? 14 : 0 }
