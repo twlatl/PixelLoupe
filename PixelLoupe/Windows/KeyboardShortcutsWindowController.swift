@@ -76,6 +76,7 @@ enum ShortcutGuide {
             ShortcutEntry("⌘G / ⇧⌘G", String(localized: "Group into a stack / unstack")),
             ShortcutEntry("S / ⇧S", String(localized: "Collapse or expand the stack / move the photo to the top of its stack")),
             ShortcutEntry("⌘'", String(localized: "Create Virtual Copy")),
+            ShortcutEntry("⌘C / ⌘V", String(localized: "In Library, Copy Settings… (choose which) / Paste Settings")),
             ShortcutEntry("⇧⌘C / ⇧⌘V", String(localized: "Copy Settings / Paste Settings")),
             ShortcutEntry("⇧⌘R", String(localized: "Revert to Original")),
             ShortcutEntry("⌘N", String(localized: "New Collection")),
