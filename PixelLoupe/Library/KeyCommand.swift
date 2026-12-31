@@ -40,6 +40,7 @@ enum KeyCommand: Equatable {
     case referenceView          // ⇧R (Develop's Reference View)
     case toggleSidebars         // Tab
     case addToTargetCollection  // B
+    case addToTargetCollectionAndNext // ⇧B
     case cycleInfoOverlay       // I (the loupe's info overlay)
     case removePhoto            // Delete (Photo ▸ Remove Photo)
     case secondaryView(SecondaryView) // ⇧G grid, ⇧E loupe, ⇧C compare, ⇧N survey (Window ▸ Secondary Display)
@@ -49,13 +50,14 @@ enum KeyCommand: Equatable {
             .intersection(.deviceIndependentFlagsMask)
             .subtracting([.numericPad, .function, .capsLock])
         // The few shifted commands: Move to Top of Stack, Lightroom's Masking (⇧W), Spot Removal (⇧Q), HDR (⇧H), Radial Gradient (⇧M),
-        // brush feather (⇧[ ⇧]), Reference View (⇧R), Before/After Split Screen (⇧Y), the crop guide's orientation (⇧O), and the secondary window's views (⇧G, ⇧E,
+        // brush feather (⇧[ ⇧]), Reference View (⇧R), Add to Target Collection and Next (⇧B), Before/After Split Screen (⇧Y), the crop guide's orientation (⇧O), and the secondary window's views (⇧G, ⇧E,
         // ⇧C, ⇧N).
         if modifiers == .shift {
             switch event.charactersIgnoringModifiers?.lowercased() {
             case "{", "[": self = .brushFeather(-1)
             case "}", "]": self = .brushFeather(1)
             case "s": self = .moveToTopOfStack
+            case "b": self = .addToTargetCollectionAndNext
             case "w": self = .maskingTool
             case "r": self = .referenceView
             case "q": self = .spotRemovalTool

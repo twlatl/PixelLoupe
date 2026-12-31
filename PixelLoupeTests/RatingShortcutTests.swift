@@ -37,10 +37,10 @@ struct RatingShortcutTests {
         controller.state.selectedPhotoIDs = [photo.objectID]
         let grid = controller.rootViewController.main.library.grid
         let menu = grid.contextMenu()
-        let rating = try #require(menu.items.first { $0.title == "Rating" }?.submenu)
+        let rating = try #require(menu.items.first { $0.title == "Set Rating" }?.submenu)
         #expect(rating.items.filter { !$0.isSeparatorItem }.map(\.keyEquivalent) == ["0", "1", "2", "3", "4", "5", "[", "]"])
         #expect(rating.items.first { $0.title == "★★" }?.state == .on)
-        let flags = menu.items.filter { $0.action == #selector(GridViewController.setFlagFromMenu(_:)) }
+        let flags = (menu.item(withTitle: "Set Flag")?.submenu?.items ?? []).filter { $0.action == #selector(GridViewController.setFlagFromMenu(_:)) }
         #expect(flags.map(\.title) == ["Flagged", "Unflagged", "Rejected"] && flags.map(\.keyEquivalent) == ["p", "u", "x"])
 
         // Increase Rating from the right-click menu.

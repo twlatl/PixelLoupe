@@ -216,6 +216,7 @@ Developer ID, as notarization requires. The disk image is APFS with LZFSE compre
 | `⇧⌘E` | Export… |
 | `⌥⇧⌘E` | Export with Previous |
 | `B` | Add the selected photos to the target collection (or remove them if they're all in it) |
+| `⇧B` | Add the selected photos to the target collection and go to the next photo |
 | `C` | Compare the two selected photos (or the selected photo and the next); `C` or `Esc` to leave |
 | `N` | Survey: every selected photo side by side; `N` or `Esc` to leave |
 | `⌘Return` | Impromptu Slideshow of the selected photos (or every photo in the grid) on this display; `Esc` or `⌘Return` stops, `Space` pauses, `←` / `→` step |
@@ -656,12 +657,24 @@ menu:
 - **Show in Finder** and **Get Info** (which asks the Finder to open its Get Info window; macOS asks once whether
   PixelLoupe may control the Finder).
 
+## Photo context menu
+
+Right-click a photo in the grid or filmstrip to open it in Loupe, Compare or Reference View, set it as the Reference
+photo, lock it to the second window, go to its folder or one of its collections, flag, rate and label it, clear old
+history steps, work with stacks (**Stacking**, also under the Photo menu), and copy, paste or re-read its metadata. **Render to DNG** bakes the photo's edits into a new Linear DNG
+beside it (`IMG_0001-Render.dng`). **Email Photo** attaches JPEGs, 2,048 pixels on the long edge, to a new message.
+
+In the filmstrip, Set as Reference Photo and Lock to Second Window come first, and **View Options** at the bottom chooses
+what its thumbnails show: badges (and whether clicking one opens what it stands for), ratings and picks, stack counts,
+image info tooltips (file name, exposure, ISO and lens), index numbers, and whether the Navigator shows the photo under the pointer.
+
 ## Collections
 
 The Collections section of the left sidebar (below the folders) holds, as in Lightroom:
 
 - **Collections:** photos you add by hand. Drag photos from the grid or filmstrip onto one, use right-click ▸ Add to
-  Collection, or make it the **target collection** and press `B` (the target is marked with `+`).
+  Collection, or make it the **target collection** and press `B` (the target is marked with `+`); `⇧B` adds and moves to the next photo. With no target,
+  `B` makes a collection called Quick Collection and uses it.
 - **Smart collections:** photos matching rules, kept up to date. Rules cover rating, pick flag, keywords, camera, lens,
   capture/import/edit date (including "is in the last N days/weeks/months/years"), file name, file type, folder and
   whether the photo has adjustments, matched all or any.

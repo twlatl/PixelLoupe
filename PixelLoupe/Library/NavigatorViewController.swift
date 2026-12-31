@@ -78,7 +78,7 @@ final class NavigatorViewController: NSViewController {
             case .zoom, .presentation, .mode: update()
             case .zoomVisibleRect: updateRectangle()
             case .navigatorPreview: showPreview()
-            case .selection: showSelectedPhoto()
+            case .selection, .navigatorHover: showSelectedPhoto()
             default: break
             }
         }
@@ -129,7 +129,7 @@ final class NavigatorViewController: NSViewController {
     }
 
     private func showSelectedPhoto() {
-        let photo = state.selectedPhotoIDs.first.flatMap { try? store.viewContext.existingObject(with: $0) as? Photo }
+        let photo = (state.navigatorHoverPhotoID ?? state.selectedPhotoIDs.first).flatMap { try? store.viewContext.existingObject(with: $0) as? Photo }
         guard let photo, !photo.isDeleted else {
             shownPhotoID = nil
             preview.image = nil

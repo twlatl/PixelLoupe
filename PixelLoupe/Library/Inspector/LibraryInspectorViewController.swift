@@ -734,7 +734,7 @@ final class LibraryInspectorViewController: NSViewController {
     }
 
     /// Auto Stack…: the sheet, then the stacks it makes as one undoable step.
-    func showAutoStack() {
+    func showAutoStack(method: AutoStacking.Method? = nil) {
         let (photos, isSelection) = autoStackPhotos()
         guard photos.count >= 2 else {
             let alert = NSAlert()
@@ -744,6 +744,7 @@ final class LibraryInspectorViewController: NSViewController {
             return
         }
         let model = AutoStackModel(photoIDs: photos.map(\.objectID), dates: photos.map(\.captureDate), isSelection: isSelection)
+        if let method { model.method = method }
         let urls = photos.map { store.thumbnails.url(for: $0.id) }
         let sheet = NSHostingController(rootView: AutoStackView(model: model))
         model.onNeedsDistances = { [weak self, weak model] in
