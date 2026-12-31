@@ -1,127 +1,106 @@
 import CoreData
 import Foundation
 
-/// What a Library AI prompt resolves to: a set of photos to select.
-///
-/// The prompt is answered in two stages. Prompts about the metadata a photo carries (its lens,
-/// camera, exposure, rating, date) are matched locally, deterministically, by `metadataPredicate`.
-/// Anything else — what's in the picture — goes to the provider with the photos' thumbnails,
-/// which answers with the IDs that match.
-nonisolated struct AILibrarySearch: Sendable {
-    /// The user-facing examples, shown under the Library AI panel's field.
-    static let examples = [
-        String(localized: "Select all photos shot with the Fuji XF 35 1.4 lens"),
-        String(localized: "Select photos where a person is wearing a red shirt"),
-        String(localized: "Select photos of airplanes"),
+/// What a Library AI prompt asks for, as the provider reads it: metadata the catalog can match
+/// itself, and a description of the picture that only looking at it can answer (RAW-340).
+nonisolated struct AILibraryQuery: Decodable, Equatable, Sendable {
+    var lens: String?
+    var camera: String?
+    var isoMin: Double?
+    var isoMax: Double?
+    var apertureMin: Double?
+    var apertureMax: Double?
+    var focalLengthMin: Double?
+    var focalLengthMax: Double?
+    var ratingMin: Int?
+    var ratingMax: Int?
+    /// "picked", "rejected" or "unflagged".
+    var flag: String?
+    /// "red", "yellow", "green", "blue", "purple" or "none".
+    var colorLabel: String?
+    /// First and last capture days, "yyyy-MM-dd".
+    var dateFrom: String?
+    var dateTo: String?
+    /// What must be seen in the picture, or `nil` when the metadata says it all.
+    var visual: String?
+
+    static let systemPrompt = """
+        You turn a request to select photos in a photo library into a filter. Answer with JSON only, \
+        holding just the fields the request needs: lens (the lens's name as the user wrote it), camera \
+        (make and/or model), isoMin, isoMax, apertureMin, apertureMax (f-numbers), focalLengthMin, \
+        focalLengthMax (mm), ratingMin, ratingMax (0 to 5 stars), flag ("picked", "rejected" or \
+        "unflagged"), colorLabel ("red", "yellow", "green", "blue", "purple" or "none"), dateFrom, \
+        dateTo (capture dates as yyyy-MM-dd, both inclusive), visual (a short description of what must \
+        be seen in the picture, only for what the other fields can't express). An exact value sets both \
+        the minimum and the maximum.
+        """
+
+    /// The metadata part as Core Data predicates, all of which a photo must satisfy.
+    var predicates: [NSPredicate] {
+        var result: [NSPredicate] = []
+        // Every word of a lens or camera has to appear, so "XF 35 1.4" matches "XF35mmF1.4 R".
+        for token in Self.tokens(lens) {
+            // Makers often leave their name off the lens ("XF35mmF1.4 R"), so a brand also
+            // matches the camera's make.
+            let fields = Self.brands.contains(token) ? ["lensModel", "cameraMake"] : ["lensModel"]
+            result.append(Self.any(of: Self.lensTokenForms(token), in: fields))
+        }
+        for token in Self.tokens(camera) {
+            result.append(Self.any(of: Self.lensTokenForms(token), in: ["cameraMake", "cameraModel"]))
+        }
+        // A little slack on the measured values: f/1.4 is stored as 1.4 or 1.414.
+        func range(_ key: String, _ low: Double?, _ high: Double?, slack: Double = 0) {
+            if let low { result.append(NSPredicate(format: "%K >= %lf", key, low - slack)) }
+            if let high { result.append(NSPredicate(format: "%K <= %lf", key, high + slack)) }
+        }
+        range("iso", isoMin, isoMax)
+        range("aperture", apertureMin, apertureMax, slack: 0.05)
+        range("focalLength", focalLengthMin, focalLengthMax, slack: 0.5)
+        range("rating", ratingMin.map(Double.init), ratingMax.map(Double.init))
+        // A photo with no aperture or ISO recorded stores 0, which is not "f/2 or wider".
+        if apertureMin == nil, apertureMax != nil { result.append(NSPredicate(format: "aperture > 0")) }
+        if isoMin == nil, isoMax != nil { result.append(NSPredicate(format: "iso > 0")) }
+        switch flag {
+        case "picked": result.append(NSPredicate(format: "flag == %d", Int(PhotoFlag.picked.rawValue)))
+        case "rejected": result.append(NSPredicate(format: "flag == %d", Int(PhotoFlag.rejected.rawValue)))
+        case "unflagged": result.append(NSPredicate(format: "flag == %d", Int(PhotoFlag.unflagged.rawValue)))
+        default: break
+        }
+        if let name = colorLabel?.capitalized, let label = ColorLabel.allCases.first(where: { $0.storedName == name }) {
+            result.append(NSPredicate(format: "colorLabel == %d", Int(label.rawValue)))
+        }
+        if let start = Self.day(dateFrom) {
+            result.append(NSPredicate(format: "captureDate >= %@", start as NSDate))
+        }
+        if let last = Self.day(dateTo), let end = Calendar.current.date(byAdding: .day, value: 1, to: last) {
+            result.append(NSPredicate(format: "captureDate < %@", end as NSDate))
+        }
+        return result
+    }
+
+    private static func any(of forms: [String], in fields: [String]) -> NSPredicate {
+        NSCompoundPredicate(orPredicateWithSubpredicates: fields.flatMap { field in
+            forms.map { NSPredicate(format: "%K CONTAINS[cd] %@", field, $0) }
+        })
+    }
+
+    private static func tokens(_ text: String?) -> [String] { text.map(lensTokens(in:)) ?? [] }
+
+    private static func day(_ text: String?) -> Date? {
+        let parts = text?.split(separator: "-").compactMap { Int($0) } ?? []
+        guard parts.count == 3 else { return nil }
+        return Calendar.current.date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2]))
+    }
+
+    private static let brands: Set<String> = [
+        "fuji", "fujifilm", "canon", "nikon", "sony", "pentax", "olympus", "leica", "panasonic", "apple", "hasselblad",
     ]
-
-    /// Whether `prompt` can be answered from the catalog's metadata alone.
-    static func isMetadataPrompt(_ prompt: String) -> Bool { metadataPredicate(for: prompt) != nil }
-
-    /// A Core Data predicate for a metadata prompt, or `nil` when the prompt needs the picture
-    /// itself. Lens, camera, ISO, aperture, focal length, rating, color label, flag and date
-    /// ranges are understood; a brand or model name quoted in the prompt is matched against the
-    /// photo's lens and camera fields.
-    static func metadataPredicate(for prompt: String) -> NSPredicate? {
-        let text = prompt.lowercased()
-        var predicates: [NSPredicate] = []
-        var matchedSomething = false
-
-        // Lens: "the Fuji XF 35 1.4 lens", "shot with a 35mm", "RF24-70". Every meaningful
-        // word has to appear, so "XF 35 1.4" matches "FUJINON XF35mmF1.4 R" even though the
-        // spellings differ.
-        if let lens = lensDescription(in: prompt) {
-            matchedSomething = true
-            for token in lensTokens(in: lens) {
-                let forms = lensTokenForms(token)
-                if forms.count == 1 {
-                    predicates.append(NSPredicate(format: "lensModel CONTAINS[cd] %@", forms[0]))
-                } else {
-                    predicates.append(NSCompoundPredicate(orPredicateWithSubpredicates:
-                        forms.map { NSPredicate(format: "lensModel CONTAINS[cd] %@", $0) }))
-                }
-            }
-        }
-        // Camera make or model: every word has to appear in the make or the model, so
-        // "Canon R5" matches "Canon" + "Canon EOS R5" even though the two words are never
-        // adjacent in the model string (matching the joined phrase as one substring missed it).
-        if let camera = cameraDescription(in: prompt) {
-            matchedSomething = true
-            for word in camera.split(separator: " ") {
-                predicates.append(NSPredicate(format: "cameraMake CONTAINS[cd] %@ OR cameraModel CONTAINS[cd] %@", String(word), String(word)))
-            }
-        }
-        // ISO, aperture and focal length.
-        if let iso = number(after: ["iso", "iso "], in: text) {
-            matchedSomething = true
-            predicates.append(NSPredicate(format: "iso == %ld", Int(iso)))
-        }
-        if let aperture = number(after: ["f/", "ƒ/", "aperture f"], in: text) {
-            matchedSomething = true
-            predicates.append(NSPredicate(format: "aperture == %lf", aperture))
-        }
-        if let focal = number(after: ["focal length", "mm"], in: text) {
-            matchedSomething = true
-            predicates.append(NSPredicate(format: "focalLength == %lf", focal))
-        }
-        // Rating, flag and color label.
-        if let rating = number(after: ["rated", "rating of", "rating "], in: text) {
-            matchedSomething = true
-            predicates.append(NSPredicate(format: "rating == %ld", Int(rating)))
-        }
-        if text.contains("flagged") || text.contains("picked") {
-            matchedSomething = true
-            predicates.append(NSPredicate(format: "flag != 0"))
-        }
-        if text.contains("rejected") {
-            matchedSomething = true
-            predicates.append(NSPredicate(format: "flag == %ld", Int16(PhotoFlag.rejected.rawValue)))
-        }
-        // A color label only when the prompt is about labelling, so "a person wearing a red
-        // shirt" stays a picture question.
-        if ["label", "labelled", "labeled", "colour", "color"].contains(where: text.contains) {
-            for label in ColorLabel.allCases where label != .none {
-                if text.contains(label.title.lowercased()) || text.contains(label.storedName.lowercased()) {
-                    matchedSomething = true
-                    predicates.append(NSPredicate(format: "colorLabel == %ld", Int16(label.rawValue)))
-                }
-            }
-        }
-        // Date ranges, by year.
-        if let year = number(after: ["in ", "from ", "during "], in: text, wholeNumbersOnly: true), year >= 1900, year <= 2100 {
-            matchedSomething = true
-            let start = Calendar.current.date(from: DateComponents(year: Int(year)))!
-            let end = Calendar.current.date(byAdding: .year, value: 1, to: start)!
-            predicates.append(NSPredicate(format: "captureDate >= %@ AND captureDate < %@", start as NSDate, end as NSDate))
-        }
-        guard matchedSomething, !predicates.isEmpty else { return nil }
-        return NSCompoundPredicate(andPredicateWithSubpredicates: predicates)
-    }
-
-    /// The lens a prompt names, as written: a quoted string, or the words between "with" and
-    /// "lens" / "shot". Returns `nil` when the prompt only says "lens" in passing.
-    static func lensDescription(in prompt: String) -> String? {
-        if let quoted = prompt.components(separatedBy: "\"").dropFirst().first, !quoted.isEmpty {
-            return quoted
-        }
-        let lower = prompt.lowercased()
-        guard lower.contains("lens") else { return nil }
-        // "shot with the Fuji XF 35 1.4 lens": take what sits between "with" and "lens".
-        if let withRange = lower.range(of: "with"), let lensRange = lower.range(of: "lens", range: withRange.upperBound..<lower.endIndex) {
-            var description = prompt[withRange.upperBound..<lensRange.lowerBound].trimmingCharacters(in: .whitespaces)
-            for article in ["the ", "a ", "an "] where description.lowercased().hasPrefix(article) {
-                description = String(description.dropFirst(article.count))
-            }
-            if !description.isEmpty { return description }
-        }
-        return nil
-    }
 
     /// The lens's distinguishing words: "the Fuji XF 35 1.4 lens" becomes ["fuji", "xf", "35",
     /// "1.4"]. A number glued to a unit ("35mm", "f1.4") is split, so the bare number is still a
     /// token. Brand words alone ("fuji") stay: they're what separates one maker's 35 from another.
     static func lensTokens(in lens: String) -> [String] {
-        let stopWords: Set<String> = ["the", "a", "an", "lens", "shot", "with", "focal", "mm"]
+        let stopWords: Set<String> = ["the", "lens", "shot", "with", "focal", "mm"]
         let cleaned = lens.lowercased()
             .replacingOccurrences(of: #"\d+(?:\.\d+)?\s*(?:mm|f|ƒ)"#, with: "$0 ", options: .regularExpression)
             .replacingOccurrences(of: #"\s+"#, with: " ")
@@ -134,147 +113,138 @@ nonisolated struct AILibrarySearch: Sendable {
     /// "FUJINON" on lenses, so all three count.
     static func lensTokenForms(_ token: String) -> [String] {
         switch token {
-        case "fuji": ["fuji", "fujifilm", "fujinon"]
-        case "canon": ["canon"]
-        case "nikon": ["nikon"]
-        case "sony": ["sony"]
-        case "pentax": ["pentax"]
-        case "olympus": ["olympus"]
-        case "leica": ["leica"]
+        case "fuji", "fujifilm": ["fuji", "fujifilm", "fujinon"]
         default: [token]
         }
     }
 
-    /// A camera make or model a prompt names, e.g. "Canon R5", "shot on a Fujifilm X100V".
-    static func cameraDescription(in prompt: String) -> String? {
-        let lower = prompt.lowercased()
-        for marker in ["shot on ", "taken with ", "taken on ", "on a ", "with a "] {
-            guard let range = lower.range(of: marker) else { continue }
-            let rest = prompt[range.upperBound...]
-            // Take the words up to "lens", "photo", "shot" or a comma.
-            let words = rest.split(whereSeparator: { $0.isWhitespace || $0 == "," }).prefix(3)
-            let candidate = words.joined(separator: " ").trimmingCharacters(in: .whitespaces)
-            guard candidate.count >= 3, !["the", "a", "an"].contains(candidate.lowercased()) else { continue }
-            // A candidate that leads with a known camera make is a camera; anything else after
-            // "with a"/"on a" ("a red shirt", "a 35mm lens") is picture content, not a camera.
-            let first = candidate.lowercased().split(separator: " ").first.map(String.init) ?? ""
-            if ["shot on", "taken with", "taken on"].contains(marker) || knownCameraMakes.contains(first) {
-                return candidate
-            }
-        }
-        return nil
-    }
-
-    /// Camera makes a prompt can name by their first word.
-    private static let knownCameraMakes: Set<String> = [
-        "canon", "nikon", "sony", "fujifilm", "fuji", "olympus", "om", "pentax", "leica",
-        "panasonic", "kodak", "hasselblad", "mamiya", "rollei", "gopro", "apple", "samsung",
-    ]
-
-    /// The first number after one of `markers`, if the text has one there.
-    static func number(after markers: [String], in text: String, wholeNumbersOnly: Bool = false) -> Double? {
-        for marker in markers {
-            var searchFrom = text.startIndex
-            while let range = text.range(of: marker, range: searchFrom..<text.endIndex) {
-                var rest = text[range.upperBound...].drop(while: { $0.isWhitespace || $0 == "ƒ" || $0 == "f" })
-                var digits = ""
-                while let first = rest.first, first.isNumber || first == "." {
-                    digits.append(first)
-                    rest = rest.dropFirst()
-                }
-                if let value = Double(digits), (!wholeNumbersOnly || value.truncatingRemainder(dividingBy: 1) == 0) {
-                    return value
-                }
-                searchFrom = range.upperBound
-            }
-        }
-        return nil
-    }
-
-    /// The answer a provider gives for a visual prompt: the UUIDs of the matching photos.
-    nonisolated struct VisualMatch: Decodable, Equatable, Sendable {
-        var matches: [String]
-
-        static func parse(_ text: String) -> VisualMatch? {
-            var trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-            if trimmed.hasPrefix("```") {
-                trimmed = trimmed.components(separatedBy: .newlines).dropFirst().joined(separator: "\n")
-                    .trimmingCharacters(in: .whitespacesAndNewlines)
-                if trimmed.hasSuffix("```") { trimmed = String(trimmed.dropLast(3)) }
-            }
-            guard let data = trimmed.data(using: .utf8) else { return nil }
-            return try? JSONDecoder().decode(VisualMatch.self, from: data)
-        }
-    }
-
-    /// The system instruction for a visual prompt.
-    static let visualSystemPrompt = """
-        You are selecting photos from a library. The user describes what they want. The message \
-        lists photos by ID, one per line, with the words shown in the photo's title, caption or \
-        keywords (nothing else). Answer with JSON only: {"matches": ["<id>", ...]} listing the \
-        IDs that fit the description. Use only IDs from the list. If nothing fits, answer \
-        {"matches": []}.
-        """
 }
 
-/// Resolves a Library prompt to the photos to select, in `state`'s scope.
+/// Resolves a Library prompt to the photos to select, among the ones the grid is showing.
+///
+/// The provider reads the prompt into an ``AILibraryQuery``. The catalog answers its metadata part;
+/// for a description of the picture, the provider is then shown small copies of the photos that are
+/// left, a batch at a time.
 @MainActor
-final class AILibrarySearcher {
-    private let store: CatalogStore
-    private let client: any AIChatting
-    private let connections: AIConnections
+struct AILibrarySearcher {
+    /// The most photos one prompt shows a provider, which is what it's billed for.
+    static let visualLimit = 1_000
+    nonisolated static let batchSize = 20
+    private static let batchesAtOnce = 4
+    /// Long edge of the copies the provider sees.
+    private nonisolated static let imageSize = 512
 
-    init(store: CatalogStore, client: any AIChatting = AIClient.live(), connections: AIConnections = .shared) {
-        self.store = store
-        self.client = client
-        self.connections = connections
+    nonisolated static let visualSystemPrompt = """
+        You are picking photos from a photo library. You get a description and a numbered set of \
+        photos. Answer with JSON only: {"matches": [2, 5]} listing the numbers of the photos that fit \
+        the description, judging by what is in each picture and its caption if it has one. If none \
+        fit, answer {"matches": []}.
+        """
+
+    let store: CatalogStore
+    var client: any AIChatting = AIClient()
+
+    struct Result: Equatable {
+        var matches: [NSManagedObjectID]
+        /// How many photos were left out because of `visualLimit`.
+        var skipped = 0
     }
 
-    /// The photo IDs matching `prompt`, or throws. Metadata prompts are answered from the
-    /// catalog; visual ones ask the active provider, with the photos' titles, captions and
-    /// keywords as the only description (the app never sends photo pixels to a provider).
-    func search(_ prompt: String) async throws -> [NSManagedObjectID] {
-        let trimmed = prompt.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return [] }
-        if let predicate = AILibrarySearch.metadataPredicate(for: trimmed) {
-            return try metadataMatches(predicate)
+    private struct Candidate: Sendable {
+        var id: NSManagedObjectID
+        var thumbnail: URL
+        var words: String
+    }
+
+    /// The photos of `scope` that match `prompt`, in `scope`'s order. `progress` reports how far
+    /// looking at the pictures has got.
+    func search(
+        _ prompt: String, in scope: [NSManagedObjectID], provider: AIProvider,
+        progress: (_ done: Int, _ total: Int) -> Void = { _, _ in }
+    ) async throws -> Result {
+        guard !scope.isEmpty else { return Result(matches: []) }
+        let today = Date().formatted(.iso8601.year().month().day())
+        let answer = try await client.chat([
+            AIChatMessage(.system, AILibraryQuery.systemPrompt),
+            AIChatMessage(.user, "Today is \(today).\nRequest: \(prompt)"),
+        ], provider: provider)
+        guard let query = AIAnswer.decode(AILibraryQuery.self, from: answer) else { throw AIError.unexpectedResponse(provider) }
+        let visual = query.visual?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let predicates = query.predicates
+        guard !predicates.isEmpty || !visual.isEmpty else { return Result(matches: []) }
+
+        var ids = scope
+        if !predicates.isEmpty {
+            let request = NSFetchRequest<NSManagedObjectID>(entityName: "Photo")
+            request.resultType = .managedObjectIDResultType
+            request.predicate = NSCompoundPredicate(andPredicateWithSubpredicates: predicates + [NSPredicate(format: "SELF IN %@", scope)])
+            let found = Set(try store.viewContext.fetch(request))
+            ids = scope.filter(found.contains)
         }
-        guard let provider = connections.activeProvider else {
-            throw AIError.notConnected(.claude)
+        guard !visual.isEmpty, !ids.isEmpty else { return Result(matches: ids) }
+
+        let looked = Array(ids.prefix(Self.visualLimit))
+        let candidates = try candidates(looked)
+        let batches = stride(from: 0, to: candidates.count, by: Self.batchSize).map {
+            Array(candidates[$0..<min($0 + Self.batchSize, candidates.count)])
         }
-        return try await visualMatches(trimmed, provider: provider)
+        progress(0, candidates.count)
+        var matches: Set<NSManagedObjectID> = []
+        var done = 0
+        try await withThrowingTaskGroup(of: (found: [NSManagedObjectID], count: Int).self) { group in
+            var waiting = batches.makeIterator()
+            let client = client
+            func startNext() {
+                guard let batch = waiting.next() else { return }
+                group.addTask { try await Self.look(at: batch, for: visual, client: client, provider: provider) }
+            }
+            for _ in 0..<Self.batchesAtOnce { startNext() }
+            while let batch = try await group.next() {
+                matches.formUnion(batch.found)
+                done += batch.count
+                progress(done, candidates.count)
+                startNext()
+            }
+        }
+        return Result(matches: looked.filter(matches.contains), skipped: ids.count - looked.count)
     }
 
-    private func metadataMatches(_ predicate: NSPredicate) throws -> [NSManagedObjectID] {
+    private func candidates(_ ids: [NSManagedObjectID]) throws -> [Candidate] {
         let request = Photo.fetchRequest()
-        request.predicate = NSCompoundPredicate(andPredicateWithSubpredicates: [predicate, NSPredicate(format: "isHiddenInStack == NO")])
-        request.sortDescriptors = [NSSortDescriptor(keyPath: \Photo.captureDate, ascending: true)]
-        return try store.viewContext.fetch(request).map(\.objectID)
-    }
-
-    private func visualMatches(_ prompt: String, provider: AIProvider) async throws -> [NSManagedObjectID] {
-        let request = Photo.fetchRequest()
-        request.predicate = NSPredicate(format: "isHiddenInStack == NO")
-        request.sortDescriptors = [NSSortDescriptor(keyPath: \Photo.captureDate, ascending: true)]
-        // Fetch whole photos (at most 500) and prefetch their tags in one extra query, so
-        // the listing can carry each photo's keywords. `propertiesToFetch` can't be used
-        // here: `tagNames` is a computed property, and a to-many relationship (`tags`) is
-        // not a valid property to fetch — both raise NSInvalidArgumentException.
+        request.predicate = NSPredicate(format: "SELF IN %@", ids)
         request.relationshipKeyPathsForPrefetching = ["tags"]
-        request.fetchLimit = 500
-        let photos = try store.viewContext.fetch(request)
-        guard !photos.isEmpty else { return [] }
-        let listing = photos.map { photo in
+        let photos = Dictionary(try store.viewContext.fetch(request).map { ($0.objectID, $0) }) { first, _ in first }
+        // The fetch comes back in no particular order; batches follow the grid's.
+        return ids.compactMap { photos[$0] }.map { photo in
             let words = [photo.titleText, photo.captionText, photo.tags.map(\.name).sorted().joined(separator: ", ")]
                 .compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " — ")
-            return "\(photo.id.uuidString): \(words.isEmpty ? "(no description)" : words)"
-        }.joined(separator: "\n")
-        let answer = try await client.chat([
-            AIChatMessage(.system, AILibrarySearch.visualSystemPrompt),
-            AIChatMessage(.user, "\(prompt)\n\nPhotos:\n\(listing)"),
-        ], provider: provider)
-        guard let match = AILibrarySearch.VisualMatch.parse(answer) else { throw AIError.unexpectedResponse(provider) }
-        let byUUID = Dictionary(uniqueKeysWithValues: photos.map { ($0.id.uuidString, $0.objectID) })
-        return match.matches.compactMap { byUUID[$0] }
+            return Candidate(id: photo.objectID, thumbnail: store.thumbnails.url(for: photo.id), words: words)
+        }
+    }
+
+    /// Shows the provider one batch.
+    @concurrent
+    nonisolated private static func look(
+        at batch: [Candidate], for description: String, client: any AIChatting, provider: AIProvider
+    ) async throws -> (found: [NSManagedObjectID], count: Int) {
+        var parts: [AIChatMessage.Part] = [.text("Description: \(description)")]
+        var shown: [Int: NSManagedObjectID] = [:]
+        for candidate in batch {
+            guard let jpeg = AIThumbnail.jpeg(of: candidate.thumbnail, maxPixelSize: imageSize) else { continue }
+            let number = shown.count + 1
+            shown[number] = candidate.id
+            parts.append(.text(candidate.words.isEmpty ? "Photo \(number):" : "Photo \(number) (\(candidate.words)):"))
+            parts.append(.jpeg(jpeg))
+        }
+        guard !shown.isEmpty else { return ([], batch.count) }
+        let answer = try await client.chat(
+            [AIChatMessage(.system, visualSystemPrompt), AIChatMessage(.user, parts)], provider: provider
+        )
+        guard let match = AIAnswer.decode(VisualMatch.self, from: answer) else { throw AIError.unexpectedResponse(provider) }
+        return (match.matches.compactMap { shown[$0] }, batch.count)
+    }
+
+    private nonisolated struct VisualMatch: Decodable {
+        var matches: [Int]
     }
 }

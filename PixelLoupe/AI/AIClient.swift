@@ -4,24 +4,37 @@ import Foundation
 nonisolated struct AIChatMessage: Sendable {
     enum Role: String, Sendable { case system, user }
 
+    /// A message is text and pictures in order, so each picture can have its label before it.
+    enum Part: Sendable {
+        case text(String)
+        case jpeg(Data)
+    }
+
     var role: Role
-    var text: String
+    var parts: [Part]
 
     init(_ role: Role, _ text: String) {
+        self.init(role, [.text(text)])
+    }
+
+    init(_ role: Role, _ parts: [Part]) {
         self.role = role
-        self.text = text
+        self.parts = parts
+    }
+
+    /// The message's words, without its pictures.
+    var text: String {
+        parts.compactMap { if case .text(let text) = $0 { text } else { nil } }.joined(separator: "\n")
     }
 }
 
-/// A provider's chat: text in, text out. `AIClient` is the live one; tests inject a stub.
-protocol AIChatting {
+/// A provider's chat: text and pictures in, text out. `AIClient` is the live one; tests inject a stub.
+nonisolated protocol AIChatting: Sendable {
     func chat(_ messages: [AIChatMessage], provider: AIProvider) async throws -> String
 }
 
 /// The wire an `AIClient` sends on: `URLSession` in the app, a canned one in tests.
-/// `URLSession.data(for:)` is a protocol witness on `URLSession`, not on a type, so the seam
-/// is this protocol rather than a `URLSessionProtocol` the SDK doesn't offer.
-protocol AITransport: Sendable {
+nonisolated protocol AITransport: Sendable {
     func data(for request: URLRequest) async throws -> (Data, URLResponse)
 }
 
@@ -33,20 +46,22 @@ extension URLSession: AITransport {}
 /// message and answer with text. The calls are deliberately plain `URLSession` requests with the
 /// key in a header: no SDK, no OAuth dance (see `AIProvider`).
 nonisolated struct AIClient: AIChatting {
+    /// How long one request may take. Looking at a batch of photos can take a while.
+    static let timeout: TimeInterval = 180
+    /// Statuses that mean "not now": worth waiting and asking again.
+    private static let busyStatuses: Set<Int> = [429, 500, 502, 503, 529]
+    private static let retries = 2
+
     private let transport: any AITransport
     private let credentialStore: any AICredentialStore
 
-    init(transport: any AITransport = URLSession.shared, credentialStore: any AICredentialStore) {
+    init(transport: any AITransport = URLSession.shared, credentialStore: any AICredentialStore = KeychainAICredentialStore.shared) {
         self.transport = transport
         self.credentialStore = credentialStore
     }
 
-    /// The live client, against the Keychain. `@MainActor` because the store is shared state.
-    @MainActor
-    static func live() -> AIClient {
-        AIClient(credentialStore: KeychainAICredentialStore.shared)
-    }
-
+    /// `@concurrent` so reading the Keychain and encoding pictures never happen on the main thread.
+    @concurrent
     func chat(_ messages: [AIChatMessage], provider: AIProvider) async throws -> String {
         guard let key = credentialStore.credentials(for: provider)?.apiKey, !key.isEmpty else {
             throw AIError.notConnected(provider)
@@ -57,25 +72,66 @@ nonisolated struct AIClient: AIChatting {
         }
     }
 
+    /// Asks `provider` for its model list, which costs nothing, to check that a key works before
+    /// it's saved. Throws `AIError.refused` for one that doesn't.
+    @concurrent
+    func verify(apiKey: String, provider: AIProvider) async throws {
+        let key = apiKey.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !key.isEmpty else { throw AIError.emptyKey(provider) }
+        var request = request(provider, path: "v1/models", key: key)
+        request.timeoutInterval = 30
+        _ = try await send(request, provider: provider)
+    }
+
+    private func request(_ provider: AIProvider, path: String, key: String) -> URLRequest {
+        var request = URLRequest(url: provider.baseURL.appending(path: path))
+        request.timeoutInterval = Self.timeout
+        if provider == .claude {
+            request.setValue(key, forHTTPHeaderField: "x-api-key")
+            request.setValue("2023-06-01", forHTTPHeaderField: "anthropic-version")
+        } else {
+            request.setValue("Bearer \(key)", forHTTPHeaderField: "Authorization")
+        }
+        return request
+    }
+
+    private func post(_ body: [String: Any], provider: AIProvider, path: String, key: String) async throws -> [String: Any] {
+        var request = request(provider, path: path, key: key)
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = try JSONSerialization.data(withJSONObject: body)
+        let data = try await send(request, provider: provider)
+        guard let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+            throw AIError.unexpectedResponse(provider)
+        }
+        return json
+    }
+
     // MARK: - Anthropic (Claude)
 
     private func anthropic(_ messages: [AIChatMessage], key: String) async throws -> String {
-        var request = URLRequest(url: AIProvider.claude.baseURL.appending(path: "v1/messages"))
-        request.httpMethod = "POST"
-        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.setValue(key, forHTTPHeaderField: "x-api-key")
-        request.setValue("2023-06-01", forHTTPHeaderField: "anthropic-version")
+        let content: [[String: Any]] = messages.filter { $0.role == .user }.flatMap(\.parts).map { part in
+            switch part {
+            case .text(let text): ["type": "text", "text": text]
+            case .jpeg(let data): ["type": "image", "source": ["type": "base64", "media_type": "image/jpeg", "data": data.base64EncodedString()]]
+            }
+        }
         let body: [String: Any] = [
             "model": AIProvider.claude.model,
-            "max_tokens": 2048,
-            "system": messages.first { $0.role == .system }?.text ?? "",
-            "messages": messages.filter { $0.role == .user }.map { ["role": "user", "content": $0.text] },
+            // Room for the model's thinking as well as its answer; low effort keeps both short.
+            "max_tokens": 16_000,
+            "output_config": ["effort": "low"],
+            "system": messages.filter { $0.role == .system }.map(\.text).joined(separator: "\n"),
+            "messages": [["role": "user", "content": content]],
         ]
-        request.httpBody = try JSONSerialization.data(withJSONObject: body)
-        let data = try await send(request, provider: .claude)
-        let json = try JSONSerialization.jsonObject(with: data) as? [String: Any]
-        let blocks = json?["content"] as? [[String: Any]] ?? []
-        let text = blocks.compactMap { $0["text"] as? String }.joined()
+        let json = try await post(body, provider: .claude, path: "v1/messages", key: key)
+        switch json["stop_reason"] as? String {
+        case "refusal": throw AIError.declined(.claude)
+        case "max_tokens": throw AIError.truncated(.claude)
+        default: break
+        }
+        let blocks = json["content"] as? [[String: Any]] ?? []
+        let text = blocks.compactMap { $0["type"] as? String == "text" ? $0["text"] as? String : nil }.joined()
         guard !text.isEmpty else { throw AIError.unexpectedResponse(.claude) }
         return text
     }
@@ -83,54 +139,74 @@ nonisolated struct AIClient: AIChatting {
     // MARK: - OpenAI-compatible (ChatGPT, Grok)
 
     private func chatCompletions(_ provider: AIProvider, _ messages: [AIChatMessage], key: String) async throws -> String {
-        var request = URLRequest(url: provider.baseURL.appending(path: "v1/chat/completions"))
-        request.httpMethod = "POST"
-        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.setValue("Bearer \(key)", forHTTPHeaderField: "Authorization")
         let body: [String: Any] = [
             "model": provider.model,
-            "temperature": 0.2,
-            "messages": messages.map { ["role": $0.role.rawValue, "content": $0.text] },
+            "messages": messages.map { message -> [String: Any] in
+                guard message.role == .user else { return ["role": message.role.rawValue, "content": message.text] }
+                let content: [[String: Any]] = message.parts.map { part in
+                    switch part {
+                    case .text(let text): ["type": "text", "text": text]
+                    case .jpeg(let data): ["type": "image_url", "image_url": ["url": "data:image/jpeg;base64,\(data.base64EncodedString())"]]
+                    }
+                }
+                return ["role": message.role.rawValue, "content": content]
+            },
         ]
-        request.httpBody = try JSONSerialization.data(withJSONObject: body)
-        let data = try await send(request, provider: provider)
-        let json = try JSONSerialization.jsonObject(with: data) as? [String: Any]
-        let choices = json?["choices"] as? [[String: Any]] ?? []
-        let message = choices.first?["message"] as? [String: Any]
+        let json = try await post(body, provider: provider, path: "v1/chat/completions", key: key)
+        let choice = (json["choices"] as? [[String: Any]])?.first
+        if choice?["finish_reason"] as? String == "length" { throw AIError.truncated(provider) }
+        let message = choice?["message"] as? [String: Any]
+        if message?["refusal"] is String { throw AIError.declined(provider) }
         guard let text = message?["content"] as? String, !text.isEmpty else { throw AIError.unexpectedResponse(provider) }
         return text
     }
 
+    // MARK: - Sending
+
     private func send(_ request: URLRequest, provider: AIProvider) async throws -> Data {
-        let (data, response) = try await transport.data(for: request)
-        guard let http = response as? HTTPURLResponse else { throw AIError.unexpectedResponse(provider) }
-        guard (200..<300).contains(http.statusCode) else {
-            // The provider's own words (its `error.message`) say what went wrong — an expired
-            // key, an unknown model, a bad request — better than a bare status number.
-            throw AIError.refused(provider, http.statusCode, detail: Self.errorDetail(from: data))
+        var attempt = 0
+        while true {
+            let (data, response) = try await transport.data(for: request)
+            guard let http = response as? HTTPURLResponse else { throw AIError.unexpectedResponse(provider) }
+            if (200..<300).contains(http.statusCode) { return data }
+            guard Self.busyStatuses.contains(http.statusCode), attempt < Self.retries else {
+                // The provider's own words say what went wrong — a bad key, no credit, an unknown
+                // model — better than a bare status number.
+                throw AIError.refused(provider, http.statusCode, detail: Self.errorDetail(from: data))
+            }
+            attempt += 1
+            let wait = http.value(forHTTPHeaderField: "retry-after").flatMap(Double.init) ?? Double(attempt * 2)
+            try await Task.sleep(for: .seconds(min(wait, 30)))
         }
-        return data
     }
 
-    /// The provider's error message from a refused response, e.g. Anthropic's
-    /// `{"error": {"message": "..."}}` or OpenAI/xAI's same shape.
+    /// The provider's error message from a refused response: Anthropic's and OpenAI's
+    /// `{"error": {"message": "..."}}`, or xAI's `{"error": "..."}`.
     static func errorDetail(from data: Data) -> String? {
-        guard let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-              let error = json["error"] as? [String: Any],
-              let message = error["message"] as? String, !message.isEmpty else { return nil }
-        return message
+        guard let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return nil }
+        let message = (json["error"] as? [String: Any])?["message"] as? String ?? json["error"] as? String
+        return message?.isEmpty == false ? message : nil
     }
 }
 
-/// Returns a canned reply, for tests and for trying a panel without a key.
-nonisolated struct StubAIClient: AIChatting, Sendable {
-    var reply: @Sendable () -> String
+/// Reads the JSON object a provider was asked to answer with, tolerating a code fence or a stray
+/// sentence around it.
+nonisolated enum AIAnswer {
+    static func decode<Value: Decodable>(_ type: Value.Type, from text: String) -> Value? {
+        guard let start = text.firstIndex(of: "{"), let end = text.lastIndex(of: "}"), start < end else { return nil }
+        return try? JSONDecoder().decode(type, from: Data(text[start...end].utf8))
+    }
+}
 
-    init(reply: @escaping @Sendable () -> String = { "{\"exposure\": 0.5}" }) {
+/// Returns a canned reply, for tests.
+nonisolated struct StubAIClient: AIChatting {
+    var reply: @Sendable ([AIChatMessage]) -> String
+
+    init(reply: @escaping @Sendable ([AIChatMessage]) -> String) {
         self.reply = reply
     }
 
     func chat(_ messages: [AIChatMessage], provider: AIProvider) async throws -> String {
-        reply()
+        reply(messages)
     }
 }

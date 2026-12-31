@@ -39,6 +39,7 @@ final class CatalogWindowController: NSWindowController, NSWindowDelegate, NSToo
     private let inspectorButton = NSButton()
     private let loupeButton = NSButton()
     private let aiButton = NSButton()
+    private var aiToolbarItem: NSToolbarItem?
 
     init(store: CatalogStore) {
         self.store = store
@@ -784,15 +785,9 @@ final class CatalogWindowController: NSWindowController, NSWindowDelegate, NSToo
         inspectorButton.setAccessibilityValue(rootViewController.main.isRightSidebarVisible ? String(localized: "on") : String(localized: "off"))
     }
 
+    /// The toolbar's sparkle: opens the AI panel of the module that's showing.
     @objc func showAI(_ sender: Any?) {
-        // No provider connected: the sparkle is the way in, so open Settings ▸ AI instead of a
-        // panel that can only explain itself.
-        guard AIConnections.shared.anyConnected else {
-            (NSApp.delegate as? AppDelegate)?.showSettings(selectingPane: String(localized: "AI"))
-            return
-        }
-        // The AI panel lives in whichever module is showing: Develop's Adjust panel or the
-        // Library's right sidebar.
+        guard AIConnections.shared.anyConnected else { return }
         if !rootViewController.main.isRightSidebarVisible { rootViewController.main.isRightSidebarVisible = true }
         updateInspectorButton()
         if state.mode == .develop {
@@ -803,17 +798,8 @@ final class CatalogWindowController: NSWindowController, NSWindowDelegate, NSToo
         }
     }
 
-    /// Always shown (the tooltip says what it does), so connecting is discoverable before any
-    /// provider is set up. Hiding it when nothing was connected left no button to start with.
-    private func updateAIButton() {
-        aiButton.isHidden = false
-        aiButton.toolTip = AIConnections.shared.anyConnected
-            ? String(localized: "Ask AI to edit the selected photo, or find photos in the Library")
-            : String(localized: "Connect an AI provider — Claude, ChatGPT or Grok")
-    }
-
     @objc private func aiConnectionsDidChange(_ notification: Notification) {
-        updateAIButton()
+        aiToolbarItem?.isHidden = !AIConnections.shared.anyConnected
     }
 
     private func updateLoupeButton() {
@@ -1524,15 +1510,17 @@ final class CatalogWindowController: NSWindowController, NSWindowDelegate, NSToo
             let item = NSToolbarItem(itemIdentifier: itemIdentifier)
             item.label = String(localized: "AI")
             item.toolTip = String(localized: "Ask AI to edit the selected photo, or find photos in the Library")
-            aiButton.image = NSImage(systemSymbolName: "sparkles", accessibilityDescription: "AI")
+            aiButton.image = NSImage(systemSymbolName: "sparkles", accessibilityDescription: String(localized: "AI"))
             aiButton.setButtonType(.momentaryPushIn)
             aiButton.bezelStyle = .toolbar
             aiButton.imagePosition = .imageOnly
+            aiButton.toolTip = item.toolTip
             aiButton.target = self
             aiButton.action = #selector(showAI(_:))
             aiButton.setAccessibilityIdentifier("aiToolbarButton")
-            updateAIButton()
             item.view = aiButton
+            item.isHidden = !AIConnections.shared.anyConnected
+            aiToolbarItem = item
             return item
         case Self.loupeItem:
             let item = NSToolbarItem(itemIdentifier: itemIdentifier)

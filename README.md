@@ -696,6 +696,20 @@ it is for the selected photos:
   on every selected photo (not just the target photo, whatever Metadata's Target Photo / Selected Photos says), are
   saved in the catalog only (the original files keep theirs, and exports use the catalog's) and are undoable.
 
+## AI (Develop and Library)
+
+Settings ▸ AI connects Claude, ChatGPT or Grok with an API key from the provider's developer console (billed by the
+provider, separately from any chat subscription). The key is checked with the provider and kept in the Keychain. With
+a provider connected, the toolbar gains a sparkle button and two panels appear:
+
+- **Develop**, below Lens Corrections: describe an edit ("warm it up and lift the shadows"). The provider is shown the
+  photo's thumbnail and current values, and moves the Develop sliders for the whole photo. It's one step to undo.
+- **Library**, below Location: describe what to select ("shot with the Fuji XF 35 1.4", "a person in a red shirt").
+  The selection is made from the photos the grid is showing. Metadata is matched in the catalog; what's *in* a picture
+  is answered by sending the provider small copies of the photos, up to 1,000 per request.
+
+Return submits, Option-Return starts a new line, and Cancel stops a request. Originals are never sent.
+
 ## Tone Curve (Develop)
 
 The Tone Curve section (named as in Lightroom) has **Parametric**, **Point** and **R / G / B** modes, picked with the

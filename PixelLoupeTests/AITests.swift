@@ -6,9 +6,8 @@ import Testing
 
 @Suite("AI connections")
 struct AIConnectionsTests {
-    @Test func connectingMakesTheProviderActiveAndDisconnectingClearsIt() async throws {
+    @Test func connectingMakesTheProviderActiveAndDisconnectingClearsIt() throws {
         let connections = AIConnections(credentialStore: InMemoryAICredentialStore())
-        await connections.waitUntilLoaded()
         #expect(connections.connected.isEmpty)
         #expect(!connections.anyConnected)
         #expect(connections.activeProvider == nil)
@@ -27,16 +26,21 @@ struct AIConnectionsTests {
         #expect(connections.activeProvider == .chatgpt, "disconnecting the active one falls back to the next")
     }
 
-    @Test func emptyKeyIsRefused() async throws {
+    @Test func emptyKeyIsRefused() throws {
         let connections = AIConnections(credentialStore: InMemoryAICredentialStore())
-        await connections.waitUntilLoaded()
         #expect(throws: AIError.self) { try connections.connect(.grok, apiKey: "  ") }
         #expect(!connections.anyConnected)
     }
 
-    @Test func inMemoryStoreRoundTrips() async throws {
+    @Test func storedKeysAreConnectedAtOnce() throws {
         let store = InMemoryAICredentialStore()
-        #expect(await store.credentialsAsync(for: .grok) == nil)
+        try store.save(AICredentials(apiKey: "sk-test"), for: .chatgpt)
+        #expect(AIConnections(credentialStore: store).connected == [.chatgpt])
+    }
+
+    @Test func inMemoryStoreRoundTrips() throws {
+        let store = InMemoryAICredentialStore()
+        #expect(!store.hasCredentials(for: .grok))
         try store.save(AICredentials(apiKey: "xai-test"), for: .grok)
         #expect(store.credentials(for: .grok)?.apiKey == "xai-test")
         store.remove(for: .grok)
@@ -58,6 +62,16 @@ struct AIEditPlanTests {
     @Test func parseToleratesAFencedAnswerAndRefusesOtherText() {
         #expect(AIEditPlan.parse("```json\n{\"exposure\": 1}\n```")?.exposure == 1)
         #expect(AIEditPlan.parse("Sorry, I can't do that.") == nil)
+    }
+
+    @Test func theCurrentValuesAreDescribedInThePlansFields() throws {
+        var settings = PhotoAdjustments()
+        settings.light.exposure = 1.5
+        let described = AIEditPlan.describe(settings, asShot: (4300, 7))
+        let plan = try #require(AIEditPlan.parse(described))
+        #expect(plan.exposure == 1.5)
+        #expect(plan.temperature == 4300, "the as-shot white balance stands in for an unchanged one")
+        #expect(plan.tint == 7)
     }
 
     @Test func applyingMovesOnlyTheNamedSectionsAndClamps() {
@@ -86,187 +100,120 @@ struct AIEditPlanTests {
     }
 }
 
-@Suite("AI library search (metadata)")
+@Suite("AI library search")
 struct AILibrarySearchTests {
-    @Test func lensPromptMatchesTheLens() throws {
-        let directory = try TemporaryDirectory()
-        let store = try CatalogStore.inMemory(info: Fixtures.referencedInfo, packageURL: directory.url)
-        let predicate = AILibrarySearch.metadataPredicate(for: "Select all photos shot with the Fuji XF 35 1.4 lens")
-        #expect(predicate != nil)
+    private let directory = try! TemporaryDirectory()
+
+    private func makeStore() throws -> CatalogStore {
+        try CatalogStore.inMemory(info: Fixtures.referencedInfo, packageURL: directory.url)
+    }
+
+    private func photo(in store: CatalogStore, _ change: (Photo) -> Void = { _ in }) -> Photo {
         let photo = Photo(context: store.viewContext)
-        photo.lensModel = "FUJINON XF35mmF1.4 R"
-        #expect(predicate?.evaluate(with: photo) == true)
-        let other = Photo(context: store.viewContext)
-        other.lensModel = "RF24-70mm F2.8 L IS USM"
-        #expect(predicate?.evaluate(with: other) == false)
+        photo.id = UUID()
+        photo.fileName = "\(photo.id.uuidString).jpg"
+        photo.captureDate = Date()
+        photo.importDate = Date()
+        photo.editDate = Date()
+        change(photo)
+        return photo
     }
 
-    @Test func visualPromptsAreNotMetadataPrompts() {
-        #expect(AILibrarySearch.metadataPredicate(for: "Select photos where a person is wearing a red shirt") == nil)
-        #expect(AILibrarySearch.metadataPredicate(for: "Select photos of airplanes") == nil)
-        #expect(!AILibrarySearch.isMetadataPrompt("Select photos of airplanes"))
+    private func matches(_ query: AILibraryQuery, _ photo: Photo) -> Bool {
+        NSCompoundPredicate(andPredicateWithSubpredicates: query.predicates).evaluate(with: photo)
     }
 
-    @Test func isoAndAperturePromptsMatchExposure() throws {
-        let directory = try TemporaryDirectory()
-        let store = try CatalogStore.inMemory(info: Fixtures.referencedInfo, packageURL: directory.url)
-        let iso = AILibrarySearch.metadataPredicate(for: "photos shot at ISO 100")
-        #expect(iso != nil)
-        let photo = Photo(context: store.viewContext)
-        photo.iso = 100
-        #expect(iso?.evaluate(with: photo) == true)
-        photo.iso = 400
-        #expect(iso?.evaluate(with: photo) == false)
-
-        let aperture = AILibrarySearch.metadataPredicate(for: "photos at f/2.8")
-        let wide = Photo(context: store.viewContext)
-        wide.aperture = 2.8
-        #expect(aperture?.evaluate(with: wide) == true)
+    @Test func aLensMatchesHoweverItsNameIsSpelled() throws {
+        let store = try makeStore()
+        let query = AILibraryQuery(lens: "Fuji XF 35 1.4")
+        // Fujifilm's own EXIF leaves the maker off the lens.
+        let fuji = photo(in: store) { $0.cameraMake = "FUJIFILM"; $0.lensModel = "XF35mmF1.4 R" }
+        let other = photo(in: store) { $0.cameraMake = "Canon"; $0.lensModel = "RF24-70mm F2.8 L IS USM" }
+        #expect(matches(query, fuji))
+        #expect(!matches(query, other))
     }
 
-    @Test func searcherFindsALensFromTheCatalog() async throws {
-        let directory = try TemporaryDirectory()
-        let store = try CatalogStore.inMemory(info: Fixtures.referencedInfo, packageURL: directory.url)
-        func make(_ lens: String?) -> Photo {
-            let photo = Photo(context: store.viewContext)
-            photo.id = UUID()
-            photo.fileName = "\(photo.id.uuidString).jpg"
-            photo.captureDate = Date()
-            photo.importDate = Date()
-            photo.editDate = Date()
-            photo.lensModel = lens
-            return photo
+    @Test func exposureRatingAndDateRanges() throws {
+        let store = try makeStore()
+        let shot = photo(in: store) {
+            $0.iso = 100; $0.aperture = 1.4; $0.rating = 4
+            $0.captureDate = Calendar.current.date(from: DateComponents(year: 2025, month: 12, day: 31, hour: 23))!
         }
-        let fuji = make("FUJINON XF35mmF1.4 R")
-        let canon = make("RF24-70mm F2.8 L IS USM")
+        #expect(matches(AILibraryQuery(isoMin: 100, isoMax: 100, apertureMax: 2, ratingMin: 4), shot))
+        #expect(!matches(AILibraryQuery(ratingMin: 5), shot))
+        #expect(matches(AILibraryQuery(dateFrom: "2025-01-01", dateTo: "2025-12-31"), shot))
+        #expect(!matches(AILibraryQuery(dateFrom: "2026-01-01"), shot))
+    }
+
+    @Test func aMetadataRequestSelectsFromThePhotosShownWithoutLookingAtThem() async throws {
+        let store = try makeStore()
+        let shown = photo(in: store) { $0.rating = 5 }
+        let low = photo(in: store) { $0.rating = 1 }
+        _ = photo(in: store) { $0.rating = 5 }  // Not shown in the grid.
         try store.viewContext.save()
-
-        // An in-memory connections instance, not the shared one: the shared one's first
-        // Keychain refresh blocks for tens of seconds in the test host, and the metadata
-        // path never touches connections anyway.
-        let searcher = AILibrarySearcher(store: store, connections: AIConnections(credentialStore: InMemoryAICredentialStore()))
-        let ids = try await searcher.search("Select all photos shot with the Fuji XF 35 1.4 lens")
-        #expect(ids == [fuji.objectID])
-        #expect(ids != [canon.objectID])
+        let client = StubAIClient { messages in
+            #expect(!messages.contains { $0.parts.contains { if case .jpeg = $0 { true } else { false } } })
+            return #"{"ratingMin": 5}"#
+        }
+        let result = try await AILibrarySearcher(store: store, client: client)
+            .search("five star photos", in: [low.objectID, shown.objectID], provider: .claude)
+        #expect(result.matches == [shown.objectID])
     }
 
-    @Test func visualPromptAsksTheProviderAndReturnsItsMatches() async throws {
-        let directory = try TemporaryDirectory()
-        let store = try CatalogStore.inMemory(info: Fixtures.referencedInfo, packageURL: directory.url)
-        let tag = Tag(context: store.viewContext)
-        tag.name = "Airplane"
-        let plane = Photo(context: store.viewContext)
-        plane.id = UUID()
-        plane.fileName = "\(plane.id.uuidString).jpg"
-        plane.captureDate = Date()
-        plane.importDate = Date()
-        plane.editDate = Date()
-        plane.titleText = "Boeing 747 over the coast"
-        plane.tags = [tag]
-        let beach = Photo(context: store.viewContext)
-        beach.id = UUID()
-        beach.fileName = "\(beach.id.uuidString).jpg"
-        beach.captureDate = Date()
-        beach.importDate = Date()
-        beach.editDate = Date()
-        beach.titleText = "Empty beach"
+    @Test func aPictureRequestShowsTheProviderThePhotosInBatches() async throws {
+        let store = try makeStore()
+        let photos = (0..<45).map { _ in photo(in: store) }
         try store.viewContext.save()
-
-        let connections = AIConnections(credentialStore: InMemoryAICredentialStore())
-        await connections.waitUntilLoaded()
-        try connections.connect(.claude, apiKey: "sk-ant-test")
-        let planeID = plane.id.uuidString
-        let searcher = AILibrarySearcher(store: store, client: StubAIClient { "{\"matches\": [\"\(planeID)\"]}" }, connections: connections)
-        let ids = try await searcher.search("Select photos of airplanes")
-        #expect(ids == [plane.objectID])
-    }
-    @Test func ticketExamplesResolveAsExpected() {
-        // Lens metadata: Fuji example is a metadata prompt.
-        #expect(AILibrarySearch.isMetadataPrompt("select all photos shot with the Fuji XF 35 1.4 lens"))
-        // Picture-content examples stay visual: no lens/camera/number marker may hijack them.
-        #expect(AILibrarySearch.metadataPredicate(for: "select photos where a person is wearing a red shirt") == nil)
-        #expect(AILibrarySearch.metadataPredicate(for: "select photos of airplanes") == nil)
-        #expect(AILibrarySearch.metadataPredicate(for: "select photos of a red car") == nil)
-        // A real camera phrase still resolves.
-        #expect(AILibrarySearch.metadataPredicate(for: "photos shot on a Canon R5") != nil)
-        #expect(AILibrarySearch.metadataPredicate(for: "photos taken with a Sony A7R IV") != nil)
-        // The lens prompt is not also claimed as a camera.
-        let lens = AILibrarySearch.metadataPredicate(for: "Select all photos shot with the Fuji XF 35 1.4 lens")
-        #expect(lens != nil)
-    }
-
-    @Test func cameraPromptMatchesTheCameraFields() throws {
-        let directory = try TemporaryDirectory()
-        let store = try CatalogStore.inMemory(info: Fixtures.referencedInfo, packageURL: directory.url)
-        let predicate = try #require(AILibrarySearch.metadataPredicate(for: "photos shot on a Canon R5"))
-        let photo = Photo(context: store.viewContext)
-        photo.cameraMake = "Canon"
-        photo.cameraModel = "Canon EOS R5"
-        #expect(predicate.evaluate(with: photo))
-        let other = Photo(context: store.viewContext)
-        other.cameraMake = "Nikon"
-        other.cameraModel = "Z 8"
-        #expect(!predicate.evaluate(with: other))
+        for photo in photos { try Fixtures.writeJPEG(to: store.thumbnails.url(for: photo.id)) }
+        // Picks the second photo of whatever batch it's shown.
+        let client = StubAIClient { messages in
+            messages[0].text == AILibrarySearcher.visualSystemPrompt ? #"{"matches": [2, 99]}"# : #"{"visual": "airplanes"}"#
+        }
+        var progress: [Int] = []
+        let result = try await AILibrarySearcher(store: store, client: client)
+            .search("photos of airplanes", in: photos.map(\.objectID), provider: .claude) { done, _ in progress.append(done) }
+        #expect(result.matches == [photos[1], photos[21], photos[41]].map(\.objectID), "in the grid's order")
+        #expect(progress.first == 0)
+        #expect(progress.last == 45)
     }
 }
 
-@Suite("AI panels")
+@Suite("AI panels", .serialized)
 struct AIPanelTests {
-    @Test func developPanelIsLastAfterLensCorrections() throws {
+    private func withController(_ body: (CatalogWindowController, CatalogStore) throws -> Void) throws {
         let directory = try TemporaryDirectory()
         let store = try CatalogStore.inMemory(info: Fixtures.referencedInfo, packageURL: directory.url)
         let controller = CatalogWindowController(store: store)
-        defer { controller.close() }
+        defer {
+            AIProvider.allCases.forEach(AIConnections.shared.disconnect)
+            controller.close()
+        }
         controller.showWindow(nil)
-        controller.state.mode = .develop
-        let window = try #require(controller.window)
-        let adjustPanel = try #require(window.contentView!.descendants.first { $0.accessibilityIdentifier() == "adjustPanel" })
-        let stack = try #require(adjustPanel.descendants.first { $0 is AdjustmentSectionView }?.superview as? NSStackView)
-        let sections = stack.arrangedSubviews.compactMap { $0 as? AdjustmentSectionView }
-        #expect(sections.last?.title == "AI")
-        #expect(sections.dropLast().last?.title == "Lens Corrections")
-        #expect(sections.first?.title == "Profile")
-        #expect(sections[1].title == "Presets")
-        let ai = try #require(window.contentView!.descendants.first { $0.accessibilityIdentifier() == "aiDevelopPanel" })
-        #expect(ai.isDescendant(of: sections.last!))
+        try body(controller, store)
     }
 
-    @Test func libraryInspectorPutsAIBelowLocation() throws {
-        let directory = try TemporaryDirectory()
-        let store = try CatalogStore.inMemory(info: Fixtures.referencedInfo, packageURL: directory.url)
-        let controller = CatalogWindowController(store: store)
-        defer { controller.close() }
-        controller.showWindow(nil)
-        let inspector = controller.rootViewController.main.inspector
-        inspector.loadViewIfNeeded()
-        let sections = inspector.view.descendants.compactMap { $0 as? InspectorSectionView }
-        #expect(sections.last?.title == "AI")
-        #expect(sections.dropLast().last?.title == "Location")
-        #expect(inspector.aiPanel.isDescendant(of: sections.last!))
-        #expect(sections.last?.isExpanded == true)
+    @Test func nothingAIShowsUntilAProviderIsConnected() throws {
+        try withController { controller, _ in
+            let inspector = controller.rootViewController.main.inspector
+            inspector.loadViewIfNeeded()
+            let section = try #require(inspector.view.descendants.compactMap { $0 as? InspectorSectionView }.last)
+            #expect(section.title == "AI")
+            let item = try #require(controller.window?.toolbar?.items.first { $0.itemIdentifier.rawValue == "ai" })
+            #expect(section.isHidden)
+            #expect(item.isHidden)
+
+            try AIConnections.shared.connect(.claude, apiKey: "sk-ant-test")
+            #expect(!section.isHidden)
+            #expect(!item.isHidden)
+        }
     }
 
-    @Test func sparkleSitsToTheLeftOfTheLoupeAndStaysVisibleToConnect() throws {
-        let directory = try TemporaryDirectory()
-        let store = try CatalogStore.inMemory(info: Fixtures.referencedInfo, packageURL: directory.url)
-        let controller = CatalogWindowController(store: store)
-        defer { controller.close() }
-        controller.showWindow(nil)
-        let window = try #require(controller.window)
-        let toolbarViews = window.toolbar?.items.compactMap(\.view) ?? []
-        let sparkle = try #require(toolbarViews.first { $0.accessibilityIdentifier() == "aiToolbarButton" })
-        let loupe = try #require(toolbarViews.first { $0.accessibilityIdentifier() == "loupeToolbarButton" })
-        // The sparkle's item comes immediately before the loupe's in the toolbar.
-        let identifiers = window.toolbar?.items.map(\.itemIdentifier) ?? []
-        let aiIndex = try #require(identifiers.firstIndex(of: NSToolbarItem.Identifier("ai")))
-        let loupeIndex = try #require(identifiers.firstIndex(of: NSToolbarItem.Identifier("loupe")))
-        #expect(loupeIndex == aiIndex + 1)
-        // Always visible: with nothing connected it's the only way into Settings ▸ AI.
-        #expect(!sparkle.isHidden)
-        // Each item view gets its own toolbar container, so compare in window coordinates.
-        let sparkleInWindow = sparkle.convert(sparkle.frame, to: nil)
-        let loupeInWindow = loupe.convert(loupe.frame, to: nil)
-        #expect(sparkleInWindow.maxX <= loupeInWindow.minX, "the sparkle sits left of the loupe")
+    @Test func theSparkleSitsBeforeTheLoupe() throws {
+        try withController { controller, _ in
+            let identifiers = controller.window?.toolbar?.items.map(\.itemIdentifier.rawValue) ?? []
+            let ai = try #require(identifiers.firstIndex(of: "ai"))
+            #expect(identifiers.firstIndex(of: "loupe") == ai + 1)
+        }
     }
 }
 
@@ -274,8 +221,8 @@ struct AIPanelTests {
 struct AIClientTests {
     /// Records the last request and answers with a canned response.
     final class FakeTransport: AITransport, @unchecked Sendable {
-        var lastRequest: URLRequest?
-        var response: (Data, URLResponse)
+        nonisolated(unsafe) var lastRequest: URLRequest?
+        let response: (Data, URLResponse)
         init(response: (Data, URLResponse)) { self.response = response }
         func data(for request: URLRequest) async throws -> (Data, URLResponse) {
             lastRequest = request
@@ -301,15 +248,15 @@ struct AIClientTests {
         #expect(request.value(forHTTPHeaderField: "x-api-key") == "sk-ant-test")
         #expect(request.value(forHTTPHeaderField: "anthropic-version") == "2023-06-01")
         let body = try #require(try JSONSerialization.jsonObject(with: request.httpBody!) as? [String: Any])
-        #expect(body["model"] as? String == "claude-sonnet-4-5")
+        #expect(body["model"] as? String == "claude-sonnet-5-6")
         #expect(body["system"] as? String == "Be terse.")
         #expect((body["messages"] as? [[String: Any]])?.count == 1)
     }
 
     @Test func chatgptAndGrokPostBearerChatCompletions() async throws {
         for (provider, url, model) in [
-            (AIProvider.chatgpt, "https://api.openai.com/v1/chat/completions", "gpt-4o"),
-            (AIProvider.grok, "https://api.x.ai/v1/chat/completions", "grok-4"),
+            (AIProvider.chatgpt, "https://api.openai.com/v1/chat/completions", "gpt-6.2-sol"),
+            (AIProvider.grok, "https://api.x.ai/v1/chat/completions", "grok-4.7"),
         ] {
             let store = InMemoryAICredentialStore()
             try store.save(AICredentials(apiKey: "key-\(provider.rawValue)"), for: provider)
@@ -341,6 +288,42 @@ struct AIClientTests {
         }
     }
 
+    @Test func picturesAreSentInEachProvidersShape() async throws {
+        let store = InMemoryAICredentialStore()
+        try store.save(AICredentials(apiKey: "k"), for: .claude)
+        try store.save(AICredentials(apiKey: "k"), for: .chatgpt)
+        let message = AIChatMessage(.user, [.text("Photo 1:"), .jpeg(Data([1, 2, 3]))])
+        for (provider, reply, type) in [
+            (AIProvider.claude, #"{"content":[{"type":"text","text":"ok"}]}"#, "image"),
+            (AIProvider.chatgpt, #"{"choices":[{"message":{"content":"ok"}}]}"#, "image_url"),
+        ] {
+            let transport = FakeTransport(response: http(200, reply, url: provider.baseURL))
+            _ = try await AIClient(transport: transport, credentialStore: store).chat([message], provider: provider)
+            let request = try #require(transport.lastRequest)
+            let body = try #require(try JSONSerialization.jsonObject(with: request.httpBody!) as? [String: Any])
+            let content = try #require((body["messages"] as? [[String: Any]])?.last?["content"] as? [[String: Any]])
+            #expect(content.map { $0["type"] as? String } == ["text", type])
+        }
+    }
+
+    @Test func aDeclinedAnswerSaysSo() async throws {
+        let store = InMemoryAICredentialStore()
+        try store.save(AICredentials(apiKey: "k"), for: .claude)
+        let transport = FakeTransport(response: http(200, #"{"stop_reason":"refusal","content":[]}"#, url: AIProvider.claude.baseURL))
+        await #expect(throws: AIError.declined(.claude)) {
+            try await AIClient(transport: transport, credentialStore: store).chat([AIChatMessage(.user, "Hi")], provider: .claude)
+        }
+    }
+
+    @Test func checkingAKeyAsksForTheModelList() async throws {
+        let transport = FakeTransport(response: http(401, #"{"error":"Incorrect API key"}"#, url: AIProvider.grok.baseURL))
+        let client = AIClient(transport: transport, credentialStore: InMemoryAICredentialStore())
+        await #expect(throws: AIError.refused(.grok, 401, detail: "Incorrect API key")) {
+            try await client.verify(apiKey: "bad", provider: .grok)
+        }
+        #expect(transport.lastRequest?.url?.absoluteString == "https://api.x.ai/v1/models")
+    }
+
     @Test func missingKeyIsNotConnectedBeforeAnyRequest() async {
         let client = AIClient(transport: FakeTransport(response: http(200, "{}", url: URL(string: "https://api.openai.com/v1/chat/completions")!)), credentialStore: InMemoryAICredentialStore())
         do {
@@ -366,5 +349,84 @@ struct AIClientTests {
         } catch {
             Issue.record("unexpected error type: \(error)")
         }
+    }
+}
+
+/// Both panels in a real catalog window, with a stub in the provider's place.
+@Suite("AI panels end to end", .serialized)
+@MainActor
+struct AIPanelEndToEndTests {
+    @Test(.timeLimit(.minutes(3))) func developAppliesTheEditAndLibrarySelectsTheMatches() async throws {
+        let directory = try TemporaryDirectory()
+        let store = try CatalogStore.inMemory(info: Fixtures.referencedInfo, packageURL: directory.url.appending(path: "C.pixelloupe"))
+        let photos = try (0..<3).map { index in
+            let photo = Photo(context: store.viewContext)
+            photo.id = UUID()
+            photo.fileName = "IMG\(index).jpg"
+            let url = directory.url.appending(path: photo.fileName)
+            try Fixtures.writeJPEG(to: url, width: 400, height: 300)
+            try FileManager.default.createDirectory(at: store.thumbnails.directory, withIntermediateDirectories: true)
+            try Fixtures.writeJPEG(to: store.thumbnails.url(for: photo.id), width: 400, height: 300)
+            photo.filePath = url.path(percentEncoded: false)
+            photo.fileType = "JPG"
+            photo.pixelWidth = 400
+            photo.pixelHeight = 300
+            photo.rating = Int16(index)
+            photo.captureDate = Date(timeIntervalSinceNow: Double(index))
+            photo.importDate = Date()
+            photo.editDate = Date()
+            return photo
+        }
+        try store.viewContext.save()
+        try AIConnections.shared.connect(.claude, apiKey: "sk-ant-test")
+        let controller = CatalogWindowController(store: store)
+        defer {
+            AIConnections.shared.disconnect(.claude)
+            controller.close()
+        }
+        controller.showWindow(nil)
+
+        // Library: the request selects from the photos in the grid.
+        let inspector = controller.rootViewController.main.inspector
+        let library = inspector.aiPanel
+        library.client = StubAIClient { _ in #"{"ratingMin": 2}"# }
+        try await until { controller.state.photoOrder.count == 3 }
+        controller.showAI(nil)
+        library.promptView.field.stringValue = "two stars or more"
+        library.promptView.button.performClick(nil)
+        await library.task?.value
+        #expect(controller.state.selectedPhotoIDs == [photos[2].objectID])
+        #expect(library.promptView.status == "Selected 1 photo.")
+
+        // Develop: the answer is applied to the photo shown, and saved.
+        controller.state.selectedPhotoIDs = [photos[0].objectID]
+        controller.state.mode = .develop
+        let develop = controller.rootViewController.main.develop
+        try await until { develop.canAutoLight }
+        let panel = develop.aiPanelForTesting
+        panel.client = StubAIClient { _ in #"{"exposure": 0.7, "vibrance": 0.3}"# }
+        controller.showAI(nil)
+        panel.promptView.field.stringValue = "brighter and more colorful"
+        panel.promptView.button.performClick(nil)
+        await panel.task?.value
+        #expect(photos[0].adjustments.light.exposure == 0.7)
+        #expect(photos[0].adjustments.presence.vibrance == 0.3)
+        #expect(panel.promptView.status.hasPrefix("Applied"))
+
+        // Moving to another photo drops a request about the last one.
+        panel.client = StubAIClient { _ in #"{"exposure": -2}"# }
+        panel.promptView.button.performClick(nil)
+        let stale = panel.task
+        controller.state.selectedPhotoIDs = [photos[1].objectID]
+        await stale?.value
+        #expect(photos[0].adjustments.light.exposure == 0.7)
+        #expect(photos[1].adjustments.light.exposure == 0)
+        #expect(!panel.promptView.isWorking)
+    }
+
+    private func until(_ condition: () -> Bool) async throws {
+        let start = Date()
+        while !condition(), Date().timeIntervalSince(start) < 60 { try await Task.sleep(for: .seconds(0.1)) }
+        try #require(condition())
     }
 }

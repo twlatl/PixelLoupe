@@ -490,13 +490,17 @@ final class DevelopViewController: NSViewController, MTKViewDelegate {
         panel.addEmbeddedSection(String(localized: "Presets"), symbol: "photo.on.rectangle.angled", content: presetsPanel.view, atTop: true)
         panel.addEmbeddedSection(String(localized: "Lens Corrections"), symbol: "camera", content: lensPanel.view, atTop: false)
         // AI is the last section: after Lens Corrections, the panel it follows in Develop (RAW-340).
-        aiPanel.currentAdjustments = { [weak self] in self?.currentAdjustments }
+        aiPanel.context = { [weak self] in
+            guard let self, let source, let id = displayedPhoto?.id else { return nil }
+            return AIEditContext(settings: adjustments, asShot: source.asShotWhiteBalance, thumbnail: store.thumbnails.url(for: id))
+        }
         aiPanel.onApply = { [weak self] settings, actionName in
-            guard let self else { return }
-            panel.display(settings, asShotWhiteBalance: source?.asShotWhiteBalance ?? (6500, 0), isRaw: source?.isRaw ?? true)
+            guard let self, let source else { return }
+            panel.display(settings, asShotWhiteBalance: source.asShotWhiteBalance, isRaw: source.isRaw)
             adjustmentsChanged(settings, isFinal: true, actionName: actionName)
         }
         aiSection = panel.addEmbeddedSection(String(localized: "AI"), symbol: "sparkles", content: aiPanel.view, atTop: false)
+        aiPanel.section = aiSection
         let content = [panel.view, lightingPanel.view, cropPanel.view, maskPanel.view, removePanel.view, retouchPanel.view, historyPanel.view]
         for view in [histogramView, header, activeToolDot, headerLine] + content {
             view.translatesAutoresizingMaskIntoConstraints = false
@@ -2384,6 +2388,8 @@ final class DevelopViewController: NSViewController, MTKViewDelegate {
     func focusAI() {
         aiSection?.expand()
         view.layoutSubtreeIfNeeded()
+        panel.view.layoutSubtreeIfNeeded()
+        aiPanel.view.scrollToVisible(aiPanel.view.bounds)
         aiPanel.focus()
     }
     /// The Adjust and Crop panels, and the settings a hover preview is showing (for tests).
@@ -2586,7 +2592,7 @@ final class DevelopViewController: NSViewController, MTKViewDelegate {
             placeholder = nil
             panel.isEditingEnabled = false
             presetsPanel.isEditingEnabled = false
-            aiPanel.hasPhoto = false
+            aiPanel.photoID = nil
             panel.display(PhotoAdjustments(), asShotWhiteBalance: (6500, 0))
             panel.denoiseStatus = nil
             panel.superResolutionView.status = nil
@@ -2616,7 +2622,7 @@ final class DevelopViewController: NSViewController, MTKViewDelegate {
         clearMutedWheels()
         closeColorWells()
         displayedPhotoID = id
-        aiPanel.hasPhoto = true
+        aiPanel.photoID = photo.id
         loadFocusPoints()
         historyCursor = nil
         _ = cancelPendingRemove()

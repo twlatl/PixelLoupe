@@ -21,19 +21,25 @@ nonisolated enum AIProvider: String, CaseIterable, Codable, Sendable, Identifiab
         }
     }
 
-    /// The button that starts connecting, and the field that collects the key.
-    var connectTitle: String { "Connect \(displayName)…" }
+    /// The company behind it, for saying where photos and prompts are sent.
+    var companyName: String {
+        switch self {
+        case .claude: "Anthropic"
+        case .chatgpt: "OpenAI"
+        case .grok: "xAI"
+        }
+    }
 
     /// Where the API key is made.
     var apiKeysURL: URL {
         switch self {
-        case .claude: URL(string: "https://console.anthropic.com/settings/keys")!
+        case .claude: URL(string: "https://platform.claude.com/settings/keys")!
         case .chatgpt: URL(string: "https://platform.openai.com/api-keys")!
         case .grok: URL(string: "https://console.x.ai/team/default/api-keys")!
         }
     }
 
-    /// The chat-completions base, without the endpoint path.
+    /// The API's base, without the endpoint path.
     var baseURL: URL {
         switch self {
         case .claude: URL(string: "https://api.anthropic.com")!
@@ -42,18 +48,15 @@ nonisolated enum AIProvider: String, CaseIterable, Codable, Sendable, Identifiab
         }
     }
 
-    /// The model asked by default. A constant for now; a model picker can come later.
+    /// The model asked, each of which takes images. A constant for now; a model picker can come later.
+    /// Providers retire models, after which every request fails, so check these at each release.
     var model: String {
         switch self {
-        case .claude: "claude-sonnet-4-5"
-        case .chatgpt: "gpt-4o"
-        case .grok: "grok-4"
+        case .claude: "claude-sonnet-5-6"
+        case .chatgpt: "gpt-6.2-sol"
+        case .grok: "grok-4.7"
         }
     }
-
-    /// Whether the provider takes images as well as text (all three do; the flag keeps the door
-    /// open for a text-only provider).
-    var acceptsImages: Bool { true }
 }
 
 /// Why an AI request didn't get an answer.
@@ -67,6 +70,10 @@ nonisolated enum AIError: LocalizedError, Equatable {
     case refused(AIProvider, Int, detail: String? = nil)
     /// The answer wasn't in the shape the provider promises.
     case unexpectedResponse(AIProvider)
+    /// The provider declined to answer.
+    case declined(AIProvider)
+    /// The answer was cut off before it was complete.
+    case truncated(AIProvider)
 
     var errorDescription: String? {
         switch self {
@@ -82,6 +89,10 @@ nonisolated enum AIError: LocalizedError, Equatable {
             }
         case .unexpectedResponse(let provider):
             String(localized: "\(provider.displayName) sent an unexpected response.")
+        case .declined(let provider):
+            String(localized: "\(provider.displayName) declined that request.")
+        case .truncated(let provider):
+            String(localized: "\(provider.displayName)’s answer was cut off. Try a simpler request.")
         }
     }
 }

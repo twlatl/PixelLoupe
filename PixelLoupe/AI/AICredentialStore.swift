@@ -9,26 +9,13 @@ nonisolated struct AICredentials: Codable, Equatable, Sendable {
 
 /// Where AI providers' API keys live, by provider. Kept out of the catalog and out of
 /// `UserDefaults`, like Flickr's credentials.
-/// `nonisolated` (the project defaults to the main actor): `credentials(for:)` is a blocking
-/// `SecItemCopyMatching` and the async form must be able to run it on a background queue.
 nonisolated protocol AICredentialStore: AnyObject, Sendable {
+    /// Whether a key is stored, without reading it: cheap, and never asks for permission.
+    func hasCredentials(for provider: AIProvider) -> Bool
+    /// Reads the key. The Keychain may stop to ask the user, so call this off the main thread.
     func credentials(for provider: AIProvider) -> AICredentials?
     func save(_ credentials: AICredentials, for provider: AIProvider) throws
     func remove(for provider: AIProvider)
-}
-
-extension AICredentialStore {
-    /// The Keychain decrypt behind `credentials(for:)` is a blocking `mach_msg` to
-    /// securityd — minutes, not milliseconds, when the Keychain is cold (measured in a
-    /// test run: window construction hung on it). So the async form does the read on a
-    /// background queue and the main actor never waits on the Keychain. The synchronous
-    /// form is only for callers already off the main actor (a network call's `chat()`).
-    ///
-    /// `nonisolated` so the call can be made from the main actor (refresh) without the
-    /// detached task capturing main-actor-isolated state.
-    nonisolated func credentialsAsync(for provider: AIProvider) async -> AICredentials? {
-        await Task.detached(priority: .userInitiated) { self.credentials(for: provider) }.value
-    }
 }
 
 /// The login Keychain: one generic password per provider, its key as JSON.
@@ -54,6 +41,15 @@ nonisolated final class KeychainAICredentialStore: AICredentialStore, @unchecked
         // The login keychain: the data protection keychain needs an access group entitlement that
         // ad-hoc signed builds (CI's) don't have, as with Flickr's store.
         [kSecClass: kSecClassGenericPassword, kSecAttrService: service, kSecAttrAccount: provider.rawValue]
+    }
+
+    func hasCredentials(for provider: AIProvider) -> Bool {
+        // Attributes only: decrypting the secret is what can block on a permission prompt.
+        var query = query(provider)
+        query[kSecReturnAttributes] = true
+        query[kSecMatchLimit] = kSecMatchLimitOne
+        var result: CFTypeRef?
+        return SecItemCopyMatching(query as CFDictionary, &result) == errSecSuccess
     }
 
     func credentials(for provider: AIProvider) -> AICredentials? {
@@ -88,6 +84,8 @@ nonisolated final class KeychainAICredentialStore: AICredentialStore, @unchecked
 /// In memory, for tests and for anyone who doesn't want the Keychain involved.
 nonisolated final class InMemoryAICredentialStore: AICredentialStore, @unchecked Sendable {
     private var keys: [AIProvider: AICredentials] = [:]
+
+    func hasCredentials(for provider: AIProvider) -> Bool { keys[provider] != nil }
 
     func credentials(for provider: AIProvider) -> AICredentials? { keys[provider] }
 
