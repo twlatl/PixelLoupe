@@ -8,7 +8,10 @@ import CoreData
 extension GridViewController {
     /// `clickedPhoto`: the photo the menu was opened on (Sync Settings copies from it). `windowController`: the
     /// catalog window, for callers outside the grid, which isn't in the window while Develop is showing.
-    func contextMenu(clickedPhoto: NSManagedObjectID? = nil, windowController: CatalogWindowController? = nil) -> NSMenu {
+    /// With `filmstripOptions` (the filmstrip's View Options submenu) it's the filmstrip's menu: Set as Reference
+    /// Photo and Lock to Second Window come first, and the submenu takes View Options…'s place (RAW-354).
+    func contextMenu(clickedPhoto: NSManagedObjectID? = nil, windowController: CatalogWindowController? = nil,
+                     filmstripOptions: NSMenu? = nil) -> NSMenu {
         let windowController = windowController ?? view.window?.windowController as? CatalogWindowController
         let photos = editing.photos(state.selectedPhotoIDs)
         let target = clickedPhoto ?? state.selectedPhotoIDs.first
@@ -28,15 +31,19 @@ extension GridViewController {
             return item
         }
 
-        menu.addItem(item(String(localized: "Open in Loupe"), #selector(PixelLoupeActions.openInLoupe(_:))))
-        menu.addItem(item(String(localized: "Open in Compare"), #selector(PixelLoupeActions.openInCompare(_:))))
-        menu.addItem(.separator())
-        menu.addItem(item(String(localized: "Open in Reference View"), #selector(PixelLoupeActions.openInReferenceView(_:))))
-        menu.addItem(item(String(localized: "Set as Reference Photo"), #selector(PixelLoupeActions.setAsReferencePhoto(_:))))
-        menu.addItem(.separator())
-        menu.addItem(item(String(localized: "Lock to Second Window"), #selector(PixelLoupeActions.lockToSecondWindow(_:)),
-                          key: "\r", modifiers: [.shift, .command]))
-        menu.addItem(.separator())
+        let open = [item(String(localized: "Open in Loupe"), #selector(PixelLoupeActions.openInLoupe(_:))),
+                    item(String(localized: "Open in Compare"), #selector(PixelLoupeActions.openInCompare(_:)))]
+        let openReference = item(String(localized: "Open in Reference View"), #selector(PixelLoupeActions.openInReferenceView(_:)))
+        let setReference = item(String(localized: "Set as Reference Photo"), #selector(PixelLoupeActions.setAsReferencePhoto(_:)))
+        let lock = item(String(localized: "Lock to Second Window"), #selector(PixelLoupeActions.lockToSecondWindow(_:)),
+                        key: "\r", modifiers: [.shift, .command])
+        let sections = filmstripOptions == nil
+            ? [open, [openReference, setReference], [lock]]
+            : [[setReference], [lock], open, [openReference]]
+        for section in sections {
+            section.forEach(menu.addItem)
+            menu.addItem(.separator())
+        }
 
         let reveal = NSMenuItem(title: String(localized: "Show in Finder"), action: #selector(revealInFinder(_:)), keyEquivalent: "")
         reveal.target = self
@@ -153,7 +160,11 @@ extension GridViewController {
         remove.setAccessibilityIdentifier("contextRemovePhoto")
         menu.addItem(remove)
         menu.addItem(.separator())
-        menu.addItem(NSMenuItem(title: String(localized: "View Options…"), action: #selector(PixelLoupeActions.showViewOptions(_:)), keyEquivalent: ""))
+        if let filmstripOptions {
+            menu.addItem(submenu(filmstripOptions.title, filmstripOptions))
+        } else {
+            menu.addItem(NSMenuItem(title: String(localized: "View Options…"), action: #selector(PixelLoupeActions.showViewOptions(_:)), keyEquivalent: ""))
+        }
         return menu
     }
 

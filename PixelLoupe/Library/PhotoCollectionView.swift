@@ -20,6 +20,13 @@ class RangeSelectingCollectionView: NSCollectionView {
         didSet { updateTrackingAreas() }
     }
     private var hoverTracking: NSTrackingArea?
+    /// The right-click menu for an item (the filmstrip's).
+    var menuProvider: ((IndexPath) -> NSMenu?)?
+
+    override func menu(for event: NSEvent) -> NSMenu? {
+        guard let menuProvider else { return super.menu(for: event) }
+        return indexPath(at: event).flatMap(menuProvider)
+    }
     private var hoveredIndexPath: IndexPath?
 
     override func updateTrackingAreas() {

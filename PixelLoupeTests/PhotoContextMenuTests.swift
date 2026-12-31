@@ -45,6 +45,32 @@ struct PhotoContextMenuTests {
         #expect(titles.filter(expected.contains) == expected)
     }
 
+    @Test("The filmstrip's menu starts with the reference photo and ends with its View Options")
+    func filmstripMenu() throws {
+        let (controller, order, directory) = try makeWindow()
+        defer { controller.close(); _ = directory }
+        let filmstrip = controller.rootViewController.filmstrip
+        filmstrip.view.layoutSubtreeIfNeeded()
+        let menu = try #require(filmstrip.contextMenu(at: IndexPath(item: 1, section: 0)))
+        #expect(menu.items.prefix(4).map { $0.isSeparatorItem ? "-" : $0.title }
+            == ["Set as Reference Photo", "-", "Lock to Second Window", "-"])
+        #expect(controller.state.selectedPhotoIDs == [order[1]])
+        let options = try #require(menu.items.last?.submenu)
+        #expect(options.items.filter { !$0.isSeparatorItem }.map(\.title) == [
+            "Show Badges", "Ignore Clicks on Badges", "Show Ratings and Picks", "Show Stack Counts",
+            "Show Image Info Tooltips", "Show Index Number", "Show Photos in Navigator on Mouse-Over",
+        ])
+    }
+
+    @Test("The filmstrip's options turn off stars, badge clicks and the other marks")
+    func filmstripCellOptions() {
+        var options = FilmstripViewOptions()
+        #expect(!options.cellOptions.showsBadges && options.cellOptions.showsRating && !options.cellOptions.clicksMarks)
+        options.showsRatingsAndPicks = false
+        options.ignoresBadgeClicks = true
+        #expect(!options.cellOptions.showsRating && !options.cellOptions.showsFlags && !options.cellOptions.clicksBadges)
+    }
+
     @Test("⇧B makes a Quick Collection the target, adds the photo and moves to the next")
     func addToQuickCollectionAndNext() throws {
         let (controller, order, directory) = try makeWindow()

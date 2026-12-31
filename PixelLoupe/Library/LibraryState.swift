@@ -68,6 +68,8 @@ final class LibraryState {
         case developTool
         /// Develop's Before/After view (View ▸ Before/After).
         case beforeAfter
+        /// The pointer moved over a filmstrip photo the Navigator should show.
+        case navigatorHover
         /// Develop's Reference View was opened or closed, or its Reference photo changed.
         case referenceView
         /// The zoom (Navigator, click-to-zoom, Z): Fit or Fill, the zoom ratio, zoomed or not, where.
@@ -157,6 +159,11 @@ final class LibraryState {
     /// Develop's Reference View (`nil`: closed).
     var referenceView: ReferenceView? {
         didSet { if referenceView != oldValue { notify(.referenceView) } }
+    }
+
+    /// The photo under the pointer in the filmstrip, for the Navigator to show (nil: the active photo).
+    var navigatorHoverPhotoID: NSManagedObjectID? {
+        didSet { if navigatorHoverPhotoID != oldValue { notify(.navigatorHover) } }
     }
 
     /// The photo chosen with Set as Reference Photo, which Reference View opens with.

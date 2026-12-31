@@ -21,6 +21,12 @@ final class PhotoGridItem: NSCollectionViewItem {
         return .init(count: stack.photos.count, isCollapsed: stack.isCollapsed, isTop: photo.stackPosition == 1)
     }
 
+    /// The filmstrip's image info tooltip, under the file name: when the photo was taken and its size.
+    static func imageInfo(for photo: Photo) -> String {
+        [PhotoLabelField.captureDate, .currentDimensions].map { $0.text(for: photo, file: nil) }
+            .filter { !$0.isEmpty }.joined(separator: "\n")
+    }
+
     static let identifier = NSUserInterfaceItemIdentifier("PhotoGridItem")
     nonisolated static let footerHeight: CGFloat = 20
 
@@ -70,6 +76,7 @@ final class PhotoGridItem: NSCollectionViewItem {
         cellView.setInfoBadge(Self.infoBadge(for: photo))
         cellView.setStack(Self.stackInfo(for: photo))
         cellView.setCopy(name: photo.isVirtualCopy ? (photo.copyName ?? String(localized: "Copy")) : nil, fileName: photo.fileName)
+        cellView.setToolTipDetails(options.usesSmallIndex && options.showsTooltips ? Self.imageInfo(for: photo) : nil)
 
         let id = photo.id
         guard id != representedPhotoID || reloadThumbnail else { return }
@@ -381,7 +388,9 @@ final class PhotoGridCellView: NSView {
     }
 
     /// The expanded cell's index number is twice the compact cell's.
-    private var indexFont: NSFont { .systemFont(ofSize: options.isExpanded ? 124 : 62, weight: .black) }
+    private var indexFont: NSFont {
+        options.usesSmallIndex ? .systemFont(ofSize: 10, weight: .bold) : .systemFont(ofSize: options.isExpanded ? 124 : 62, weight: .black)
+    }
 
     /// The digits touch the cell's top and left edges.
     private func layoutIndexNumber() {
@@ -392,7 +401,8 @@ final class PhotoGridCellView: NSView {
         var fit = CGAffineTransform(scaleX: scale, y: scale)
         indexLayer.path = indexOutline.copy(using: &fit)
         size = CGSize(width: size.width * scale, height: size.height * scale)
-        indexLayer.frame = CGRect(x: 0, y: bounds.height - size.height, width: size.width, height: size.height)
+        let inset: CGFloat = options.usesSmallIndex ? 5 : 0
+        indexLayer.frame = CGRect(x: inset, y: bounds.height - size.height - inset, width: size.width, height: size.height)
     }
 
     /// The outline of the digits in `text` with its lower left at the origin, so it can sit exactly in a corner.
@@ -420,7 +430,7 @@ final class PhotoGridCellView: NSView {
     /// The number in the cell's appearance: white or black at 15%.
     private func colorIndexNumber() {
         let dark = effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
-        indexLayer.fillColor = NSColor(white: dark ? 1 : 0, alpha: 0.15).cgColor
+        indexLayer.fillColor = NSColor(white: dark ? 1 : 0, alpha: options.usesSmallIndex ? 0.55 : 0.15).cgColor
     }
 
     override func viewDidChangeBackingProperties() {
@@ -434,6 +444,7 @@ final class PhotoGridCellView: NSView {
         self.options = options
         copyLabel.isHidden = copyName == nil || !options.showsExtras || options.isExpanded
         indexLayer.isHidden = !options.showsIndex
+        stackBadge.isHidden = stackInfo?.isTop != true || !options.showsStackCounts
         // Its size goes with the style.
         drawIndexNumber()
         for (constraint, base) in belowHeader { constraint.constant = base + options.headerHeight }
@@ -612,7 +623,7 @@ final class PhotoGridCellView: NSView {
     /// it. A rating or flag the photo has always shows; the empty places to click for one show under the
     /// pointer, and in expanded cells all the time unless View Options says otherwise.
     private func updateControls() {
-        let clickable = actions != nil && options.showsExtras
+        let clickable = actions != nil && options.showsExtras && options.clicksMarks
         let invites = clickable && (isHovering || (options.isExpanded && !options.showsClickableOnHoverOnly))
 
         // The expanded footer is set larger.
@@ -666,7 +677,7 @@ final class PhotoGridCellView: NSView {
         flagTrailing?.constant = -6 - ends
         badgeBottom?.constant = -4 - options.bottomLabelHeight - (infoBadge.isHidden ? 0 : 18)
         badgeStack?.isHidden = badges.isEmpty
-        for button in badgeButtons { button.isClickable = clickable }
+        for button in badgeButtons { button.isClickable = actions != nil && options.showsExtras && options.clicksBadges }
     }
 
     // MARK: - Hover
@@ -747,8 +758,16 @@ final class PhotoGridCellView: NSView {
     private var copyName: String?
     private var fileNameToolTip: String?
 
+    private var toolTipDetails: String?
+
+    /// More lines for the tooltip, under the file name.
+    func setToolTipDetails(_ details: String?) {
+        toolTipDetails = details
+        updateToolTip()
+    }
+
     private func updateToolTip() {
-        toolTip = options.showsTooltips ? fileNameToolTip : nil
+        toolTip = options.showsTooltips ? [fileNameToolTip, toolTipDetails].compactMap { $0 }.joined(separator: "\n") : nil
     }
 
     private func updateAccessibilityValue() {
@@ -786,7 +805,7 @@ final class PhotoGridCellView: NSView {
     func setStack(_ info: StackInfo?) {
         guard info != stackInfo else { return }
         stackInfo = info
-        stackBadge.isHidden = info?.isTop != true
+        stackBadge.isHidden = info?.isTop != true || !options.showsStackCounts
         defer { updateControls() }
         if let info, info.isTop {
             stackBadge.title = " \(info.count)"

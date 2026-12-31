@@ -662,6 +662,10 @@ photo, lock it to the second window, go to its folder or one of its collections,
 history steps, and copy, paste or re-read its metadata. **Render to DNG** bakes the photo's edits into a new Linear DNG
 beside it (`IMG_0001-Render.dng`). **Email Photo** attaches JPEGs, 2,048 pixels on the long edge, to a new message.
 
+In the filmstrip, Set as Reference Photo and Lock to Second Window come first, and **View Options** at the bottom chooses
+what its thumbnails show: badges (and whether clicking one opens what it stands for), ratings and picks, stack counts,
+image info tooltips, index numbers, and whether the Navigator shows the photo under the pointer.
+
 ## Collections
 
 The Collections section of the left sidebar (below the folders) holds, as in Lightroom:
