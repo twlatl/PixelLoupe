@@ -201,6 +201,7 @@ Developer ID, as notarization requires. The disk image is APFS with LZFSE compre
 | `R` | Crop & Straighten (Develop); in the crop tool `Return` applies, `Esc` cancels, `X` flips the orientation, `O` cycles the guide overlay, `⇧O` turns it, `⌥`-scroll sizes the Grid guide |
 | `J` | Show or hide shadow and highlight clipping on the Develop preview |
 | `Y` / `⌥Y` / `⇧Y` | Develop's Before/After (View ▸ Before/After): the photo before its edits left of / above the edited photo, or Split Screen (one photo, before left of a line down the middle and after right of it); the same key again goes back to the edited photo |
+| `⇧R` | Develop's Reference View (View ▸ Reference View): a Reference photo held on the left, the photo being developed on the right; again to close it |
 | `\` | Library: show or hide the Library Filter bar (View ▸ Hide Filter Bar; hiding it keeps its filters, and the filmstrip shows "42 of 310 photos" while they leave photos out). Develop: Before Only, the photo before its edits; `\` again shows it edited |
 | `⇧W` | Masking (Develop) |
 | `W` | White Balance Selector: click something that should be neutral gray (Develop ▸ Adjust) |
@@ -1140,6 +1141,20 @@ is back at its defaults.
 Press the same key again (or choose the checked item) to go back to the edited photo. The view stays as you move from
 photo to photo. Crop & Straighten, Masking, Remove and Spot Removal show the photo their own way: opening one ends
 Before/After, and choosing a Before/After view closes it. The histogram always shows the edited photo.
+
+## Reference View (Develop)
+
+Reference View holds one photo still on the left, to develop another against it on the right.
+
+- **Photo ▸ Open in Reference View** switches to Develop with the selected photo as the Reference photo. With two or
+  more selected, the second is the Active photo; otherwise it starts as the same photo.
+- **View ▸ Reference View** (`⇧R`) opens it with an empty Reference side.
+- Click a photo in the filmstrip, or drag it to the right side, to make it the Active photo. Drag one to the left side
+  to make it the Reference photo.
+- The Reference photo can only be zoomed (a click) and panned, on its own. All Develop tools, edits, ratings and the
+  histogram act on the Active photo.
+
+`⇧R` again, the ✕ above the Reference photo, choosing a Before/After view or leaving Develop closes it.
 
 ## Export
 

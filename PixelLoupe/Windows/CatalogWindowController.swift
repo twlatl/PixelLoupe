@@ -490,7 +490,15 @@ final class CatalogWindowController: NSWindowController, NSWindowDelegate, NSToo
             // photo their own way, so they close (as in Lightroom).
             guard state.mode == .develop, !selection.isEmpty else { return false }
             if [.crop, .mask, .remove, .retouch].contains(state.developTool) { state.developTool = .adjust }
+            state.referenceView = nil
             state.beforeAfter = state.beforeAfter == view ? nil : view
+        case .referenceView:
+            if state.mode == .develop, state.referenceView != nil {
+                state.referenceView = nil
+            } else {
+                guard !selection.isEmpty else { return false }
+                showReferenceView(ReferenceView())
+            }
         case .whiteBalanceTool:
             guard state.mode == .develop, state.developTool == .adjust else { return false }
             develop.toggleWhiteBalancePicker()
@@ -714,6 +722,33 @@ final class CatalogWindowController: NSWindowController, NSWindowDelegate, NSToo
     @objc func showBeforeAfter(_ sender: NSMenuItem) {
         guard let view = BeforeAfterView(rawValue: sender.tag) else { return }
         _ = perform(.beforeAfter(view))
+    }
+
+    /// Open in Reference View: the photo right-clicked, or from the Photo menu the active one, becomes the Reference
+    /// photo. With more selected, another of them is the Active photo; otherwise the same photo is, until another is
+    /// chosen in the filmstrip.
+    @objc func openInReferenceView(_ sender: Any?) {
+        let selection = state.selectedPhotoIDs
+        guard let reference = referenceCandidate(sender) else { return }
+        showReferenceView(ReferenceView(photoID: reference))
+        state.selectedPhotoIDs = [selection.first { $0 != reference } ?? reference]
+    }
+
+    /// The photo Open in Reference View would hold as the Reference (`nil` for none, or a video).
+    private func referenceCandidate(_ sender: Any?) -> NSManagedObjectID? {
+        let clicked = (sender as? NSMenuItem)?.representedObject as? NSManagedObjectID
+        guard let id = clicked ?? state.selectedPhotoIDs.first, editing.photos([id]).first?.isVideo == false else { return nil }
+        return id
+    }
+
+    private func showReferenceView(_ referenceView: ReferenceView) {
+        if state.mode != .develop { switchTo(.develop) }
+        state.beforeAfter = nil
+        state.referenceView = referenceView
+    }
+
+    @objc func toggleReferenceView(_ sender: Any?) {
+        _ = perform(.referenceView)
     }
 
     /// \ in Library, as in Lightroom. Hiding the bar keeps its filters.
@@ -1402,6 +1437,14 @@ final class CatalogWindowController: NSWindowController, NSWindowDelegate, NSToo
                 return !typing && state.mode == .develop && editing.photos(state.selectedPhotoIDs).first?.enhancedSourceID != nil
             }
             return !typing && state.mode == .develop && !state.selectedPhotoIDs.isEmpty
+        case #selector(openInReferenceView(_:)):
+            return referenceCandidate(item) != nil
+        case #selector(toggleReferenceView(_:)):
+            // Shown with ⇧R in the menu; disabled while typing so the key reaches the text field.
+            let typing = (window?.firstResponder as? NSText)?.isEditable ?? false
+            let isOpen = state.mode == .develop && state.referenceView != nil
+            (item as? NSMenuItem)?.state = isOpen ? .on : .off
+            return !typing && (isOpen || !state.selectedPhotoIDs.isEmpty)
         case #selector(whiteBalanceSelector(_:)):
             // Shown with W in the menu; disabled while typing so the key reaches the text field.
             let typing = (window?.firstResponder as? NSText)?.isEditable ?? false

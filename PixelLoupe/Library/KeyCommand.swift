@@ -37,6 +37,7 @@ enum KeyCommand: Equatable {
     case maskOverlay            // O (in the crop tool, the next guide overlay)
     case cropGuideOrientation   // ⇧O (the crop tool's guide overlay)
     case beforeAfter(BeforeAfterView) // Y left/right, ⌥Y top/bottom, \ before only, ⇧Y split (Develop)
+    case referenceView          // ⇧R (Develop's Reference View)
     case toggleSidebars         // Tab
     case addToTargetCollection  // B
     case cycleInfoOverlay       // I (the loupe's info overlay)
@@ -48,7 +49,7 @@ enum KeyCommand: Equatable {
             .intersection(.deviceIndependentFlagsMask)
             .subtracting([.numericPad, .function, .capsLock])
         // The few shifted commands: Move to Top of Stack, Lightroom's Masking (⇧W), Spot Removal (⇧Q), HDR (⇧H), Radial Gradient (⇧M),
-        // brush feather (⇧[ ⇧]), Before/After Split Screen (⇧Y), the crop guide's orientation (⇧O), and the secondary window's views (⇧G, ⇧E,
+        // brush feather (⇧[ ⇧]), Reference View (⇧R), Before/After Split Screen (⇧Y), the crop guide's orientation (⇧O), and the secondary window's views (⇧G, ⇧E,
         // ⇧C, ⇧N).
         if modifiers == .shift {
             switch event.charactersIgnoringModifiers?.lowercased() {
@@ -56,6 +57,7 @@ enum KeyCommand: Equatable {
             case "}", "]": self = .brushFeather(1)
             case "s": self = .moveToTopOfStack
             case "w": self = .maskingTool
+            case "r": self = .referenceView
             case "q": self = .spotRemovalTool
             case "h": self = .hdr
             case "m": self = .radialMask

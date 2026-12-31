@@ -21,7 +21,13 @@ final class DevelopViewController: NSViewController, MTKViewDelegate {
     private let hdrColorSpace = CGColorSpace(name: CGColorSpace.extendedLinearDisplayP3)!
 
     private var metalView: MTKView!
-    private let previewContainer = MatteView()
+    private lazy var previewContainer = DevelopMatteView(store: store)
+    private lazy var referencePane = ReferencePaneView(store: store)
+    private let activeLabel = NSTextField(labelWithString: String(localized: "Active"))
+    /// The canvas's top and leading edges, which move to make room for Reference View.
+    private var canvasTop: NSLayoutConstraint!
+    private var canvasLeading: NSLayoutConstraint!
+    private var referenceConstraints: [NSLayoutConstraint] = []
     private let panel = AdjustmentsPanelViewController()
     private let infoLabel = NSTextField(labelWithString: "")
     private let messageLabel = NSTextField(labelWithString: "")
@@ -256,14 +262,37 @@ final class DevelopViewController: NSViewController, MTKViewDelegate {
         // Redraw the preview when the theme or Matte Color changes.
         previewContainer.onMatteChange = { [weak self] in self?.metalView.needsDisplay = true }
 
+        referencePane.isHidden = true
+        activeLabel.isHidden = true
+        activeLabel.font = .systemFont(ofSize: 13, weight: .medium)
+        activeLabel.textColor = .secondaryLabelColor
+        for view in [referencePane, activeLabel] as [NSView] {
+            view.translatesAutoresizingMaskIntoConstraints = false
+            previewContainer.addSubview(view)
+        }
+        referencePane.onClose = { [weak self] in self?.state.referenceView = nil }
+        previewContainer.onDropPhoto = { [weak self] id, point in self?.dropped(id, at: point) }
+        canvasTop = metalView.topAnchor.constraint(equalTo: previewContainer.safeAreaLayoutGuide.topAnchor, constant: 12)
+        canvasLeading = metalView.leadingAnchor.constraint(equalTo: previewContainer.leadingAnchor, constant: 12)
+        referenceConstraints = [
+            referencePane.topAnchor.constraint(equalTo: previewContainer.safeAreaLayoutGuide.topAnchor, constant: 12),
+            referencePane.leadingAnchor.constraint(equalTo: previewContainer.leadingAnchor, constant: 12),
+            referencePane.trailingAnchor.constraint(equalTo: previewContainer.centerXAnchor, constant: -8),
+            referencePane.bottomAnchor.constraint(equalTo: metalView.bottomAnchor),
+            metalView.leadingAnchor.constraint(equalTo: previewContainer.centerXAnchor, constant: 8),
+            activeLabel.topAnchor.constraint(equalTo: referencePane.topAnchor),
+            activeLabel.centerXAnchor.constraint(equalTo: metalView.centerXAnchor),
+            metalView.topAnchor.constraint(equalTo: activeLabel.bottomAnchor, constant: 8),
+        ]
+
         NSLayoutConstraint.activate([
             previewContainer.topAnchor.constraint(equalTo: container.topAnchor),
             previewContainer.leadingAnchor.constraint(equalTo: container.leadingAnchor),
             previewContainer.bottomAnchor.constraint(equalTo: container.bottomAnchor),
             previewContainer.trailingAnchor.constraint(equalTo: container.trailingAnchor),
 
-            metalView.topAnchor.constraint(equalTo: previewContainer.safeAreaLayoutGuide.topAnchor, constant: 12),
-            metalView.leadingAnchor.constraint(equalTo: previewContainer.leadingAnchor, constant: 12),
+            canvasTop,
+            canvasLeading,
             metalView.trailingAnchor.constraint(equalTo: previewContainer.trailingAnchor, constant: -12),
             metalView.bottomAnchor.constraint(equalTo: infoLabel.topAnchor, constant: -8),
             beforeAfterOverlay.topAnchor.constraint(equalTo: metalView.topAnchor),
@@ -392,6 +421,8 @@ final class DevelopViewController: NSViewController, MTKViewDelegate {
                 updateSuperResolutionStatus()
             case .importStatus:
                 updateSuperResolutionStatus()
+            case .referenceView:
+                updateReferenceView()
             case .focusPoints:
                 loadFocusPoints()
                 metalView.needsDisplay = true
@@ -410,6 +441,7 @@ final class DevelopViewController: NSViewController, MTKViewDelegate {
             }
         }
         configureZoom()
+        updateReferenceView()
         NotificationCenter.default.addObserver(
             self, selector: #selector(contextObjectsDidChange(_:)),
             name: .NSManagedObjectContextObjectsDidChange, object: store.viewContext
@@ -2588,8 +2620,46 @@ final class DevelopViewController: NSViewController, MTKViewDelegate {
         showHistory()
     }
 
+    // MARK: - Reference View
+
+    private func updateReferenceView() {
+        let reference = state.referenceView
+        let isOpen = reference != nil
+        if isOpen == referencePane.isHidden {
+            // Off before on, so the two never conflict.
+            if isOpen {
+                NSLayoutConstraint.deactivate([canvasTop, canvasLeading])
+                NSLayoutConstraint.activate(referenceConstraints)
+            } else {
+                NSLayoutConstraint.deactivate(referenceConstraints)
+                NSLayoutConstraint.activate([canvasTop, canvasLeading])
+            }
+            referencePane.isHidden = !isOpen
+            activeLabel.isHidden = !isOpen
+            previewContainer.acceptsPhotos = isOpen
+            metalView.needsDisplay = true
+        }
+        referencePane.show(reference?.photoID)
+    }
+
+    private func dropped(_ id: NSManagedObjectID, at point: CGPoint) {
+        if point.x < previewContainer.bounds.midX {
+            state.referenceView?.photoID = id
+            // Pressing on the filmstrip selected the dragged photo; the Active photo stays what it was.
+            if let before = state.selectionBeforeDrag, !before.isEmpty { state.selectedPhotoIDs = before }
+        } else {
+            state.selectedPhotoIDs = [id]
+        }
+        state.selectionBeforeDrag = nil
+    }
+
     /// Picks up changes made elsewhere, such as undo, for the photo being shown.
     @objc private func contextObjectsDidChange(_ notification: Notification) {
+        // The Reference photo was removed from the catalog.
+        let deleted = notification.userInfo?[NSDeletedObjectsKey] as? Set<NSManagedObject> ?? []
+        if let id = state.referenceView?.photoID, deleted.contains(where: { $0.objectID == id }) {
+            state.referenceView?.photoID = nil
+        }
         guard let photo = displayedPhoto else { return }
         let updated = notification.userInfo?[NSUpdatedObjectsKey] as? Set<NSManagedObject> ?? []
         let refreshed = notification.userInfo?[NSRefreshedObjectsKey] as? Set<NSManagedObject> ?? []

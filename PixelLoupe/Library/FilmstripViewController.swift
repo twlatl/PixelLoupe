@@ -343,6 +343,13 @@ final class FilmstripViewController: NSViewController, NSCollectionViewDelegate 
         dataSource.itemIdentifier(for: indexPath).map { PhotoDrag.pasteboardWriter(for: $0, store: store) }
     }
 
+    func collectionView(_ collectionView: NSCollectionView, draggingSession session: NSDraggingSession,
+                        willBeginAt screenPoint: NSPoint, forItemsAt indexPaths: Set<IndexPath>) {
+        state.selectionBeforeDrag = self.collectionView.selectionBeforeMouseDown.sorted().compactMap {
+            dataSource.itemIdentifier(for: $0)
+        }
+    }
+
     func collectionView(_ collectionView: NSCollectionView, didSelectItemsAt indexPaths: Set<IndexPath>) {
         syncSelection()
     }

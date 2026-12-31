@@ -683,6 +683,12 @@ final class GridViewController: NSViewController, NSCollectionViewDelegate, NSFe
         let photos = selectedPhotos
         let menu = NSMenu()
 
+        // Handled by the catalog window, like Photo ▸ Open in Reference View, but for the photo clicked.
+        let reference = NSMenuItem(title: String(localized: "Open in Reference View"), action: #selector(PixelLoupeActions.openInReferenceView(_:)), keyEquivalent: "")
+        reference.representedObject = clickedPhoto
+        menu.addItem(reference)
+        menu.addItem(.separator())
+
         let ratings = Set(photos.map(\.rating))
         let ratingMenu = NSMenu(title: String(localized: "Rating"))
         for item in RatingFormatter.ratingItems(target: self) {

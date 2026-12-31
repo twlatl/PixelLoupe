@@ -61,6 +61,12 @@ final class PhotoViewer: NSView {
         }
     }
 
+    /// Whether a missing file's banner offers Locate…, which acts on the selected photo.
+    var showsLocateButton = true {
+        didSet { locateButton?.isHidden = !showsLocateButton }
+    }
+    private weak var locateButton: NSButton?
+
     /// Why the photo on show isn't at full quality yet: nothing of it to show, or a render on the way.
     enum Loading: Equatable { case loading, rendering }
 
@@ -141,6 +147,7 @@ final class PhotoViewer: NSView {
         missingBanner.isHidden = true
         let button = NSButton(title: String(localized: "Locate…"), target: nil, action: #selector(PixelLoupeActions.locateMissingPhoto(_:)))
         button.setAccessibilityIdentifier("viewerLocateButton")
+        locateButton = button
         let stack = NSStackView(views: [missingLabel, button])
         stack.spacing = 12
         stack.edgeInsets = NSEdgeInsets(top: 8, left: 14, bottom: 8, right: 10)

@@ -152,6 +152,8 @@ import AppKit
     @objc optional func chooseCropGuideOverlays(_ sender: Any?)
     @objc optional func chooseCropGuideOverlay(_ sender: NSMenuItem)
     @objc optional func showBeforeAfter(_ sender: NSMenuItem)
+    @objc optional func openInReferenceView(_ sender: Any?)
+    @objc optional func toggleReferenceView(_ sender: Any?)
     @objc optional func removePhoto(_ sender: Any?)
     @objc optional func removeSelectedPhotos(_ sender: Any?)
     @objc optional func removeAndTrashPhotos(_ sender: Any?)
@@ -361,6 +363,8 @@ enum MainMenu {
         }
         menu.addItem(submenuItem(labelMenu))
         menu.addItem(.separator())
+        menu.addItem(item(String(localized: "Open in Reference View"), #selector(PixelLoupeActions.openInReferenceView(_:))))
+        menu.addItem(.separator())
         // Lightroom's shortcut for Create Virtual Copy is ⌘'.
         menu.addItem(item(String(localized: "Create Virtual Copy"), #selector(PixelLoupeActions.createVirtualCopy(_:)), "'"))
         menu.addItem(item(String(localized: "Set Copy as Master"), #selector(PixelLoupeActions.setCopyAsMaster(_:))))
@@ -448,6 +452,8 @@ enum MainMenu {
         menu.addItem(item(String(localized: "Select Background"), #selector(PixelLoupeActions.addBackgroundMask(_:))))
         menu.addItem(item(String(localized: "Show Mask Overlay"), #selector(PixelLoupeActions.showMaskOverlay(_:)), "o", modifiers: []))
         menu.addItem(submenuItem(beforeAfterMenu()))
+        // Lightroom's ⇧R.
+        menu.addItem(item(String(localized: "Reference View"), #selector(PixelLoupeActions.toggleReferenceView(_:)), "r", modifiers: .shift))
         menu.addItem(.separator())
         // = and - (Lightroom's thumbnail size keys) are single-key shortcuts handled by the window.
         menu.addItem(item(String(localized: "Larger Thumbnails"), #selector(PixelLoupeActions.increaseThumbnailSize(_:))))

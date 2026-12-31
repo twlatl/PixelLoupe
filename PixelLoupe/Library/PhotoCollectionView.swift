@@ -11,6 +11,8 @@ protocol PhotoCollectionViewDelegate: AnyObject {
 class RangeSelectingCollectionView: NSCollectionView {
     /// The item range selections extend from: the last item clicked without Shift.
     private(set) var selectionAnchor: IndexPath?
+    /// What was selected before the latest mouse down, which may have selected the item pressed.
+    private(set) var selectionBeforeMouseDown: Set<IndexPath> = []
 
     /// Called as the pointer moves onto another item (nil off the items), for the secondary
     /// window's Loupe – Live. Pointer tracking is only set up while this is set.
@@ -48,6 +50,7 @@ class RangeSelectingCollectionView: NSCollectionView {
     }
 
     override func mouseDown(with event: NSEvent) {
+        selectionBeforeMouseDown = selectionIndexPaths
         let modifiers = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
         if modifiers.contains(.shift), event.clickCount == 1, allowsMultipleSelection,
            let clicked = indexPath(at: event), selectRange(to: clicked, adding: modifiers.contains(.command)) {
