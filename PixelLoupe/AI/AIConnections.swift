@@ -14,6 +14,7 @@ final class AIConnections {
     static let didChangeNotification = Notification.Name("AIConnectionsDidChange")
 
     private static let selectedProviderKey = "AISelectedProvider"
+    private static func modelKey(_ provider: AIProvider) -> String { "AIModel.\(provider.rawValue)" }
 
     /// The Keychain, except while hosting unit tests, which mustn't read the user's keys.
     private static var defaultStore: any AICredentialStore {
@@ -22,6 +23,7 @@ final class AIConnections {
     }
 
     let credentialStore: any AICredentialStore
+    private let defaults: UserDefaults
 
     /// Providers with a key stored, in `AIProvider.allCases` order.
     private(set) var connected: [AIProvider]
@@ -29,10 +31,17 @@ final class AIConnections {
     /// The provider prompts go to when several are connected. `nil` uses the first connected one.
     private(set) var selectedProvider: AIProvider?
 
-    init(credentialStore: any AICredentialStore) {
+    /// The model picked for each provider that has had one picked.
+    private var chosenModels: [AIProvider: String]
+
+    init(credentialStore: any AICredentialStore, defaults: UserDefaults = Defaults.store) {
         self.credentialStore = credentialStore
+        self.defaults = defaults
         connected = AIProvider.allCases.filter(credentialStore.hasCredentials)
-        selectedProvider = Defaults.store.string(forKey: Self.selectedProviderKey).flatMap(AIProvider.init(rawValue:))
+        chosenModels = Dictionary(uniqueKeysWithValues: AIProvider.allCases.compactMap { provider in
+            defaults.string(forKey: Self.modelKey(provider)).map { (provider, $0) }
+        })
+        selectedProvider = defaults.string(forKey: Self.selectedProviderKey).flatMap(AIProvider.init(rawValue:))
     }
 
     func isConnected(_ provider: AIProvider) -> Bool { connected.contains(provider) }
@@ -64,7 +73,7 @@ final class AIConnections {
         connected.removeAll { $0 == provider }
         if selectedProvider == provider {
             selectedProvider = nil
-            Defaults.store.removeObject(forKey: Self.selectedProviderKey)
+            defaults.removeObject(forKey: Self.selectedProviderKey)
         }
         changed()
     }
@@ -73,8 +82,21 @@ final class AIConnections {
     func select(_ provider: AIProvider) {
         guard isConnected(provider) else { return }
         selectedProvider = provider
-        Defaults.store.set(provider.rawValue, forKey: Self.selectedProviderKey)
+        defaults.set(provider.rawValue, forKey: Self.selectedProviderKey)
         changed()
+    }
+
+    /// The model `provider`'s prompts run on: the one picked, while it's still offered, else its default.
+    func model(for provider: AIProvider) -> AIModel {
+        provider.models.first { $0.id == chosenModels[provider] } ?? provider.defaultModel
+    }
+
+    /// Runs prompts on `model` from now on, which also makes its provider the active one.
+    func choose(_ model: AIModel, for provider: AIProvider) {
+        guard isConnected(provider), provider.models.contains(model) else { return }
+        chosenModels[provider] = model.id
+        defaults.set(model.id, forKey: Self.modelKey(provider))
+        select(provider)
     }
 
     private func changed() {

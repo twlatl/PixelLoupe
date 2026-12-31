@@ -703,10 +703,22 @@ provider, separately from any chat subscription). The key is checked with the pr
 a provider connected, the toolbar gains a sparkle button and two panels appear:
 
 - **Develop**, below Lens Corrections: describe an edit ("warm it up and lift the shadows"). The provider is shown the
-  photo's thumbnail and current values, and moves the Develop sliders for the whole photo. It's one step to undo.
+  photo's thumbnail and current values, and can move the Develop sliders for the whole photo, add grain, crop and
+  straighten ("crop tight around the guitar"). It says what it couldn't do, and each request is one step to undo.
 - **Library**, below Location: describe what to select ("shot with the Fuji XF 35 1.4", "a person in a red shirt").
   The selection is made from the photos the grid is showing. Metadata is matched in the catalog; what's *in* a picture
-  is answered by sending the provider small copies of the photos, up to 1,000 per request.
+  is answered by sending the provider small copies of the photos, 20 at a time. Every photo that the metadata
+  doesn't rule out is looked at, so thousands of photos take several minutes and are billed accordingly. Ask for a
+  collection ("…and create a new collection '2018 Guitars'") and the matches go into a new one.
+
+The menu beside **Submit** picks the model the request runs on, from every connected provider: Claude Sonnet 5.6
+(the default), Opus 5.6, Fable 5.2 and Haiku 5.5; GPT-6.2 Sol (the default), 6.3 Astra, 6.1 Terra and 6 Luna; Grok 4.7
+(the default) and 4.3. The choice is remembered. Larger models cost more, which matters most when thousands of photos
+are searched.
+
+When a request finishes, the line under the prompt shows the tokens it used, as the provider counted them (**in** is
+what was sent, pictures included; **out** is the answer and the model's thinking). A Library search shows the running
+total as it goes. After **Cancel**, the count leaves out calls that hadn't answered yet, which may still be billed.
 
 Return submits, Option-Return starts a new line, and Cancel stops a request. Originals are never sent.
 

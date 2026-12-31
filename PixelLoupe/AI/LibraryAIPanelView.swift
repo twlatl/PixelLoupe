@@ -7,16 +7,22 @@ import CoreData
 final class LibraryAIPanelView: NSView {
     let promptView = AIPromptView(placeholder: String(localized: "Select photos of airplanes"))
 
-    var connections = AIConnections.shared
+    var connections = AIConnections.shared {
+        didSet { promptView.connections = connections }
+    }
     var client: any AIChatting = AIClient()
 
     /// The photos the grid is showing, which is what a request is about.
     var scope: () -> [NSManagedObjectID] = { [] }
     /// Selects the matches.
     var onSelect: (([NSManagedObjectID]) -> Void)?
+    /// Shows a collection the request made.
+    var onShowCollection: ((PhotoCollection) -> Void)?
 
     private let store: CatalogStore
     private(set) var task: Task<Void, Never>?
+    /// Counts the running request's tokens.
+    private var meter = AIUsageMeter()
 
     init(store: CatalogStore) {
         self.store = store
@@ -57,7 +63,7 @@ final class LibraryAIPanelView: NSView {
     private func cancel() {
         task?.cancel()
         task = nil
-        promptView.endWork(message: "")
+        promptView.endWork(message: meter.total.summary ?? "")
     }
 
     private func submit(_ prompt: String) {
@@ -68,17 +74,24 @@ final class LibraryAIPanelView: NSView {
             return
         }
         cancel()
-        promptView.beginWork(message: String(localized: "Asking \(provider.displayName)…"))
+        let model = connections.model(for: provider)
+        promptView.beginWork(message: String(localized: "Asking \(model.name)…"))
         let searcher = AILibrarySearcher(store: store, client: client)
+        let meter = AIUsageMeter()
+        self.meter = meter
         task = Task { [weak self] in
             let message: String
             do {
-                let result = try await searcher.search(prompt, in: shown, provider: provider) { done, total in
-                    guard !Task.isCancelled else { return }
-                    self?.promptView.status = String(localized: "Looking at photos: \(done) of \(total)…")
+                let result = try await AIUsageMeter.$current.withValue(meter) {
+                    try await searcher.search(prompt, in: shown, provider: provider, model: model) { done, total in
+                        guard !Task.isCancelled else { return }
+                        // The count so far, to stop by if it runs higher than expected.
+                        self?.promptView.status = [String(localized: "Looking at photos: \(done) of \(total)…"), meter.total.summary]
+                            .compactMap { $0 }.joined(separator: " ")
+                    }
                 }
                 try Task.checkCancellation()
-                if !result.matches.isEmpty { self?.onSelect?(result.matches) }
+                self?.finish(result)
                 message = Self.summary(of: result)
             } catch {
                 guard !Task.isCancelled else { return }
@@ -86,8 +99,18 @@ final class LibraryAIPanelView: NSView {
             }
             guard let self else { return }
             task = nil
-            promptView.endWork(message: message)
+            promptView.endWork(message: [message, meter.total.summary].compactMap { $0 }.joined(separator: " "))
         }
+    }
+
+    /// Makes the collection the request asked for, then selects the matches.
+    private func finish(_ result: AILibrarySearcher.Result) {
+        guard !result.matches.isEmpty else { return }
+        if let name = result.collectionName {
+            let collection = CollectionEditing(store: store).create(.collection, named: name, in: nil, photos: result.matches)
+            onShowCollection?(collection)
+        }
+        onSelect?(result.matches)
     }
 
     static func summary(of result: AILibrarySearcher.Result) -> String {
@@ -96,8 +119,14 @@ final class LibraryAIPanelView: NSView {
         case 1: String(localized: "Selected 1 photo.")
         default: String(localized: "Selected \(result.matches.count) photos.")
         }
-        if result.skipped > 0 {
-            summary += " " + String(localized: "Only the first \(AILibrarySearcher.visualLimit) were looked at; filter the grid to search the rest.")
+        if let name = result.collectionName, !result.matches.isEmpty {
+            summary += " " + String(localized: "Added to the new collection “\(name)”.")
+        }
+        if result.unchecked > 0 {
+            summary += " " + String(localized: "Photos not looked at: \(result.unchecked).")
+        }
+        if let failure = result.failure {
+            summary += " " + String(localized: "The search stopped early: \(failure)")
         }
         return summary
     }

@@ -23,6 +23,8 @@ nonisolated struct AILibraryQuery: Decodable, Equatable, Sendable {
     var dateTo: String?
     /// What must be seen in the picture, or `nil` when the metadata says it all.
     var visual: String?
+    /// The name of a new collection the request asks to put the matches in.
+    var collection: String?
 
     static let systemPrompt = """
         You turn a request to select photos in a photo library into a filter. Answer with JSON only, \
@@ -31,8 +33,10 @@ nonisolated struct AILibraryQuery: Decodable, Equatable, Sendable {
         focalLengthMax (mm), ratingMin, ratingMax (0 to 5 stars), flag ("picked", "rejected" or \
         "unflagged"), colorLabel ("red", "yellow", "green", "blue", "purple" or "none"), dateFrom, \
         dateTo (capture dates as yyyy-MM-dd, both inclusive), visual (a short description of what must \
-        be seen in the picture, only for what the other fields can't express). An exact value sets both \
-        the minimum and the maximum.
+        be seen in the picture, only for what the other fields can't express), collection (the name of \
+        a new collection, only when the request asks to make one from the photos it selects). An \
+        exact value sets both the minimum and the maximum. A year sets dateFrom and dateTo to its \
+        first and last days.
         """
 
     /// The metadata part as Core Data predicates, all of which a photo must satisfy.
@@ -123,12 +127,10 @@ nonisolated struct AILibraryQuery: Decodable, Equatable, Sendable {
 /// Resolves a Library prompt to the photos to select, among the ones the grid is showing.
 ///
 /// The provider reads the prompt into an ``AILibraryQuery``. The catalog answers its metadata part;
-/// for a description of the picture, the provider is then shown small copies of the photos that are
-/// left, a batch at a time.
+/// for a description of the picture, the provider is then shown small copies of all the photos that
+/// are left, a batch at a time.
 @MainActor
 struct AILibrarySearcher {
-    /// The most photos one prompt shows a provider, which is what it's billed for.
-    static let visualLimit = 1_000
     nonisolated static let batchSize = 20
     private static let batchesAtOnce = 4
     /// Long edge of the copies the provider sees.
@@ -146,8 +148,21 @@ struct AILibrarySearcher {
 
     struct Result: Equatable {
         var matches: [NSManagedObjectID]
-        /// How many photos were left out because of `visualLimit`.
-        var skipped = 0
+        /// The name of the collection the request asked for.
+        var collectionName: String?
+        /// How many photos couldn't be looked at: no readable thumbnail, a batch the provider
+        /// wouldn't answer, or the search stopping early.
+        var unchecked = 0
+        /// What stopped the search before the last photo. The matches found until then are kept.
+        var failure: String?
+    }
+
+    /// What became of one batch.
+    private enum Batch: Sendable {
+        case looked(found: [NSManagedObjectID], count: Int, unread: Int)
+        /// The provider answered, but not usably; the other batches can still be asked.
+        case unanswered(count: Int)
+        case failed(any Error)
     }
 
     private struct Candidate: Sendable {
@@ -159,18 +174,21 @@ struct AILibrarySearcher {
     /// The photos of `scope` that match `prompt`, in `scope`'s order. `progress` reports how far
     /// looking at the pictures has got.
     func search(
-        _ prompt: String, in scope: [NSManagedObjectID], provider: AIProvider,
+        _ prompt: String, in scope: [NSManagedObjectID], provider: AIProvider, model: AIModel? = nil,
         progress: (_ done: Int, _ total: Int) -> Void = { _, _ in }
     ) async throws -> Result {
         guard !scope.isEmpty else { return Result(matches: []) }
+        let model = model ?? provider.defaultModel
         let today = Date().formatted(.iso8601.year().month().day())
         let answer = try await client.chat([
             AIChatMessage(.system, AILibraryQuery.systemPrompt),
             AIChatMessage(.user, "Today is \(today).\nRequest: \(prompt)"),
-        ], provider: provider)
+        ], provider: provider, model: model)
         guard let query = AIAnswer.decode(AILibraryQuery.self, from: answer) else { throw AIError.unexpectedResponse(provider) }
         let visual = query.visual?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         let predicates = query.predicates
+        let name = query.collection?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let collectionName = name?.isEmpty == false ? name : nil
         guard !predicates.isEmpty || !visual.isEmpty else { return Result(matches: []) }
 
         var ids = scope
@@ -181,32 +199,53 @@ struct AILibrarySearcher {
             let found = Set(try store.viewContext.fetch(request))
             ids = scope.filter(found.contains)
         }
-        guard !visual.isEmpty, !ids.isEmpty else { return Result(matches: ids) }
+        guard !visual.isEmpty, !ids.isEmpty else { return Result(matches: ids, collectionName: collectionName) }
 
-        let looked = Array(ids.prefix(Self.visualLimit))
-        let candidates = try candidates(looked)
+        let candidates = try candidates(ids)
         let batches = stride(from: 0, to: candidates.count, by: Self.batchSize).map {
             Array(candidates[$0..<min($0 + Self.batchSize, candidates.count)])
         }
         progress(0, candidates.count)
         var matches: Set<NSManagedObjectID> = []
-        var done = 0
-        try await withThrowingTaskGroup(of: (found: [NSManagedObjectID], count: Int).self) { group in
+        var done = 0, unchecked = 0
+        var failure: (any Error)?
+        await withTaskGroup(of: Batch.self) { group in
             var waiting = batches.makeIterator()
             let client = client
             func startNext() {
-                guard let batch = waiting.next() else { return }
-                group.addTask { try await Self.look(at: batch, for: visual, client: client, provider: provider) }
+                guard failure == nil, let batch = waiting.next() else { return }
+                group.addTask { await Self.look(at: batch, for: visual, client: client, provider: provider, model: model) }
             }
             for _ in 0..<Self.batchesAtOnce { startNext() }
-            while let batch = try await group.next() {
-                matches.formUnion(batch.found)
-                done += batch.count
+            while let batch = await group.next() {
+                switch batch {
+                case .looked(let found, let count, let unread):
+                    matches.formUnion(found)
+                    unchecked += unread
+                    done += count
+                case .unanswered(let count):
+                    unchecked += count
+                    done += count
+                case .failed(let error):
+                    // Out of credit, a bad key or no network: the rest would fail the same way.
+                    if failure == nil { failure = error }
+                    group.cancelAll()
+                    continue
+                }
                 progress(done, candidates.count)
                 startNext()
             }
         }
-        return Result(matches: looked.filter(matches.contains), skipped: ids.count - looked.count)
+        try Task.checkCancellation()
+        if let failure {
+            // Nothing to keep: say only what went wrong.
+            guard !matches.isEmpty else { throw failure }
+            unchecked += candidates.count - done
+        }
+        return Result(
+            matches: ids.filter(matches.contains), collectionName: collectionName,
+            unchecked: unchecked, failure: failure?.localizedDescription
+        )
     }
 
     private func candidates(_ ids: [NSManagedObjectID]) throws -> [Candidate] {
@@ -225,8 +264,8 @@ struct AILibrarySearcher {
     /// Shows the provider one batch.
     @concurrent
     nonisolated private static func look(
-        at batch: [Candidate], for description: String, client: any AIChatting, provider: AIProvider
-    ) async throws -> (found: [NSManagedObjectID], count: Int) {
+        at batch: [Candidate], for description: String, client: any AIChatting, provider: AIProvider, model: AIModel
+    ) async -> Batch {
         var parts: [AIChatMessage.Part] = [.text("Description: \(description)")]
         var shown: [Int: NSManagedObjectID] = [:]
         for candidate in batch {
@@ -236,12 +275,18 @@ struct AILibrarySearcher {
             parts.append(.text(candidate.words.isEmpty ? "Photo \(number):" : "Photo \(number) (\(candidate.words)):"))
             parts.append(.jpeg(jpeg))
         }
-        guard !shown.isEmpty else { return ([], batch.count) }
-        let answer = try await client.chat(
-            [AIChatMessage(.system, visualSystemPrompt), AIChatMessage(.user, parts)], provider: provider
-        )
-        guard let match = AIAnswer.decode(VisualMatch.self, from: answer) else { throw AIError.unexpectedResponse(provider) }
-        return (match.matches.compactMap { shown[$0] }, batch.count)
+        guard !shown.isEmpty else { return .unanswered(count: batch.count) }
+        do {
+            let answer = try await client.chat(
+                [AIChatMessage(.system, visualSystemPrompt), AIChatMessage(.user, parts)], provider: provider, model: model
+            )
+            guard let match = AIAnswer.decode(VisualMatch.self, from: answer) else { return .unanswered(count: batch.count) }
+            return .looked(found: match.matches.compactMap { shown[$0] }, count: batch.count, unread: batch.count - shown.count)
+        } catch AIError.declined, AIError.truncated, AIError.unexpectedResponse {
+            return .unanswered(count: batch.count)
+        } catch {
+            return .failed(error)
+        }
     }
 
     private nonisolated struct VisualMatch: Decodable {

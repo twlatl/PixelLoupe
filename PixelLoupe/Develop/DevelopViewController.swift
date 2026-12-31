@@ -492,12 +492,16 @@ final class DevelopViewController: NSViewController, MTKViewDelegate {
         // AI is the last section: after Lens Corrections, the panel it follows in Develop (RAW-340).
         aiPanel.context = { [weak self] in
             guard let self, let source, let id = displayedPhoto?.id else { return nil }
-            return AIEditContext(settings: adjustments, asShot: source.asShotWhiteBalance, thumbnail: store.thumbnails.url(for: id))
+            return AIEditContext(
+                settings: adjustments, asShot: source.asShotWhiteBalance, frameSize: source.frameSize(adjustments),
+                thumbnail: store.thumbnails.url(for: id)
+            )
         }
         aiPanel.onApply = { [weak self] settings, actionName in
             guard let self, let source else { return }
             panel.display(settings, asShotWhiteBalance: source.asShotWhiteBalance, isRaw: source.isRaw)
-            adjustmentsChanged(settings, isFinal: true, actionName: actionName)
+            // The settings start from the current ones, so their crop is the one to keep.
+            adjustmentsChanged(settings, isFinal: true, actionName: actionName, replacesEverything: true)
         }
         aiSection = panel.addEmbeddedSection(String(localized: "AI"), symbol: "sparkles", content: aiPanel.view, atTop: false)
         aiPanel.section = aiSection

@@ -48,15 +48,43 @@ nonisolated enum AIProvider: String, CaseIterable, Codable, Sendable, Identifiab
         }
     }
 
-    /// The model asked, each of which takes images. A constant for now; a model picker can come later.
-    /// Providers retire models, after which every request fails, so check these at each release.
-    var model: String {
+    /// The models that can be picked for a request, the default first. Each takes images, and ChatGPT's and
+    /// Claude's are all reached the same way as their default. Providers retire models, after which every
+    /// request to one fails, so check these at each release.
+    var models: [AIModel] {
         switch self {
-        case .claude: "claude-sonnet-5-6"
-        case .chatgpt: "gpt-6.2-sol"
-        case .grok: "grok-4.7"
+        case .claude:
+            [
+                AIModel(id: "claude-sonnet-5-6", name: "Claude Sonnet 5.6", detail: String(localized: "Balances quality and cost")),
+                AIModel(id: "claude-opus-5-6", name: "Claude Opus 5.6", detail: String(localized: "More capable, costs more")),
+                AIModel(id: "claude-fable-5-2", name: "Claude Fable 5.2", detail: String(localized: "Most capable, costs the most")),
+                AIModel(id: "claude-haiku-5-5", name: "Claude Haiku 5.5", detail: String(localized: "Fastest, costs the least")),
+            ]
+        case .chatgpt:
+            [
+                AIModel(id: "gpt-6.2-sol", name: "GPT-6.2 Sol", detail: String(localized: "Balances quality and cost")),
+                AIModel(id: "gpt-6.3-astra", name: "GPT-6.3 Astra", detail: String(localized: "Most capable, costs the most")),
+                AIModel(id: "gpt-6.1-terra", name: "GPT-6.1 Terra", detail: String(localized: "Faster, costs less")),
+                AIModel(id: "gpt-6-luna", name: "GPT-6 Luna", detail: String(localized: "Fastest, costs the least")),
+            ]
+        case .grok:
+            [
+                AIModel(id: "grok-4.7", name: "Grok 4.7", detail: String(localized: "Most capable")),
+                AIModel(id: "grok-4.3", name: "Grok 4.3", detail: String(localized: "Faster, costs less")),
+            ]
         }
     }
+
+    var defaultModel: AIModel { models[0] }
+}
+
+/// One of a provider's models.
+nonisolated struct AIModel: Equatable, Sendable, Identifiable {
+    /// What the provider's API calls it.
+    let id: String
+    let name: String
+    /// How it compares with the provider's others.
+    let detail: String
 }
 
 /// Why an AI request didn't get an answer.

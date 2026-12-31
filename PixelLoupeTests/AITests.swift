@@ -48,6 +48,43 @@ struct AIConnectionsTests {
     }
 }
 
+@Suite("AI token counts")
+struct AIUsageTests {
+    @Test func countsAreReadInEachProvidersShapeAndAddedUp() {
+        let meter = AIUsageMeter()
+        #expect(meter.total.summary == nil)
+        meter.add(AIUsage(response: ["usage": ["input_tokens": 100, "output_tokens": 20]]))
+        // xAI's total includes thinking that completion_tokens leaves out.
+        meter.add(AIUsage(response: ["usage": ["prompt_tokens": 50, "completion_tokens": 5, "total_tokens": 65]]))
+        #expect(meter.total == AIUsage(input: 150, output: 35))
+    }
+}
+
+@Suite("AI models", .serialized)
+struct AIModelChoiceTests {
+    @Test func thePickedModelIsRememberedAndMakesItsProviderActive() throws {
+        let defaults = try #require(UserDefaults(suiteName: "AIModelChoiceTests"))
+        defer { defaults.removePersistentDomain(forName: "AIModelChoiceTests") }
+        let store = InMemoryAICredentialStore()
+        let connections = AIConnections(credentialStore: store, defaults: defaults)
+        try connections.connect(.claude, apiKey: "a")
+        try connections.connect(.chatgpt, apiKey: "b")
+        #expect(connections.model(for: .claude) == AIProvider.claude.defaultModel)
+
+        let haiku = try #require(AIProvider.claude.models.first { $0.id == "claude-haiku-5-5" })
+        connections.choose(haiku, for: .claude)
+        #expect(connections.activeProvider == .claude)
+
+        let reopened = AIConnections(credentialStore: store, defaults: defaults)
+        #expect(reopened.model(for: .claude) == haiku)
+        #expect(reopened.activeProvider == .claude)
+
+        let prompt = AIPromptView(placeholder: "")
+        prompt.connections = reopened
+        #expect(prompt.modelMenu.titleOfSelectedItem == "Claude Haiku 5.5")
+    }
+}
+
 @Suite("AI edit plan")
 struct AIEditPlanTests {
     @Test func parseTakesTheFieldsItPromises() {
@@ -77,7 +114,7 @@ struct AIEditPlanTests {
     @Test func applyingMovesOnlyTheNamedSectionsAndClamps() {
         let start = PhotoAdjustments()
         let plan = AIEditPlan(exposure: 9, shadows: -2, vibrance: 0.3, temperature: 10_000)
-        let applied = plan.applying(to: start)
+        let applied = plan.applying(to: start, frameSize: CGSize(width: 6000, height: 4000))
         #expect(applied.light.exposure == 5, "clamped to the section's range")
         #expect(applied.light.shadows == -1)
         #expect(applied.light.highlights == 0, "unnamed fields keep their values")
@@ -92,11 +129,26 @@ struct AIEditPlanTests {
         plan.blackAndWhite = true
         plan.blackAndWhiteIntensity = 0.8
         plan.profile = "vivid"
-        let applied = plan.applying(to: .default)
+        let applied = plan.applying(to: .default, frameSize: CGSize(width: 6000, height: 4000))
         #expect(applied.blackAndWhite.isEnabled)
         #expect(applied.blackAndWhite.intensity == 0.8)
         #expect(applied.profile.kind == .vivid)
         #expect(applied.profile.amount == 1)
+    }
+
+    @Test func aCropIsMadeInsideTheOneAlreadyShown() throws {
+        var start = PhotoAdjustments()
+        start.crop.rect = CGRect(x: 0.2, y: 0.2, width: 0.6, height: 0.6)
+        // The top left quarter of what's shown (the crop rectangle's origin is bottom-left).
+        let plan = try #require(AIEditPlan.parse(#"{"crop": {"left": 0, "top": 0, "right": 0.5, "bottom": 0.5}, "grain": 0.25}"#))
+        let applied = plan.applying(to: start, frameSize: CGSize(width: 4000, height: 6000))
+        #expect(abs(applied.crop.rect.minX - 0.2) < 1e-9)
+        #expect(abs(applied.crop.rect.minY - 0.5) < 1e-9)
+        #expect(abs(applied.crop.rect.width - 0.3) < 1e-9)
+        #expect(abs(applied.crop.rect.height - 0.3) < 1e-9)
+        #expect(applied.crop.aspect == .custom)
+        #expect(applied.effects.grain == 0.25)
+        #expect(applied.effects.grainSeed != 0)
     }
 }
 
@@ -175,6 +227,22 @@ struct AILibrarySearchTests {
         #expect(result.matches == [photos[1], photos[21], photos[41]].map(\.objectID), "in the grid's order")
         #expect(progress.first == 0)
         #expect(progress.last == 45)
+    }
+
+    @Test func thousandsOfPhotosAreAllLookedAtAndTheCollectionNameIsKept() async throws {
+        let store = try makeStore()
+        let photos = (0..<1_050).map { _ in photo(in: store) }
+        try store.viewContext.save()
+        for photo in photos { try Fixtures.writeJPEG(to: store.thumbnails.url(for: photo.id)) }
+        let client = StubAIClient { messages in
+            messages[0].text == AILibrarySearcher.visualSystemPrompt
+                ? #"{"matches": [1]}"# : #"{"visual": "guitars", "collection": "2018 Guitars"}"#
+        }
+        let result = try await AILibrarySearcher(store: store, client: client)
+            .search("guitars", in: photos.map(\.objectID), provider: .claude)
+        #expect(result.matches.count == 53, "one from each batch of 20, past the first thousand")
+        #expect(result.unchecked == 0)
+        #expect(result.collectionName == "2018 Guitars")
     }
 }
 

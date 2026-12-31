@@ -1,3 +1,4 @@
+import CoreGraphics
 import Foundation
 
 /// What an AI provider answers for a Develop instruction: the adjustments to change, by name.
@@ -29,6 +30,23 @@ nonisolated struct AIEditPlan: Decodable, Equatable, Sendable {
     var blackAndWhite: Bool?
     var blackAndWhiteIntensity: Double?
     var profile: String?
+    var grain: Double?
+    var grainSize: Double?
+    var grainRoughness: Double?
+    /// Degrees to turn the picture from how it looks now; positive is counterclockwise.
+    var straighten: Double?
+    /// The part of the picture to keep, as the provider sees it.
+    var crop: CropBox?
+    /// What the request asked for that these fields can't do.
+    var note: String?
+
+    /// A box in the picture shown to the provider: 0 is its left or top edge, 1 its right or bottom.
+    nonisolated struct CropBox: Decodable, Equatable, Sendable {
+        var left: Double
+        var top: Double
+        var right: Double
+        var bottom: Double
+    }
 
     /// The system instruction asking for exactly this shape. Shared by every provider.
     static let systemPrompt = """
@@ -40,9 +58,15 @@ nonisolated struct AIEditPlan: Decodable, Equatable, Sendable {
         dehaze, vibrance, saturation, vignetteStrength (-1 to 1); temperature (Kelvin, 2000 to 50000; \
         higher is warmer); tint (-150 to 150; higher is more magenta); definition, sharpening, \
         noiseReduction, blackAndWhiteIntensity (0 to 1); blackAndWhite (true or false); profile \
-        ("standard", "neutral", "vivid", "landscape", "portrait" or "monochrome"). Edits should look \
-        natural unless the instruction asks otherwise. If these fields can't do what's asked (removing \
-        an object, changing only part of the picture), answer {}.
+        ("standard", "neutral", "vivid", "landscape", "portrait" or "monochrome"); grain (film grain \
+        amount, 0 to 1; a little is about 0.25), grainSize (0 to 1, usually 0.25), grainRoughness \
+        (0 to 1, usually 0.5); crop ({"left", "top", "right", "bottom"}: the part of the picture you \
+        are shown to keep, as fractions of its width from the left and of its height from the top, so \
+        the whole picture is 0, 0, 1, 1); straighten (degrees to turn the picture from how it looks \
+        now, -45 to 45; positive is counterclockwise). Do every part of the instruction that these \
+        fields can. Edits should look natural unless the instruction asks otherwise. If part of it \
+        can't be done with them (removing an object, changing only part of the picture), say which in \
+        note, in one short sentence in the instruction's language.
         """
 
     /// The photo's current values, in the plan's own fields, so the provider can move from where the
@@ -59,6 +83,9 @@ nonisolated struct AIEditPlan: Decodable, Equatable, Sendable {
             "temperature": settings.whiteBalance.temperature ?? asShot.temperature,
             "tint": settings.whiteBalance.tint ?? asShot.tint,
             "blackAndWhite": settings.blackAndWhite.isActive,
+            "grain": settings.effects.isEnabled ? settings.effects.grain : 0,
+            "grainSize": settings.effects.grainSize,
+            "grainRoughness": settings.effects.grainRoughness,
         ]
         if settings.definition.isEnabled { values["definition"] = settings.definition.intensity }
         if settings.vignette.isEnabled { values["vignetteStrength"] = settings.vignette.strength }
@@ -75,7 +102,8 @@ nonisolated struct AIEditPlan: Decodable, Equatable, Sendable {
 
     /// The photo's settings with this plan applied. Fields the plan doesn't mention keep their
     /// current values; out-of-range values are clamped, and a section a plan turns on is enabled.
-    func applying(to settings: PhotoAdjustments) -> PhotoAdjustments {
+    /// `frameSize` is the photo's full size as oriented, which the crop has to stay inside.
+    func applying(to settings: PhotoAdjustments, frameSize: CGSize) -> PhotoAdjustments {
         var result = settings
         if let exposure { result.light.isEnabled = true; result.light.exposure = exposure.clamped(to: -5...5) }
         if let brilliance { result.light.isEnabled = true; result.light.brilliance = brilliance.clamped(to: -1...1) }
@@ -104,6 +132,38 @@ nonisolated struct AIEditPlan: Decodable, Equatable, Sendable {
             result.profile.amount = 1
             result.profile.adobeID = nil
         }
+        if grain != nil || grainSize != nil || grainRoughness != nil {
+            result.effects.isEnabled = true
+            if let grain { result.effects.grain = grain.clamped(to: 0...1) }
+            if let grainSize { result.effects.grainSize = grainSize.clamped(to: 0...1) }
+            if let grainRoughness { result.effects.grainRoughness = grainRoughness.clamped(to: 0...1) }
+            // A seed of its own, as moving the Grain slider gives it.
+            if result.effects.grain > 0, result.effects.grainSeed == 0 { result.effects.grainSeed = Int.random(in: 1...1_000_000) }
+        }
+        applyCrop(to: &result.crop, frameSize: frameSize)
         return result
+    }
+
+    private func applyCrop(to result: inout PhotoAdjustments.Crop, frameSize: CGSize) {
+        var rect = result.rect
+        if let crop {
+            let left = crop.left.clamped(to: 0...1), right = crop.right.clamped(to: 0...1)
+            let top = crop.top.clamped(to: 0...1), bottom = crop.bottom.clamped(to: 0...1)
+            // The picture shown is the current crop, so the box is inside it. A box covering all of it
+            // (or an empty one) asks for no change.
+            if right > left, bottom > top, right - left < 0.999 || bottom - top < 0.999 {
+                // The crop rectangle's origin is bottom-left; the box's is top-left.
+                rect = CropGeometry.clampToFrame(CGRect(
+                    x: rect.minX + left * rect.width, y: rect.minY + (1 - bottom) * rect.height,
+                    width: (right - left) * rect.width, height: (bottom - top) * rect.height
+                ))
+                result.aspect = .custom
+                result.isAspectLocked = false
+            }
+        }
+        let angle = straighten.map { (result.angle + $0).clamped(to: CropGeometry.angleRange) } ?? result.angle
+        guard rect != result.rect || angle != result.angle else { return }
+        result.angle = angle
+        result.rect = result.constrainToImage ? CropGeometry.fit(rect, angle: angle, imageSize: frameSize) : rect
     }
 }

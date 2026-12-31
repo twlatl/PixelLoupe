@@ -110,6 +110,9 @@ final class LibraryInspectorViewController: NSViewController {
         locationPanel.onRemove = { [weak self] in self?.removeLocation() }
         aiPanel.scope = { [weak self] in self?.state.photoOrder ?? [] }
         aiPanel.onSelect = { [weak self] ids in self?.state.selectedPhotoIDs = ids }
+        aiPanel.onShowCollection = { [weak self] collection in
+            self?.state.filter.scope = .collection(id: collection.id, content: collection.content)
+        }
         cullingPanel.criteria = cullingCriteria
         cullingPanel.onCriteriaChange = { [weak self] criteria in self?.setCullingCriteria(criteria) }
         cullingPanel.onReview = { [weak self] kind in self?.reviewCulling(kind) }
