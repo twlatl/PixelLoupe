@@ -535,7 +535,7 @@ final class PhotoGridCellView: NSView {
         badges = new
         if badgeStack == nil { makeBadgeStack() }
         while badgeButtons.count < new.count {
-            let button = options.isFilmstrip ? overlayButton(size: 16) : footerButton(size: 14)
+            let button = options.isFilmstrip ? overlayButton(size: 16) : footerButton(size: 16)
             badgeButtons.append(button)
             badgeStack?.addArrangedSubview(button)
         }
@@ -543,7 +543,7 @@ final class PhotoGridCellView: NSView {
             button.isHidden = index >= new.count
             guard index < new.count else { continue }
             let badge = new[index]
-            button.show(badge.symbol, color: options.isFilmstrip ? .white : .secondaryLabelColor, label: badge.title)
+            button.show(badge.symbol, color: options.isFilmstrip ? .white : .labelColor, label: badge.title)
             button.onClick = { [weak self] in self?.send(.showBadge(badge)) }
         }
         updateControls()
@@ -585,7 +585,7 @@ final class PhotoGridCellView: NSView {
     /// A button with no backing, for the footer.
     private func footerButton(size: CGFloat) -> CellButton {
         let button = CellButton()
-        button.symbolConfiguration = .init(pointSize: size * 0.7, weight: .regular)
+        button.symbolConfiguration = .init(pointSize: size * 0.8, weight: .regular)
         button.translatesAutoresizingMaskIntoConstraints = false
         button.widthAnchor.constraint(equalToConstant: size).isActive = true
         button.heightAnchor.constraint(equalToConstant: size).isActive = true
@@ -676,9 +676,14 @@ final class PhotoGridCellView: NSView {
         let textSize: CGFloat = options.isExpanded ? 13 : 10
         if ratingLabel.font?.pointSize != textSize {
             ratingLabel.font = .systemFont(ofSize: textSize)
-            ratingBottom?.constant = options.isExpanded ? -6 : -3
-            for constraint in flagSize { constraint.constant = options.isExpanded ? 15 : 12 }
-            flagView.symbolConfiguration = options.isExpanded ? .init(pointSize: 13, weight: .regular) : nil
+        }
+        // The grid's footer sits higher than the filmstrip's, to keep its larger icons off the selection border.
+        ratingBottom?.constant = options.isExpanded ? -6 : options.isFilmstrip ? -3 : -5
+        // The grid's flag matches its badges; the filmstrip's cells have less room.
+        let flagSide: CGFloat = options.isFilmstrip ? 12 : options.isExpanded ? 18 : 16
+        if flagSize.first?.constant != flagSide {
+            for constraint in flagSize { constraint.constant = flagSide }
+            flagView.symbolConfiguration = options.isFilmstrip ? nil : .init(pointSize: flagSide * 0.8, weight: .regular)
         }
 
         ratingLabel.isHidden = !options.showsRating
