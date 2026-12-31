@@ -71,6 +71,20 @@ struct PhotoContextMenuTests {
         #expect(!options.cellOptions.showsRating && !options.cellOptions.showsFlags && !options.cellOptions.clicksBadges)
     }
 
+    @Test("The filmstrip's tooltip gives the exposure and ISO, then the focal length and lens")
+    func imageInfo() throws {
+        let (controller, order, directory) = try makeWindow()
+        defer { controller.close(); _ = directory }
+        let photo = try photo(order[0], in: controller)
+        #expect(PhotoGridItem.imageInfo(for: photo).isEmpty)
+        photo.shutterSpeed = 3
+        photo.aperture = 11
+        photo.iso = 50
+        photo.focalLength = 20
+        photo.lensModel = "20.0 mm f/1.8"
+        #expect(PhotoGridItem.imageInfo(for: photo) == "3 sec at ƒ / 11, ISO 50\n20 mm (20.0 mm f/1.8)")
+    }
+
     @Test("⇧B makes a Quick Collection the target, adds the photo and moves to the next")
     func addToQuickCollectionAndNext() throws {
         let (controller, order, directory) = try makeWindow()

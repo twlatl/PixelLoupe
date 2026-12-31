@@ -21,10 +21,14 @@ final class PhotoGridItem: NSCollectionViewItem {
         return .init(count: stack.photos.count, isCollapsed: stack.isCollapsed, isTop: photo.stackPosition == 1)
     }
 
-    /// The filmstrip's image info tooltip, under the file name: when the photo was taken and its size.
+    /// The filmstrip's image info tooltip, under the file name, as Lightroom's: the exposure and ISO, then the
+    /// focal length and lens.
     static func imageInfo(for photo: Photo) -> String {
-        [PhotoLabelField.captureDate, .currentDimensions].map { $0.text(for: photo, file: nil) }
-            .filter { !$0.isEmpty }.joined(separator: "\n")
+        let exposure = PhotoLabelField.exposureAndISO.text(for: photo, file: nil)
+        let focalLength = PhotoLabelField.focalLength.text(for: photo, file: nil)
+        let lens = PhotoLabelField.lens.text(for: photo, file: nil)
+        let lensLine = focalLength.isEmpty || lens.isEmpty ? focalLength + lens : "\(focalLength) (\(lens))"
+        return [exposure, lensLine].filter { !$0.isEmpty }.joined(separator: "\n")
     }
 
     static let identifier = NSUserInterfaceItemIdentifier("PhotoGridItem")
@@ -76,7 +80,7 @@ final class PhotoGridItem: NSCollectionViewItem {
         cellView.setInfoBadge(Self.infoBadge(for: photo))
         cellView.setStack(Self.stackInfo(for: photo))
         cellView.setCopy(name: photo.isVirtualCopy ? (photo.copyName ?? String(localized: "Copy")) : nil, fileName: photo.fileName)
-        cellView.setToolTipDetails(options.usesSmallIndex && options.showsTooltips ? Self.imageInfo(for: photo) : nil)
+        cellView.setToolTipDetails(options.isFilmstrip && options.showsTooltips ? Self.imageInfo(for: photo) : nil)
 
         let id = photo.id
         guard id != representedPhotoID || reloadThumbnail else { return }
@@ -389,7 +393,7 @@ final class PhotoGridCellView: NSView {
 
     /// The expanded cell's index number is twice the compact cell's.
     private var indexFont: NSFont {
-        options.usesSmallIndex ? .systemFont(ofSize: 10, weight: .bold) : .systemFont(ofSize: options.isExpanded ? 124 : 62, weight: .black)
+        options.isFilmstrip ? .systemFont(ofSize: 10, weight: .bold) : .systemFont(ofSize: options.isExpanded ? 124 : 62, weight: .black)
     }
 
     /// The digits touch the cell's top and left edges.
@@ -401,7 +405,7 @@ final class PhotoGridCellView: NSView {
         var fit = CGAffineTransform(scaleX: scale, y: scale)
         indexLayer.path = indexOutline.copy(using: &fit)
         size = CGSize(width: size.width * scale, height: size.height * scale)
-        let inset: CGFloat = options.usesSmallIndex ? 5 : 0
+        let inset: CGFloat = options.isFilmstrip ? 5 : 0
         indexLayer.frame = CGRect(x: inset, y: bounds.height - size.height - inset, width: size.width, height: size.height)
     }
 
@@ -431,9 +435,9 @@ final class PhotoGridCellView: NSView {
     private func colorIndexNumber() {
         let dark = effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
         // The small number lies over the picture, so it carries its own contrast; the large one sits behind it.
-        indexLayer.fillColor = options.usesSmallIndex ? NSColor.white.cgColor : NSColor(white: dark ? 1 : 0, alpha: 0.15).cgColor
-        indexLayer.zPosition = options.usesSmallIndex ? 1 : 0
-        indexLayer.shadowOpacity = options.usesSmallIndex ? 0.9 : 0
+        indexLayer.fillColor = options.isFilmstrip ? NSColor.white.cgColor : NSColor(white: dark ? 1 : 0, alpha: 0.15).cgColor
+        indexLayer.zPosition = options.isFilmstrip ? 1 : 0
+        indexLayer.shadowOpacity = options.isFilmstrip ? 0.9 : 0
         indexLayer.shadowRadius = 1.5
         indexLayer.shadowOffset = .zero
     }
@@ -449,6 +453,9 @@ final class PhotoGridCellView: NSView {
         self.options = options
         copyLabel.isHidden = copyName == nil || !options.showsExtras || options.isExpanded
         indexLayer.isHidden = !options.showsIndex
+        for button in badgeButtons { button.layer?.cornerRadius = options.isFilmstrip ? 0 : 8 }
+        stackBadge.layer?.cornerRadius = options.isFilmstrip ? 0 : 8
+        infoBadge.layer?.cornerRadius = options.isFilmstrip ? 0 : 7
         stackBadge.isHidden = stackInfo?.isTop != true || !options.showsStackCounts
         // Its size goes with the style.
         drawIndexNumber()
@@ -555,7 +562,7 @@ final class PhotoGridCellView: NSView {
     private func overlayButton(size: CGFloat) -> CellButton {
         let button = CellButton()
         button.wantsLayer = true
-        button.layer?.cornerRadius = size / 2
+        button.layer?.cornerRadius = options.isFilmstrip ? 0 : size / 2
         button.layer?.backgroundColor = NSColor.black.withAlphaComponent(0.55).cgColor
         button.symbolConfiguration = .init(pointSize: size * 0.5, weight: .semibold)
         button.translatesAutoresizingMaskIntoConstraints = false

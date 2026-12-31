@@ -54,8 +54,8 @@ nonisolated struct GridViewOptions: Codable, Equatable, Sendable {
     // Set only by the filmstrip (``FilmstripViewOptions``).
     var showsStars = true
     var showsStackCounts = true
-    /// The index number as small digits in the corner, over the picture, rather than large ones behind it.
-    var usesSmallIndex = false
+    /// The filmstrip's look: a small index number over the picture, and square badges.
+    var isFilmstrip = false
     /// Whether clicking the stars, flag and rotate buttons does anything, and clicking a badge.
     var clicksMarks = true
     var clicksBadges = true
@@ -234,7 +234,7 @@ nonisolated struct FilmstripViewOptions: Codable, Equatable, Sendable {
         options.showsStackCounts = showsStackCounts
         options.showsTooltips = showsTooltips
         options.showsIndexNumber = showsIndexNumber
-        options.usesSmallIndex = true
+        options.isFilmstrip = true
         options.clicksMarks = false
         options.clicksBadges = !ignoresBadgeClicks
         return options

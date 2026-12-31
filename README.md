@@ -664,7 +664,7 @@ beside it (`IMG_0001-Render.dng`). **Email Photo** attaches JPEGs, 2,048 pixels 
 
 In the filmstrip, Set as Reference Photo and Lock to Second Window come first, and **View Options** at the bottom chooses
 what its thumbnails show: badges (and whether clicking one opens what it stands for), ratings and picks, stack counts,
-image info tooltips, index numbers, and whether the Navigator shows the photo under the pointer.
+image info tooltips (file name, exposure, ISO and lens), index numbers, and whether the Navigator shows the photo under the pointer.
 
 ## Collections
 
