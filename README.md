@@ -185,6 +185,7 @@ Developer ID, as notarization requires. The disk image is APFS with LZFSE compre
 | `⌘E` / `⌥⌘E` | Photo ▸ Edit In: edit the selected photos in the primary / additional external editor (Settings ▸ External Editing) |
 | `⌘[` / `⌘]` | Rotate left (counterclockwise) / right (clockwise) |
 | `⇧⌘R` | Revert to Original (selected photos) |
+| `⌘C` / `⌘V` | In Library, with photos selected: Copy Settings… (choose which settings) / Paste Settings |
 | `⇧⌘C` / `⇧⌘V` | Copy Settings (the selected photo's) / Paste Settings (a copied preset or photo's settings onto every selected photo) |
 | `⇧⌘I` | Import Photos: opens the import window (see [Importing photos](#importing-photos)); in it, `Space` checks or unchecks the selected photos, and while a photo is enlarged `←` / `→` step and `Esc` returns to the grid |
 | `⌘F` | Show the Library Filter bar's Text mode (alongside any other active modes) and put the cursor in its search field |
@@ -489,9 +490,10 @@ Control-click photos in the grid for **Develop Settings ▸**, below Add to Coll
 - **Copy Settings…** lists every Develop setting with a checkbox, grouped as in the Adjust panel (with **Check All** and
   **Check None**); the checked ones are copied. Everything but red eye, spot removal, Blemish Removal, masking and the
   crop is checked to start with. Blemish Removal carries the Apply switch and the two sliders, not the blemishes put
-  back: those stay with their photo.
+  back: those stay with their photo. `⌘C` in Library opens the same list; with several photos selected, the settings
+  come from the first of them.
 - **Paste Settings** applies what was copied (or a preset copied in Develop) to the selected photos; it's available only
-  when something has been copied.
+  when something has been copied. `⌘V` does the same in Library.
 - **Sync Settings…** (two or more photos selected) shows the same list and copies the checked settings from the photo
   the menu was opened on to the other selected photos.
 - **Delete All Empty Masks** removes masks with nothing left in them.

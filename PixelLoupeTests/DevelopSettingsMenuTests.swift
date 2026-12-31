@@ -276,6 +276,22 @@ struct DevelopSettingsMenuTests {
         dialog.onFinish?(nil)
     }
 
+    @Test("⌘C and ⌘V copy and paste settings for the photos selected in Library")
+    func commandCopyAndPaste() throws {
+        let (controller, order, directory) = try makeWindow()
+        defer { controller.close(); _ = directory }
+        let copy = NSMenuItem(title: "Copy", action: #selector(NSText.copy(_:)), keyEquivalent: "c")
+        let paste = NSMenuItem(title: "Paste", action: #selector(NSText.paste(_:)), keyEquivalent: "v")
+        controller.state.selectedPhotoIDs = []
+        #expect(!controller.validateUserInterfaceItem(copy) && !controller.validateUserInterfaceItem(paste))
+        controller.state.selectedPhotoIDs = [order[0]]
+        #expect(controller.validateUserInterfaceItem(copy))
+        controller.copy(nil)
+        let dialog = try #require(controller.lastDevelopSettingsDialog)
+        #expect(dialog.purpose == .copy)
+        dialog.onFinish?(nil)
+    }
+
     @Test("Delete All Empty Masks and Convert to Black & White change the selected photos")
     func oneStepChanges() throws {
         let (controller, order, directory) = try makeWindow()
