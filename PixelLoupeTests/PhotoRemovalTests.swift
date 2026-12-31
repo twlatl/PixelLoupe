@@ -222,7 +222,7 @@ struct RemoveCommandTests {
         let menu = controller.rootViewController.main.library.grid.contextMenu()
         let titles = menu.items.map(\.title)
         let remove = try #require(titles.firstIndex(of: "Remove Photo…"))
-        #expect(titles[remove + 1] == "Show in Finder")
+        #expect(titles[remove + 2] == "View Options…")
         // It opens the same dialog as Photo ▸ Remove Photo, reached up the responder chain from
         // the grid (the menu has no fixed target).
         let item = menu.items[remove]

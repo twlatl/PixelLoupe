@@ -3,7 +3,7 @@ import AppKit
 /// File ▸ Export… (⇧⌘E), Export with Previous (⌥⇧⌘E) and Export with Preset, as in Lightroom.
 /// Exports run in the background with progress (and Cancel) in the Library's bottom bar.
 extension CatalogWindowController {
-    private var selectedExportItems: [ExportItem] {
+    var selectedExportItems: [ExportItem] {
         // Videos aren't exported (there is nothing to render).
         state.selectedPhotoIDs.compactMap { id in
             (try? store.viewContext.existingObject(with: id) as? Photo).flatMap { photo in

@@ -253,7 +253,7 @@ final class CatalogWindowController: NSWindowController, NSWindowDelegate, NSToo
 
     // MARK: - Modes
 
-    private func switchTo(_ mode: AppMode) {
+    func switchTo(_ mode: AppMode) {
         state.presentation = .grid
         state.mode = mode
     }
@@ -420,6 +420,9 @@ final class CatalogWindowController: NSWindowController, NSWindowDelegate, NSToo
         case .addToTargetCollection:
             guard !state.selectedPhotoIDs.isEmpty else { return false }
             addToTargetCollection(nil)
+        case .addToTargetCollectionAndNext:
+            guard !state.selectedPhotoIDs.isEmpty else { return false }
+            addToTargetCollectionAndNext(nil)
         case .toggleSidebars:
             rootViewController.main.toggleSidebars()
             updateInspectorButton()
@@ -497,7 +500,7 @@ final class CatalogWindowController: NSWindowController, NSWindowDelegate, NSToo
                 state.referenceView = nil
             } else {
                 guard !selection.isEmpty else { return false }
-                showReferenceView(ReferenceView())
+                showReferenceView(ReferenceView(photoID: referencePhotoID))
             }
         case .whiteBalanceTool:
             guard state.mode == .develop, state.developTool == .adjust else { return false }
@@ -555,7 +558,7 @@ final class CatalogWindowController: NSWindowController, NSWindowDelegate, NSToo
             // Live and Locked show a photo of their own; ← / → step the selection in Normal.
             guard secondary.view == .loupe else { return false }
             secondary.state.stepSelection(by: command == .previous ? -1 : 1)
-        case .rating, .adjustRating, .flag, .colorLabel, .secondaryView, .showLibrary, .showDevelop, .addToTargetCollection:
+        case .rating, .adjustRating, .flag, .colorLabel, .secondaryView, .showLibrary, .showDevelop, .addToTargetCollection, .addToTargetCollectionAndNext:
             return perform(command)
         default:
             return false
@@ -741,7 +744,7 @@ final class CatalogWindowController: NSWindowController, NSWindowDelegate, NSToo
         return id
     }
 
-    private func showReferenceView(_ referenceView: ReferenceView) {
+    func showReferenceView(_ referenceView: ReferenceView) {
         if state.mode != .develop { switchTo(.develop) }
         state.beforeAfter = nil
         state.referenceView = referenceView
@@ -793,6 +796,8 @@ final class CatalogWindowController: NSWindowController, NSWindowDelegate, NSToo
     var mergeSheet: NSWindowController?
     /// HDR Panorama finding the selection's bracket sets, before its sheet opens.
     var bracketTask: Task<Void, Never>?
+    /// Metadata ▸ Read Metadata from File reading the files.
+    var metadataReadTask: Task<Void, Never>?
     /// Photo ▸ Edit In's copies being written.
     var editInTask: Task<Void, Never>?
     var editInSheet: EditPhotoSheetController?
@@ -1313,7 +1318,8 @@ final class CatalogWindowController: NSWindowController, NSWindowDelegate, NSToo
             let typing = (window?.firstResponder as? NSText)?.isEditable ?? false
             let target = targetCollectionName
             (item as? NSMenuItem)?.title = target.map { String(localized: "Add to Target Collection (\($0))") } ?? String(localized: "Add to Target Collection")
-            return !typing && target != nil && !state.selectedPhotoIDs.isEmpty
+            // With no target, B makes Quick Collection (RAW-355).
+            return !typing && !state.selectedPhotoIDs.isEmpty
         case #selector(removeFromCollection(_:)):
             return isShowingCollection && !state.selectedPhotoIDs.isEmpty
         case #selector(addToCollection(_:)):
@@ -1345,6 +1351,31 @@ final class CatalogWindowController: NSWindowController, NSWindowDelegate, NSToo
                 && editing.photos(state.selectedPhotoIDs).filter { !$0.isVideo }.count >= 2
         case #selector(cancelPhotoMerge(_:)):
             return mergeTask != nil
+        case #selector(openInLoupe(_:)), #selector(setAsReferencePhoto(_:)), #selector(copyMetadata(_:)),
+             #selector(readMetadataFromFile(_:)):
+            let id = (item as? NSMenuItem)?.representedObject as? NSManagedObjectID ?? state.selectedPhotoIDs.first
+            guard let id, let photo = editing.photos([id]).first else { return false }
+            return item.action != #selector(setAsReferencePhoto(_:)) || !photo.isVideo
+        case #selector(openInCompare(_:)):
+            return ComparePair.make(selection: state.selectedPhotoIDs, order: state.photoOrder) != nil
+        case #selector(lockToSecondWindow(_:)):
+            return hasSecondaryDisplay && !state.selectedPhotoIDs.isEmpty
+        case #selector(goToFolderInLibrary(_:)):
+            let id = (item as? NSMenuItem)?.representedObject as? NSManagedObjectID ?? state.selectedPhotoIDs.first
+            return id.flatMap { editing.photos([$0]).first?.folder } != nil
+        case #selector(addToTargetCollectionAndNext(_:)):
+            let typing = (window?.firstResponder as? NSText)?.isEditable ?? false
+            return !typing && !state.selectedPhotoIDs.isEmpty
+        case #selector(clearHistorySteps(_:)):
+            guard let age = (item as? NSMenuItem).flatMap({ HistoryAge(rawValue: $0.tag) }) else { return false }
+            let cutoff = age.cutoff()
+            return editing.photos(state.selectedPhotoIDs).contains { $0.historySteps.contains { $0.date < cutoff } }
+        case #selector(pasteMetadata(_:)):
+            return MetadataClipboard.content != nil && !state.selectedPhotoIDs.isEmpty
+        case #selector(renderToDNG(_:)):
+            return mergeTask == nil && !renderablePhotos.isEmpty
+        case #selector(emailPhotos(_:)):
+            return exportTask == nil && !selectedExportItems.isEmpty
         case #selector(editInPrimary(_:)):
             return canEditIn(.primary)
         case #selector(editInAdditional(_:)):

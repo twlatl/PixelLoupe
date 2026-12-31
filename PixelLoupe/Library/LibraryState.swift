@@ -159,6 +159,9 @@ final class LibraryState {
         didSet { if referenceView != oldValue { notify(.referenceView) } }
     }
 
+    /// The photo chosen with Set as Reference Photo, which Reference View opens with.
+    var referencePhotoID: NSManagedObjectID?
+
     /// The photos selected when a drag began in the filmstrip: pressing on a photo selects it, so dropping it as the
     /// Reference photo puts the Active photo back.
     var selectionBeforeDrag: [NSManagedObjectID]?

@@ -157,6 +157,13 @@ final class SecondaryWindowController: NSWindowController, NSWindowDelegate {
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
 
+    /// Loupe – Locked on a chosen photo.
+    func lock(_ id: NSManagedObjectID) {
+        guard view == .lockedLoupe else { return }
+        content.pinnedPhotoID = id
+        preview?.content.pinnedPhotoID = id
+    }
+
     /// Whether Compare has something to compare: two selected photos, or one and the next.
     var canCompare: Bool {
         view == .compare || ComparePair.make(selection: state.selectedPhotoIDs, order: state.photoOrder) != nil

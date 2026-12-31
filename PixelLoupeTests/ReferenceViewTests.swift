@@ -44,16 +44,14 @@ struct ReferenceViewTests {
         #expect(toggle.keyEquivalent == "r" && toggle.keyEquivalentModifierMask == .shift)
     }
 
-    @Test("The grid's context menu starts with Open in Reference View, above Rating")
+    @Test("The grid's context menu has Open in Reference View under Open in Compare")
     func contextMenu() throws {
         let (controller, order, directory) = try makeWindow()
         defer { controller.close(); _ = directory }
         controller.state.selectedPhotoIDs = [order[0]]
         let menu = controller.rootViewController.main.library.grid.contextMenu(clickedPhoto: order[0])
-        #expect(menu.items[0].title == "Open in Reference View")
-        #expect(menu.items[1].isSeparatorItem)
-        #expect(menu.items[2].title == "Rating")
-        #expect(controller.validateUserInterfaceItem(menu.items[0]))
+        #expect(menu.items.prefix(6).map(\.title) == ["Open in Loupe", "Open in Compare", "", "Open in Reference View", "Set as Reference Photo", ""])
+        #expect(controller.validateUserInterfaceItem(try #require(menu.item(withTitle: "Open in Reference View"))))
     }
 
     @Test("The right-clicked photo is the Reference, and another selected photo the Active one")
@@ -62,7 +60,7 @@ struct ReferenceViewTests {
         defer { controller.close(); _ = directory }
         controller.state.selectedPhotoIDs = [order[0], order[1]]
         let menu = controller.rootViewController.main.library.grid.contextMenu(clickedPhoto: order[1])
-        controller.openInReferenceView(menu.items[0])
+        controller.openInReferenceView(menu.item(withTitle: "Open in Reference View"))
         #expect(controller.state.mode == .develop)
         #expect(controller.state.referenceView == ReferenceView(photoID: order[1]))
         #expect(controller.state.selectedPhotoIDs == [order[0]])

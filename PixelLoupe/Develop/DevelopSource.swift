@@ -100,6 +100,8 @@ nonisolated final class DevelopSource {
             rawFilter = raw
             // A Super Resolution DNG renders as its original does, with the original's engine settings (RAW-317).
             SuperResolutionInfo.read(from: url)?.apply(to: raw)
+            // A rendered DNG shows its pixels as they are (RAW-355).
+            if RenderedDNG.isRendered(url) { RenderedDNG.apply(to: raw) }
             rawDefaults = RawDefaults(raw, lensCorrection: raw.isLensCorrectionSupported && raw.isLensCorrectionEnabled)
             baseImage = nil
             nativeSize = output.extent.size

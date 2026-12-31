@@ -65,6 +65,7 @@ enum ShortcutGuide {
             ShortcutEntry("P / U / X", String(localized: "Flagged / Unflagged / Rejected")),
             ShortcutEntry("6 / 7 / 8 / 9", String(localized: "Color label red / yellow / green / blue (again to clear)")),
             ShortcutEntry("B", String(localized: "Add to or remove from the target collection")),
+            ShortcutEntry("⇧B", String(localized: "Add to the target collection and go to the next photo")),
         ]),
         ShortcutSection(title: String(localized: "Photos"), entries: [
             ShortcutEntry("⇧⌘I", String(localized: "Import Photos (in the import window, Space checks or unchecks the selected photos)")),
