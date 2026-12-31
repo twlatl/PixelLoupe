@@ -153,7 +153,7 @@ final class PhotoGridCellView: NSView {
     private let copyBadge = NSImageView()
     /// A stack's size on its top photo; clicking it sends `toggleStackFromBadge(_:)` up the responder chain.
     let stackBadge = NSButton()
-    private let infoBadge = NSButton()
+    private let infoBadge = PaddedBadge()
     private var infoValue: InfoBadge?
     private var stackInfo: StackInfo?
     private let copyLabel = NSTextField(labelWithString: "")
@@ -167,6 +167,14 @@ final class PhotoGridCellView: NSView {
     private var options = GridViewOptions()
     /// Constraints that move with the header and bottom label, with their constants when neither shows.
     private var belowHeader: [(constraint: NSLayoutConstraint, base: CGFloat)] = []
+    /// Where the footer's right-hand items end: the cell's edge, or the filmstrip's flag.
+    private let footerEnd = NSLayoutGuide()
+    /// The grid's flag sits in the top left corner; the filmstrip's at the footer's right.
+    private var cornerFlag: [NSLayoutConstraint] = []
+    private var footerFlag: [NSLayoutConstraint] = []
+    /// What the corner flag makes room for.
+    private var besideCornerFlag: [(constraint: NSLayoutConstraint, base: CGFloat)] = []
+    private var infoBadgeHeight: NSLayoutConstraint?
     private var aboveBottomLabel: [(constraint: NSLayoutConstraint, base: CGFloat)] = []
     private var placeholderCenter: NSLayoutConstraint?
 
@@ -238,6 +246,12 @@ final class PhotoGridCellView: NSView {
         ratingLabel.lineBreakMode = .byClipping
 
         flagView.onClick = { [weak self] in self?.send(.toggleFlag) }
+        // In the grid's corner the flag can lie over a picture.
+        let flagShadow = NSShadow()
+        flagShadow.shadowColor = NSColor.black.withAlphaComponent(0.8)
+        flagShadow.shadowBlurRadius = 2
+        flagView.wantsLayer = true
+        flagView.shadow = flagShadow
         ratingLabel.onClickStar = { [weak self] star in
             // As in Lightroom, clicking the rating a photo already has takes it away.
             guard let self else { return }
@@ -293,6 +307,8 @@ final class PhotoGridCellView: NSView {
         infoBadge.font = .systemFont(ofSize: 9, weight: .semibold)
         infoBadge.contentTintColor = .white
         infoBadge.imagePosition = .imageLeading
+        // Icon and length centered together, so the padding is even.
+        infoBadge.imageHugsTitle = true
         infoBadge.isHidden = true
         infoBadge.setAccessibilityElement(false)
 
@@ -307,6 +323,7 @@ final class PhotoGridCellView: NSView {
         bottomLabel.alignment = .center
         for view in [topLabel, bottomLabel] { view.isHidden = true }
 
+        addLayoutGuide(footerEnd)
         for view in [placeholder, ratingLabel, flagView, missingBadge, publishErrorBadge, copyBadge, copyLabel, stackBadge, infoBadge,
                      topLabel, bottomLabel] as [NSView] {
             view.translatesAutoresizingMaskIntoConstraints = false
@@ -320,7 +337,7 @@ final class PhotoGridCellView: NSView {
         belowHeader = [(missingTop, 8), (errorTop, 8), (copyTop, 8)]
         let ratingLeading = ratingLabel.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 6)
         self.ratingLeading = ratingLeading
-        let flagTrailing = flagView.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -6)
+        let flagTrailing = footerEnd.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -6)
         self.flagTrailing = flagTrailing
         let ratingBottom = ratingLabel.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -3)
         self.ratingBottom = ratingBottom
@@ -328,12 +345,31 @@ final class PhotoGridCellView: NSView {
         let infoBottom = infoBadge.bottomAnchor.constraint(equalTo: ratingLabel.topAnchor, constant: -4)
         let stackBottom = stackBadge.bottomAnchor.constraint(equalTo: ratingLabel.topAnchor, constant: -4)
         aboveBottomLabel = [(infoBottom, -4), (stackBottom, -4)]
+        let infoBadgeHeight = infoBadge.heightAnchor.constraint(equalToConstant: 20)
+        infoBadgeHeight.isActive = true
+        self.infoBadgeHeight = infoBadgeHeight
+        cornerFlag = [
+            flagView.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 6),
+            flagView.topAnchor.constraint(equalTo: topAnchor, constant: 6),
+            footerEnd.widthAnchor.constraint(equalToConstant: 0),
+        ]
+        footerFlag = [
+            flagView.trailingAnchor.constraint(equalTo: footerEnd.trailingAnchor),
+            flagView.centerYAnchor.constraint(equalTo: footerEnd.centerYAnchor),
+            footerEnd.widthAnchor.constraint(equalTo: flagView.widthAnchor),
+        ]
+        NSLayoutConstraint.activate(cornerFlag)
+        // The top label is centered, so it gives up the flag's width at both ends.
+        let copyLeading = copyBadge.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 28)
+        let topLabelLeading = topLabel.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 28)
+        let topLabelTrailing = topLabel.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -28)
+        besideCornerFlag = [(copyLeading, 8), (topLabelLeading, 6), (topLabelTrailing, -6)]
         let copyCenter = copyLabel.centerXAnchor.constraint(equalTo: centerXAnchor)
         copyCenter.priority = .defaultLow
         NSLayoutConstraint.activate([
             topLabel.topAnchor.constraint(equalTo: topAnchor, constant: 4),
-            topLabel.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 6),
-            topLabel.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -6),
+            topLabelLeading,
+            topLabelTrailing,
             bottomLabel.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 6),
             bottomLabel.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -6),
             bottomLabel.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -19),
@@ -341,27 +377,27 @@ final class PhotoGridCellView: NSView {
             placeholderCenter,
             ratingLeading,
             ratingBottom,
-            ratingLabel.trailingAnchor.constraint(lessThanOrEqualTo: flagView.leadingAnchor, constant: -4),
+            ratingLabel.trailingAnchor.constraint(lessThanOrEqualTo: footerEnd.leadingAnchor, constant: -4),
             flagTrailing,
-            flagView.centerYAnchor.constraint(equalTo: ratingLabel.centerYAnchor),
+            footerEnd.centerYAnchor.constraint(equalTo: ratingLabel.centerYAnchor),
+            footerEnd.heightAnchor.constraint(equalToConstant: 0),
             flagSize[0],
             flagSize[1],
             missingTop,
             missingBadge.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -8),
             infoBadge.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -10),
             infoBottom,
-            infoBadge.heightAnchor.constraint(equalToConstant: 14),
             stackBadge.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 10),
             stackBottom,
             stackBadge.heightAnchor.constraint(equalToConstant: 16),
             copyTop,
-            copyBadge.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 8),
+            copyLeading,
             copyBadge.widthAnchor.constraint(equalToConstant: 14),
             copyBadge.heightAnchor.constraint(equalToConstant: 14),
             copyCenter,
             copyLabel.centerYAnchor.constraint(equalTo: ratingLabel.centerYAnchor),
             copyLabel.leadingAnchor.constraint(greaterThanOrEqualTo: ratingLabel.trailingAnchor, constant: 4),
-            copyLabel.trailingAnchor.constraint(lessThanOrEqualTo: flagView.leadingAnchor, constant: -4),
+            copyLabel.trailingAnchor.constraint(lessThanOrEqualTo: footerEnd.leadingAnchor, constant: -4),
             missingBadge.widthAnchor.constraint(equalToConstant: 16),
             errorTop,
             publishErrorBadge.trailingAnchor.constraint(equalTo: missingBadge.leadingAnchor, constant: -4),
@@ -457,7 +493,13 @@ final class PhotoGridCellView: NSView {
         indexLayer.isHidden = !options.showsIndex
         for button in badgeButtons where options.isFilmstrip { button.layer?.cornerRadius = 0 }
         stackBadge.layer?.cornerRadius = options.isFilmstrip ? 0 : 8
-        infoBadge.layer?.cornerRadius = options.isFilmstrip ? 0 : 7
+        infoBadge.layer?.cornerRadius = options.isFilmstrip ? 0 : 10
+        infoBadge.padding = options.isFilmstrip ? 8 : 14
+        infoBadgeHeight?.constant = options.isFilmstrip ? 16 : 20
+        NSLayoutConstraint.deactivate(options.isFilmstrip ? cornerFlag : footerFlag)
+        NSLayoutConstraint.activate(options.isFilmstrip ? footerFlag : cornerFlag)
+        // The filmstrip's cells have no top label or header, and their copy badge keeps the corner.
+        for (constraint, base) in besideCornerFlag { constraint.constant = options.isFilmstrip ? base : base < 0 ? -28 : 28 }
         stackBadge.isHidden = stackInfo?.isTop != true || !options.showsStackCounts
         // Its size goes with the style.
         drawIndexNumber()
@@ -518,13 +560,13 @@ final class PhotoGridCellView: NSView {
             label.topAnchor.constraint(equalTo: topAnchor, constant: index < 2 ? 5 : 23).isActive = true
             let isLeft = index % 2 == 0
             headerHalves.append([
-                isLeft ? label.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 6)
+                isLeft ? label.leadingAnchor.constraint(equalTo: leadingAnchor, constant: index == 0 ? 28 : 6)
                     : label.leadingAnchor.constraint(equalTo: centerXAnchor, constant: 2),
                 isLeft ? label.trailingAnchor.constraint(equalTo: centerXAnchor, constant: -2)
                     : label.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -6),
             ])
             headerWholes.append([
-                label.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 6),
+                label.leadingAnchor.constraint(equalTo: leadingAnchor, constant: index < 2 ? 28 : 6),
                 label.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -6),
             ])
         }
@@ -575,10 +617,11 @@ final class PhotoGridCellView: NSView {
 
     private func placeBadgeStack() {
         guard !options.isFilmstrip, let badgeStack else { return }
-        let next = colorSwatch.flatMap { $0.isHidden ? nil : $0 } ?? flagView
-        guard badgeTrailing?.secondItem !== next else { return }
+        let swatch = colorSwatch.flatMap { $0.isHidden ? nil : $0 }
+        let next = swatch?.leadingAnchor ?? footerEnd.leadingAnchor
+        guard badgeTrailing?.secondItem !== (swatch ?? footerEnd) else { return }
         badgeTrailing?.isActive = false
-        badgeTrailing = badgeStack.trailingAnchor.constraint(equalTo: next.leadingAnchor, constant: -4)
+        badgeTrailing = badgeStack.trailingAnchor.constraint(equalTo: next, constant: swatch == nil ? 0 : -4)
         badgeTrailing?.isActive = true
     }
 
@@ -637,7 +680,7 @@ final class PhotoGridCellView: NSView {
         addSubview(swatch)
         swatchSize = [swatch.widthAnchor.constraint(equalToConstant: 13), swatch.heightAnchor.constraint(equalToConstant: 13)]
         NSLayoutConstraint.activate(swatchSize + [
-            swatch.trailingAnchor.constraint(equalTo: flagView.leadingAnchor, constant: -6),
+            swatch.trailingAnchor.constraint(equalTo: footerEnd.leadingAnchor),
             ratingLabel.trailingAnchor.constraint(lessThanOrEqualTo: swatch.leadingAnchor, constant: -4),
             swatch.centerYAnchor.constraint(equalTo: ratingLabel.centerYAnchor),
         ])
@@ -683,7 +726,7 @@ final class PhotoGridCellView: NSView {
         let flagSide: CGFloat = options.isFilmstrip ? 12 : options.isExpanded ? 18 : 16
         if flagSize.first?.constant != flagSide {
             for constraint in flagSize { constraint.constant = flagSide }
-            flagView.symbolConfiguration = options.isFilmstrip ? nil : .init(pointSize: flagSide * 0.8, weight: .regular)
+            flagView.symbolConfiguration = options.isFilmstrip ? nil : .init(pointSize: flagSide * 0.8, weight: .semibold)
         }
 
         ratingLabel.isHidden = !options.showsRating
@@ -694,7 +737,7 @@ final class PhotoGridCellView: NSView {
         let flagLabel = flag == .unflagged ? String(localized: "Flag") : flag.title
         switch flag {
         case .picked: flagView.show("flag.fill", color: .labelColor, label: flagLabel)
-        case .rejected: flagView.show("xmark.circle.fill", color: .systemRed, label: flagLabel)
+        case .rejected: flagView.show("flag.slash", color: .systemRed, label: flagLabel)
         case .unflagged: flagView.show("flag", color: .tertiaryLabelColor, label: flagLabel)
         }
         flagView.isHidden = !options.showsExtras || !options.showsFlags || (flag == .unflagged && !invites)
@@ -726,7 +769,7 @@ final class PhotoGridCellView: NSView {
         let ends: CGFloat = options.showsRotation && !isVideo ? 22 : 0
         ratingLeading?.constant = 6 + ends
         flagTrailing?.constant = -6 - ends
-        badgeBottom?.constant = -4 - options.bottomLabelHeight - (infoBadge.isHidden ? 0 : 18)
+        badgeBottom?.constant = -4 - options.bottomLabelHeight - (infoBadge.isHidden ? 0 : 20)
         badgeStack?.isHidden = badges.isEmpty
         placeBadgeStack()
         for button in badgeButtons { button.isClickable = actions != nil && options.showsExtras && options.clicksBadges }
@@ -908,5 +951,18 @@ final class PhotoGridCellView: NSView {
             layer?.borderColor = selected ? Accent.color.cgColor : NSColor.clear.cgColor
         }
         imageLayer.opacity = isRejected ? 0.35 : 1
+    }
+}
+
+/// A video's or raw+JPEG pair's badge, with room around its contents.
+private final class PaddedBadge: NSButton {
+    var padding: CGFloat = 14 {
+        didSet { invalidateIntrinsicContentSize() }
+    }
+
+    override var intrinsicContentSize: NSSize {
+        var size = super.intrinsicContentSize
+        size.width += padding
+        return size
     }
 }
