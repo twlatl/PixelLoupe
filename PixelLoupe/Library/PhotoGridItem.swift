@@ -179,6 +179,8 @@ final class PhotoGridCellView: NSView {
     private var colorSwatch: CellButton?
     private var badgeStack: NSStackView?
     private var badgeBottom: NSLayoutConstraint?
+    /// The grid's badges end where the flag begins, or the color swatch when that shows.
+    private var badgeTrailing: NSLayoutConstraint?
     private var ratingBottom: NSLayoutConstraint?
     private var flagSize: [NSLayoutConstraint] = []
     private var swatchSize: [NSLayoutConstraint] = []
@@ -453,7 +455,7 @@ final class PhotoGridCellView: NSView {
         self.options = options
         copyLabel.isHidden = copyName == nil || !options.showsExtras || options.isExpanded
         indexLayer.isHidden = !options.showsIndex
-        for button in badgeButtons { button.layer?.cornerRadius = options.isFilmstrip ? 0 : 8 }
+        for button in badgeButtons where options.isFilmstrip { button.layer?.cornerRadius = 0 }
         stackBadge.layer?.cornerRadius = options.isFilmstrip ? 0 : 8
         infoBadge.layer?.cornerRadius = options.isFilmstrip ? 0 : 7
         stackBadge.isHidden = stackInfo?.isTop != true || !options.showsStackCounts
@@ -531,19 +533,9 @@ final class PhotoGridCellView: NSView {
     func setBadges(_ new: [PhotoGridBadge]) {
         guard new != badges else { return }
         badges = new
-        if badgeStack == nil {
-            let stack = NSStackView()
-            stack.spacing = 2
-            stack.translatesAutoresizingMaskIntoConstraints = false
-            addSubview(stack)
-            let bottom = stack.bottomAnchor.constraint(equalTo: ratingLabel.topAnchor, constant: -4)
-            stack.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -10).isActive = true
-            bottom.isActive = true
-            badgeBottom = bottom
-            badgeStack = stack
-        }
+        if badgeStack == nil { makeBadgeStack() }
         while badgeButtons.count < new.count {
-            let button = overlayButton(size: 16)
+            let button = options.isFilmstrip ? overlayButton(size: 16) : footerButton(size: 14)
             badgeButtons.append(button)
             badgeStack?.addArrangedSubview(button)
         }
@@ -551,11 +543,53 @@ final class PhotoGridCellView: NSView {
             button.isHidden = index >= new.count
             guard index < new.count else { continue }
             let badge = new[index]
-            button.show(badge.symbol, color: .white, label: badge.title)
+            button.show(badge.symbol, color: options.isFilmstrip ? .white : .secondaryLabelColor, label: badge.title)
             button.onClick = { [weak self] in self?.send(.showBadge(badge)) }
         }
         updateControls()
         updateAccessibilityValue()
+    }
+
+    /// The filmstrip's badges lie over the picture's bottom right; the grid's share the flag's row.
+    private func makeBadgeStack() {
+        let stack = NSStackView()
+        stack.spacing = 2
+        stack.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(stack)
+        if options.isFilmstrip {
+            let bottom = stack.bottomAnchor.constraint(equalTo: ratingLabel.topAnchor, constant: -4)
+            stack.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -10).isActive = true
+            bottom.isActive = true
+            badgeBottom = bottom
+        } else {
+            // A narrow cell clips badges rather than draw them over the stars.
+            stack.setClippingResistancePriority(.defaultLow, for: .horizontal)
+            NSLayoutConstraint.activate([
+                stack.centerYAnchor.constraint(equalTo: ratingLabel.centerYAnchor),
+                stack.leadingAnchor.constraint(greaterThanOrEqualTo: ratingLabel.trailingAnchor, constant: 2),
+                copyLabel.trailingAnchor.constraint(lessThanOrEqualTo: stack.leadingAnchor, constant: -4),
+            ])
+        }
+        badgeStack = stack
+    }
+
+    private func placeBadgeStack() {
+        guard !options.isFilmstrip, let badgeStack else { return }
+        let next = colorSwatch.flatMap { $0.isHidden ? nil : $0 } ?? flagView
+        guard badgeTrailing?.secondItem !== next else { return }
+        badgeTrailing?.isActive = false
+        badgeTrailing = badgeStack.trailingAnchor.constraint(equalTo: next.leadingAnchor, constant: -4)
+        badgeTrailing?.isActive = true
+    }
+
+    /// A button with no backing, for the footer.
+    private func footerButton(size: CGFloat) -> CellButton {
+        let button = CellButton()
+        button.symbolConfiguration = .init(pointSize: size * 0.7, weight: .regular)
+        button.translatesAutoresizingMaskIntoConstraints = false
+        button.widthAnchor.constraint(equalToConstant: size).isActive = true
+        button.heightAnchor.constraint(equalToConstant: size).isActive = true
+        return button
     }
 
     /// A button on a dark disc, to read over a picture.
@@ -689,6 +723,7 @@ final class PhotoGridCellView: NSView {
         flagTrailing?.constant = -6 - ends
         badgeBottom?.constant = -4 - options.bottomLabelHeight - (infoBadge.isHidden ? 0 : 18)
         badgeStack?.isHidden = badges.isEmpty
+        placeBadgeStack()
         for button in badgeButtons { button.isClickable = actions != nil && options.showsExtras && options.clicksBadges }
     }
 
