@@ -52,7 +52,7 @@ final class SliderRow: NSView {
     private let titleLabel: NSTextField
     private let valueLabel = EditableValueLabel()
     private let format: (Double) -> String
-    private let range: ClosedRange<Double>
+    private(set) var range: ClosedRange<Double>
     let scale: SliderScale
     /// Whether the value is being typed; Escape ends the edit without changing the value.
     var isEditingValue: Bool { valueLabel.isEditingValue }
@@ -72,6 +72,17 @@ final class SliderRow: NSView {
             slider.doubleValue = scale.position(for: newValue)
             showValue()
         }
+    }
+
+    /// Changes the range, keeping the value where it fits.
+    func setRange(_ range: ClosedRange<Double>, defaultValue: Double) {
+        guard range != self.range || defaultValue != self.defaultValue else { return }
+        self.range = range
+        let track = scale.trackRange(for: range)
+        slider.minValue = track.lowerBound
+        slider.maxValue = track.upperBound
+        slider.needsDisplay = true
+        self.defaultValue = defaultValue
     }
 
     /// The value as the label shows it.

@@ -157,6 +157,8 @@ Developer ID, as notarization requires. The disk image is APFS with LZFSE compre
 | `⌘⇧`-drag | Develop Masking: zoom continuously around where the drag begins, right to zoom in and left to zoom out (Lightroom's scrubby zoom); the pointer is a magnifier with arrows while `⌘⇧` is held, and the Navigator shows the zoom as a percentage |
 | `Q` | Develop Remove: paint to remove, heal or clone (with Detect Objects, Return removes the area found and Esc cancels; Delete removes the selected spot) |
 | `⇧Q` | Develop Spot Removal: click heal and clone spots, and red eyes |
+| `⇧H` | Develop: edit the photo in HDR, or stop |
+| `⌥`-click (held) | Develop, on the histogram: show only what's clipped, shadows from its dark sections and highlights from the others |
 | `⌥`-drag | In Remove, while a detected area waits for Remove: paint with the opposite of the Selected card's Add / Subtract (the brush shows a minus while it takes away) |
 | `P` / `U` / `X` | Flagged / Unflagged / Rejected |
 | `6` / `7` / `8` / `9` | Color label red / yellow / green / blue; press the same key again to clear it (purple has no key, as in Lightroom: Photo ▸ Set Color Label) |
@@ -183,6 +185,7 @@ Developer ID, as notarization requires. The disk image is APFS with LZFSE compre
 | `⌘E` / `⌥⌘E` | Photo ▸ Edit In: edit the selected photos in the primary / additional external editor (Settings ▸ External Editing) |
 | `⌘[` / `⌘]` | Rotate left (counterclockwise) / right (clockwise) |
 | `⇧⌘R` | Revert to Original (selected photos) |
+| `⌘C` / `⌘V` | In Library, with photos selected: Copy Settings… (choose which settings) / Paste Settings |
 | `⇧⌘C` / `⇧⌘V` | Copy Settings (the selected photo's) / Paste Settings (a copied preset or photo's settings onto every selected photo) |
 | `⇧⌘I` | Import Photos: opens the import window (see [Importing photos](#importing-photos)); in it, `Space` checks or unchecks the selected photos, and while a photo is enlarged `←` / `→` step and `Esc` returns to the grid |
 | `⌘F` | Show the Library Filter bar's Text mode (alongside any other active modes) and put the cursor in its search field |
@@ -199,6 +202,7 @@ Developer ID, as notarization requires. The disk image is APFS with LZFSE compre
 | `R` | Crop & Straighten (Develop); in the crop tool `Return` applies, `Esc` cancels, `X` flips the orientation, `O` cycles the guide overlay, `⇧O` turns it, `⌥`-scroll sizes the Grid guide |
 | `J` | Show or hide shadow and highlight clipping on the Develop preview |
 | `Y` / `⌥Y` / `⇧Y` | Develop's Before/After (View ▸ Before/After): the photo before its edits left of / above the edited photo, or Split Screen (one photo, before left of a line down the middle and after right of it); the same key again goes back to the edited photo |
+| `⇧R` | Develop's Reference View (View ▸ Reference View): a Reference photo held on the left, the photo being developed on the right; again to close it |
 | `\` | Library: show or hide the Library Filter bar (View ▸ Hide Filter Bar; hiding it keeps its filters, and the filmstrip shows "42 of 310 photos" while they leave photos out). Develop: Before Only, the photo before its edits; `\` again shows it edited |
 | `⇧W` | Masking (Develop) |
 | `W` | White Balance Selector: click something that should be neutral gray (Develop ▸ Adjust) |
@@ -212,6 +216,7 @@ Developer ID, as notarization requires. The disk image is APFS with LZFSE compre
 | `⇧⌘E` | Export… |
 | `⌥⇧⌘E` | Export with Previous |
 | `B` | Add the selected photos to the target collection (or remove them if they're all in it) |
+| `⇧B` | Add the selected photos to the target collection and go to the next photo |
 | `C` | Compare the two selected photos (or the selected photo and the next); `C` or `Esc` to leave |
 | `N` | Survey: every selected photo side by side; `N` or `Esc` to leave |
 | `⌘Return` | Impromptu Slideshow of the selected photos (or every photo in the grid) on this display; `Esc` or `⌘Return` stops, `Space` pauses, `←` / `→` step |
@@ -329,6 +334,10 @@ new name, and second copies keep the original names.
 **Apply During Import** sets a **Develop Settings** preset (applied to each photo it suits, as in Develop), a
 **Metadata** preset and **Keywords** (completed from the catalog's keywords). A file's own rating comes in too: stars as
 its rating, −1 as Rejected. All of these except the keywords are remembered for each catalog.
+
+An XMP sidecar beside a file (`IMG_1.xmp` or `IMG_1.CR3.xmp`) is read as well: its keywords, rating, IPTC fields and
+location win over the file's own, and it's copied along with the photo. Develop settings and color labels in a sidecar
+aren't read.
 
 The **Metadata** pop-up lists None and your metadata presets, then **New…** (makes a preset and chooses it once saved)
 and **Edit Presets…** (opens the editor on the chosen preset, or the first one). The editor, as in Lightroom, has the
@@ -482,9 +491,10 @@ Control-click photos in the grid for **Develop Settings ▸**, below Add to Coll
 - **Copy Settings…** lists every Develop setting with a checkbox, grouped as in the Adjust panel (with **Check All** and
   **Check None**); the checked ones are copied. Everything but red eye, spot removal, Blemish Removal, masking and the
   crop is checked to start with. Blemish Removal carries the Apply switch and the two sliders, not the blemishes put
-  back: those stay with their photo.
+  back: those stay with their photo. `⌘C` in Library opens the same list; with several photos selected, the settings
+  come from the first of them.
 - **Paste Settings** applies what was copied (or a preset copied in Develop) to the selected photos; it's available only
-  when something has been copied.
+  when something has been copied. `⌘V` does the same in Library.
 - **Sync Settings…** (two or more photos selected) shows the same list and copies the checked settings from the photo
   the menu was opened on to the other selected photos.
 - **Delete All Empty Masks** removes masks with nothing left in them.
@@ -647,12 +657,24 @@ menu:
 - **Show in Finder** and **Get Info** (which asks the Finder to open its Get Info window; macOS asks once whether
   PixelLoupe may control the Finder).
 
+## Photo context menu
+
+Right-click a photo in the grid or filmstrip to open it in Loupe, Compare or Reference View, set it as the Reference
+photo, lock it to the second window, go to its folder or one of its collections, flag, rate and label it, clear old
+history steps, work with stacks (**Stacking**, also under the Photo menu), and copy, paste or re-read its metadata. **Render to DNG** bakes the photo's edits into a new Linear DNG
+beside it (`IMG_0001-Render.dng`). **Email Photo** attaches JPEGs, 2,048 pixels on the long edge, to a new message.
+
+In the filmstrip, Set as Reference Photo and Lock to Second Window come first, and **View Options** at the bottom chooses
+what its thumbnails show: badges (and whether clicking one opens what it stands for), ratings and picks, stack counts,
+image info tooltips (file name, exposure, ISO and lens), index numbers, and whether the Navigator shows the photo under the pointer.
+
 ## Collections
 
 The Collections section of the left sidebar (below the folders) holds, as in Lightroom:
 
 - **Collections:** photos you add by hand. Drag photos from the grid or filmstrip onto one, use right-click ▸ Add to
-  Collection, or make it the **target collection** and press `B` (the target is marked with `+`).
+  Collection, or make it the **target collection** and press `B` (the target is marked with `+`); `⇧B` adds and moves to the next photo. With no target,
+  `B` makes a collection called Quick Collection and uses it.
 - **Smart collections:** photos matching rules, kept up to date. Rules cover rating, pick flag, keywords, camera, lens,
   capture/import/edit date (including "is in the last N days/weeks/months/years"), file name, file type, folder and
   whether the photo has adjustments, matched all or any.
@@ -695,6 +717,32 @@ it is for the selected photos:
   when that replaces a location the camera recorded; **Remove** takes the location away, even the camera's. They act
   on every selected photo (not just the target photo, whatever Metadata's Target Photo / Selected Photos says), are
   saved in the catalog only (the original files keep theirs, and exports use the catalog's) and are undoable.
+
+## AI (Develop and Library)
+
+Settings ▸ AI connects Claude, ChatGPT or Grok with an API key from the provider's developer console (billed by the
+provider, separately from any chat subscription). The key is checked with the provider and kept in the Keychain. With
+a provider connected, the toolbar gains a sparkle button and two panels appear:
+
+- **Develop**, below Lens Corrections: describe an edit ("warm it up and lift the shadows"). The provider is shown the
+  photo's thumbnail and current values, and can move the Develop sliders for the whole photo, add grain, crop and
+  straighten ("crop tight around the guitar"). It says what it couldn't do, and each request is one step to undo.
+- **Library**, below Location: describe what to select ("shot with the Fuji XF 35 1.4", "a person in a red shirt").
+  The selection is made from the photos the grid is showing. Metadata is matched in the catalog; what's *in* a picture
+  is answered by sending the provider small copies of the photos, 20 at a time. Every photo that the metadata
+  doesn't rule out is looked at, so thousands of photos take several minutes and are billed accordingly. Ask for a
+  collection ("…and create a new collection '2018 Guitars'") and the matches go into a new one.
+
+The menu beside **Submit** picks the model the request runs on, from every connected provider: Claude Sonnet 5.6
+(the default), Opus 5.6, Fable 5.2 and Haiku 5.5; GPT-6.2 Sol (the default), 6.3 Astra, 6.1 Terra and 6 Luna; Grok 4.7
+(the default) and 4.3. The choice is remembered. Larger models cost more, which matters most when thousands of photos
+are searched.
+
+When a request finishes, the line under the prompt shows the tokens it used, as the provider counted them (**in** is
+what was sent, pictures included; **out** is the answer and the model's thinking). A Library search shows the running
+total as it goes. After **Cancel**, the count leaves out calls that hadn't answered yet, which may still be billed.
+
+Return submits, Option-Return starts a new line, and Cancel stops a request. Originals are never sent.
 
 ## Tone Curve (Develop)
 
@@ -1010,14 +1058,49 @@ the low end more room) and **Tint** (−150…+150) sliders drawn blue to yellow
 ## Histogram (Develop)
 
 The top of Develop's right sidebar shows the photo's red, green and blue histogram as edited (gray where all three
-overlap), with the ISO, focal length, aperture and shutter speed underneath.
+overlap), with the ISO, focal length, aperture and shutter speed underneath. The triangle beside **Histogram / Vectorscope**
+closes both, leaving more room for the panels below; PixelLoupe remembers it.
 
 - **Drag to adjust**, as in Lightroom: the histogram is split into five zones, from left to right Black Point,
   Shadows, Exposure, Highlights and White Point (Levels ▸ Input White). Hover to see the zone and its value; drag right
   to brighten, left to darken. Each drag is one undoable edit.
+- **See only what's clipped:** hold `⌥` and press on the histogram, as in Lightroom, until you let go. Black Point and Shadows
+  show the clipped shadows on white (a color where only some channels are clipped); the other sections show the clipped
+  highlights on black. In HDR those are yellow above SDR white, and red where they're brighter than the display can show.
+  Dragging still adjusts the section, with the clipping shown as it changes.
 - **Clipping:** the triangles in the top corners light up when shadows (left) or highlights (right) are clipped, in
   the clipped channels' color (white for all three). Hover to preview the clipped areas on the photo (blue for
   shadows, red for highlights), click to keep them shown, or press `J` for both.
+
+- **HDR:** for a photo edited in HDR the histogram is split: SDR on the left, HDR on the right, with a dashed line at
+  each stop above SDR white. The stops the display can't show at its current brightness are shaded, and the highlight
+  triangle lights up for colors beyond them. Over a highlight, the pointer shows how many stops above SDR white it is. The sections are
+  where Lightroom has them: Exposure ends at SDR white, Highlights is the first half of HDR and White Point the second.
+
+## HDR (Develop)
+
+**HDR**, at the top of the Light section (also `⇧H`, Photo ▸ Edit in HDR and the photo's right-click menu), edits the photo in high dynamic range: on displays that can show them, its
+highlights are brighter than SDR white by as many stops as the photo has data for (RAW-350). The histogram, the Tone Curve
+and HDR Limit cover that many: at least 4, 8 for a photo with 8, and more as Exposure or Whites brightens it. It works on RAW photos, and on HDR images such as iPhone
+photos with a gain map. It's off until you turn it on, and photos without it look as they always have.
+**Settings ▸ General ▸ Enable HDR editing by default for HDR photos** (off by default) starts HDR images and HDR merges added
+from then on with HDR on. Turning it on shows four slates about HDR; Learn More… shows them again. Their pictures are
+`HDRGuide1` to `HDRGuide4` in `Assets.xcassets` (700 × 700 pixels), drawn by `Design/HDRGuide/make-cards.swift`.
+
+- **HDR Limit** (under Light's sliders) is the brightest the photo gets, in stops above SDR white. Highlights roll off toward it
+  rather than clipping. All the way up there's no limit.
+- **Visualize HDR** colors the parts brighter than SDR white by how far above it they are: teal for the first stop, blue
+  for the second, purple for the third and magenta for the fourth, then red, orange, yellow and cream. It works on any
+  display.
+- Highlights and Whites move bright tones into HDR and back, and the **Tone Curve** runs on into HDR on both axes.
+- **SDR Rendition**, a section that appears below Light, sets how the photo looks where there's no HDR, with Brightness,
+  Contrast, Clarity, Highlights, Shadows, Whites and Highlight Saturation. **Preview for SDR Display** shows it, and
+  **Compare HDR and SDR** shows both at once, either side of a line to drag. Thumbnails,
+  slideshows, web galleries, contact sheets and SDR exports use it.
+- Library's loupe, Compare and Survey show HDR too. Copy Settings, Sync and presets can carry the HDR settings, and they're
+  imported from Lightroom.
+
+See `docs/adr/0009-hdr-editing.md`.
 
 ## Lens Corrections (Develop)
 
@@ -1100,6 +1183,20 @@ Press the same key again (or choose the checked item) to go back to the edited p
 photo to photo. Crop & Straighten, Masking, Remove and Spot Removal show the photo their own way: opening one ends
 Before/After, and choosing a Before/After view closes it. The histogram always shows the edited photo.
 
+## Reference View (Develop)
+
+Reference View holds one photo still on the left, to develop another against it on the right.
+
+- **Photo ▸ Open in Reference View** switches to Develop with the selected photo as the Reference photo. With two or
+  more selected, the second is the Active photo; otherwise it starts as the same photo.
+- **View ▸ Reference View** (`⇧R`) opens it with an empty Reference side.
+- Click a photo in the filmstrip, or drag it to the right side, to make it the Active photo. Drag one to the left side
+  to make it the Reference photo.
+- The Reference photo can only be zoomed (a click) and panned, on its own. All Develop tools, edits, ratings and the
+  histogram act on the Active photo.
+
+`⇧R` again, the ✕ above the Reference photo, choosing a Before/After view or leaving Develop closes it.
+
 ## Export
 
 File ▸ Export… (`⇧⌘E`) opens the Export dialog for the selected photos, laid out like Lightroom's: presets on the
@@ -1115,8 +1212,12 @@ right:
   typed text mixed with the file's name, a sequence number (1 to 00001), the date and time in any of those formats, and
   the Custom Text, with an example. Templates can be saved, updated, renamed and deleted, and are shared by every
   catalog; Done also uses one that isn't saved. Export presets and publish services keep their own copy.
-- **File Settings:** JPEG (quality, or a file size limit), HEIC, JPEG XL (quality, or lossless), WebP (quality, or
+- **File Settings:** JPEG (quality, or a file size limit), HEIC, AVIF, JPEG XL (quality, or lossless), WebP (quality, or
   lossless; up to 16,383 pixels a side), TIFF (8/16-bit, LZW or ZIP), PNG (8/16-bit), PSD, or the untouched Original; sRGB, Display P3, Adobe RGB (1998) or ProPhoto RGB.
+  **HDR Output** writes photos edited in HDR with their highlights, in HDR sRGB, HDR P3 or HDR Rec. 2020: a JPEG as the SDR
+  rendition with a gain map, HEIC as 10-bit HEIF (`.hif`), AVIF at 10 bits, and JPEG XL, TIFF, PNG and PSD at 16. Other
+  photos, and WebP, are written in SDR. These files end 5.6 stops above SDR white (PQ's 10,000 nits); highlights
+  past that roll off toward it.
 - **Image Sizing:** width & height, dimensions, long or short edge, megapixels or percentage, in pixels, inches or
   cm; resolution; Don't Enlarge.
 - **Output Sharpening** for screen, matte or glossy paper; **Metadata** (from copyright only to all, removing person

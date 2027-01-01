@@ -68,6 +68,10 @@ final class LibraryState {
         case developTool
         /// Develop's Before/After view (View ▸ Before/After).
         case beforeAfter
+        /// The pointer moved over a filmstrip photo the Navigator should show.
+        case navigatorHover
+        /// Develop's Reference View was opened or closed, or its Reference photo changed.
+        case referenceView
         /// The zoom (Navigator, click-to-zoom, Z): Fit or Fill, the zoom ratio, zoomed or not, where.
         case zoom
         /// The part of the photo the enlarged view or Develop shows, for the Navigator's rectangle.
@@ -144,8 +148,30 @@ final class LibraryState {
     }
 
     var mode: AppMode = .library {
-        didSet { if mode != oldValue { notify(.mode) } }
+        didSet {
+            guard mode != oldValue else { return }
+            // Leaving Develop closes Reference View, as in Lightroom with its Reference photo unlocked.
+            if mode != .develop { referenceView = nil }
+            notify(.mode)
+        }
     }
+
+    /// Develop's Reference View (`nil`: closed).
+    var referenceView: ReferenceView? {
+        didSet { if referenceView != oldValue { notify(.referenceView) } }
+    }
+
+    /// The photo under the pointer in the filmstrip, for the Navigator to show (nil: the active photo).
+    var navigatorHoverPhotoID: NSManagedObjectID? {
+        didSet { if navigatorHoverPhotoID != oldValue { notify(.navigatorHover) } }
+    }
+
+    /// The photo chosen with Set as Reference Photo, which Reference View opens with.
+    var referencePhotoID: NSManagedObjectID?
+
+    /// The photos selected when a drag began in the filmstrip: pressing on a photo selects it, so dropping it as the
+    /// Reference photo puts the Active photo back.
+    var selectionBeforeDrag: [NSManagedObjectID]?
 
     /// The Develop sidebar's tool: Adjust (the RAW tools) or Crop & Straighten.
     var developTool: DevelopTool = .adjust {

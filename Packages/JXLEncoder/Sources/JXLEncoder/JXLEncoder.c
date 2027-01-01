@@ -5,6 +5,7 @@
 #include <jxl/parallel_runner.h>
 #include <dispatch/dispatch.h>
 #include <stdatomic.h>
+#include <stdbool.h>
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
@@ -155,6 +156,9 @@ PixelLoupeJXLStatus pixelloupe_jxl_encode_image(const uint16_t *samples, uint32_
     info.num_color_channels = 3;
     info.alpha_bits = 0;
     info.uses_original_profile = distance == 0 ? JXL_TRUE : JXL_FALSE;
+    const bool isPQ = color == PixelLoupeJXLColorSRGBPQ || color == PixelLoupeJXLColorDisplayP3PQ || color == PixelLoupeJXLColorRec2020PQ;
+    // PQ's values are absolute: its top is 10,000 nits.
+    if (isPQ) info.intensity_target = 10000;
     if (JxlEncoderSetBasicInfo(encoder, &info) != JXL_ENC_SUCCESS) goto done;
 
     if (color == PixelLoupeJXLColorICC) {
@@ -164,8 +168,9 @@ PixelLoupeJXLStatus pixelloupe_jxl_encode_image(const uint16_t *samples, uint32_
         memset(&encoding, 0, sizeof encoding);
         encoding.color_space = JXL_COLOR_SPACE_RGB;
         encoding.white_point = JXL_WHITE_POINT_D65;
-        encoding.primaries = color == PixelLoupeJXLColorDisplayP3 ? JXL_PRIMARIES_P3 : JXL_PRIMARIES_SRGB;
-        encoding.transfer_function = JXL_TRANSFER_FUNCTION_SRGB;
+        encoding.primaries = color == PixelLoupeJXLColorDisplayP3 || color == PixelLoupeJXLColorDisplayP3PQ ? JXL_PRIMARIES_P3
+            : color == PixelLoupeJXLColorRec2020PQ ? JXL_PRIMARIES_2100 : JXL_PRIMARIES_SRGB;
+        encoding.transfer_function = isPQ ? JXL_TRANSFER_FUNCTION_PQ : JXL_TRANSFER_FUNCTION_SRGB;
         encoding.rendering_intent = JXL_RENDERING_INTENT_RELATIVE;
         if (JxlEncoderSetColorEncoding(encoder, &encoding) != JXL_ENC_SUCCESS) goto done;
     }

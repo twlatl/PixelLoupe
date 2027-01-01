@@ -6,6 +6,7 @@ nonisolated enum DevelopSetting: String, CaseIterable, Codable, Sendable {
     case whiteBalance
     case exposure, contrast, highlights, shadows, whites, blacks, brilliance, brightness
     case texture, clarity, dehaze, vibrance, saturation
+    case hdr
     case toneCurve, levels, definition
     case colorMixer, colorGrading
     case blackAndWhite
@@ -32,6 +33,7 @@ nonisolated enum DevelopSetting: String, CaseIterable, Codable, Sendable {
         case .dehaze: String(localized: "Dehaze")
         case .vibrance: String(localized: "Vibrance")
         case .saturation: String(localized: "Saturation")
+        case .hdr: String(localized: "HDR")
         case .toneCurve: String(localized: "Tone Curve")
         case .levels: String(localized: "Levels")
         case .definition: String(localized: "Definition")
@@ -69,6 +71,7 @@ nonisolated enum DevelopSetting: String, CaseIterable, Codable, Sendable {
         Group(title: String(localized: "White Balance"), settings: [.whiteBalance]),
         Group(title: String(localized: "Basic Tone"), settings: [.exposure, .contrast, .highlights, .shadows, .whites, .blacks, .brilliance, .brightness]),
         Group(title: String(localized: "Presence"), settings: [.texture, .clarity, .dehaze, .vibrance, .saturation]),
+        Group(title: String(localized: "HDR"), settings: [.hdr]),
         Group(title: String(localized: "Tone"), settings: [.toneCurve, .levels, .definition]),
         Group(title: String(localized: "Color"), settings: [.colorMixer, .colorGrading]),
         Group(title: String(localized: "Black & White"), settings: [.blackAndWhite]),
@@ -114,6 +117,7 @@ nonisolated enum DevelopSetting: String, CaseIterable, Codable, Sendable {
             case .dehaze: copy(\.presence.dehaze)
             case .vibrance: copy(\.presence.vibrance)
             case .saturation: copy(\.presence.saturation)
+            case .hdr: copy(\.hdr)
             case .toneCurve: copy(\.curves)
             case .levels: copy(\.levels)
             case .definition: copy(\.definition)

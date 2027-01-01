@@ -34,7 +34,8 @@ nonisolated enum LocalAdjustmentRenderer {
     /// found; a Subject or Background shape adds nothing without it. `sources` has the rest a mask may need.
     /// `shadowsReference` is the photo's bright end, which a mask's per-pixel Shadows measures against.
     static func apply(_ masks: [PhotoAdjustments.LocalAdjustment], to image: CIImage, subject: CIImage? = nil, sources: Sources = Sources(),
-                      scale: CGFloat = 1, shadowsReference: Double = ColorLUT.Transform.defaultShadowsReference) -> CIImage {
+                      scale: CGFloat = 1, shadowsReference: Double = ColorLUT.Transform.defaultShadowsReference,
+                      hdrStops: Double? = nil) -> CIImage {
         var result = image
         let extent = image.extent
         guard !extent.isEmpty, !extent.isInfinite else { return image }
@@ -43,7 +44,7 @@ nonisolated enum LocalAdjustmentRenderer {
         sources.photo = sources.photo ?? image
         for mask in masks where mask.isActive {
             guard let selection = self.mask(for: mask, extent: extent, subject: subject, sources: sources) else { continue }
-            let adjusted = adjust(result, with: mask.settings, scale: scale, shadowsReference: shadowsReference)
+            let adjusted = adjust(result, with: mask.settings, scale: scale, shadowsReference: shadowsReference, hdrStops: hdrStops)
             let blend = CIFilter.blendWithMask()
             blend.inputImage = adjusted
             blend.backgroundImage = result
@@ -191,7 +192,7 @@ nonisolated enum LocalAdjustmentRenderer {
     /// white balance shift, then the photo's own tone and color stage (``AdjustmentPipeline/applyTone``),
     /// sharpening and grain, so a mask's sliders look just like the Develop panel's. `scale` is the render's (for grain size).
     static func adjust(_ image: CIImage, with settings: PhotoAdjustments.LocalSettings, scale: CGFloat = 1,
-                       shadowsReference: Double = ColorLUT.Transform.defaultShadowsReference) -> CIImage {
+                       shadowsReference: Double = ColorLUT.Transform.defaultShadowsReference, hdrStops: Double? = nil) -> CIImage {
         var result = image
         let light = settings.light
         if light.isEnabled, light.exposure != 0 {
@@ -211,9 +212,9 @@ nonisolated enum LocalAdjustmentRenderer {
 
         let extent = image.extent
         result = AdjustmentPipeline.applyTone(settings.adjustments, to: result, longEdge: max(extent.width, extent.height), reducesNoise: true,
-                                              shadowsReference: shadowsReference)
+                                              shadowsReference: shadowsReference, hdrStops: hdrStops)
         result = SharpenRenderer.apply(settings.sharpen, to: result, scale: scale)
 
-        return AdjustmentPipeline.applyGrain(settings.effects, to: result, extent: extent, scale: scale)
+        return AdjustmentPipeline.applyGrain(settings.effects, to: result, extent: extent, scale: scale, isHDR: hdrStops != nil)
     }
 }

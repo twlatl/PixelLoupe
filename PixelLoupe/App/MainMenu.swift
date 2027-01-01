@@ -77,6 +77,11 @@ import AppKit
     @objc optional func removeFromStack(_ sender: Any?)
     @objc optional func collapseAllStacks(_ sender: Any?)
     @objc optional func expandAllStacks(_ sender: Any?)
+    @objc optional func splitStack(_ sender: Any?)
+    @objc optional func moveUpInStack(_ sender: Any?)
+    @objc optional func moveDownInStack(_ sender: Any?)
+    @objc optional func autoStack(_ sender: Any?)
+    @objc optional func autoStackByCaptureTime(_ sender: Any?)
     @objc optional func enhancePhotos(_ sender: Any?)
     @objc optional func enhanceFromPanel(_ sender: Any?)
     @objc optional func compareWithOriginal(_ sender: Any?)
@@ -139,6 +144,7 @@ import AppKit
     @objc optional func maskingTool(_ sender: Any?)
     @objc optional func removeTool(_ sender: Any?)
     @objc optional func spotRemovalTool(_ sender: Any?)
+    @objc optional func toggleHDR(_ sender: Any?)
     @objc optional func addLinearMask(_ sender: Any?)
     @objc optional func addRadialMask(_ sender: Any?)
     @objc optional func addBrushMask(_ sender: Any?)
@@ -151,6 +157,20 @@ import AppKit
     @objc optional func chooseCropGuideOverlays(_ sender: Any?)
     @objc optional func chooseCropGuideOverlay(_ sender: NSMenuItem)
     @objc optional func showBeforeAfter(_ sender: NSMenuItem)
+    @objc optional func openInReferenceView(_ sender: Any?)
+    @objc optional func toggleReferenceView(_ sender: Any?)
+    @objc optional func openInLoupe(_ sender: Any?)
+    @objc optional func openInCompare(_ sender: Any?)
+    @objc optional func setAsReferencePhoto(_ sender: Any?)
+    @objc optional func lockToSecondWindow(_ sender: Any?)
+    @objc optional func goToFolderInLibrary(_ sender: Any?)
+    @objc optional func addToTargetCollectionAndNext(_ sender: Any?)
+    @objc optional func clearHistorySteps(_ sender: NSMenuItem)
+    @objc optional func copyMetadata(_ sender: Any?)
+    @objc optional func pasteMetadata(_ sender: Any?)
+    @objc optional func readMetadataFromFile(_ sender: Any?)
+    @objc optional func renderToDNG(_ sender: Any?)
+    @objc optional func emailPhotos(_ sender: Any?)
     @objc optional func removePhoto(_ sender: Any?)
     @objc optional func removeSelectedPhotos(_ sender: Any?)
     @objc optional func removeAndTrashPhotos(_ sender: Any?)
@@ -188,6 +208,11 @@ enum MainMenu {
         item(String(localized: "Enhance…"), #selector(PixelLoupeActions.enhancePhotos(_:)), "i", modifiers: [.control, .option])
     }
 
+    /// Photo ▸ Edit in HDR, also in Develop's context menu. The window handles ⇧H as a key.
+    static func hdrItem() -> NSMenuItem {
+        item(String(localized: "Edit in HDR"), #selector(PixelLoupeActions.toggleHDR(_:)), "h", modifiers: [.shift])
+    }
+
     /// Photo ▸ Photo Merge, also in the grid's context menu, with Lightroom's shortcuts: ⌃H for HDR and
     /// ⌃M for Panorama, and ⌃⇧H and ⌃⇧M (their alternates, shown while Shift is held) to merge straight
     /// away with the last settings, without the preview. HDR Panorama… has no shortcuts, as in Lightroom.
@@ -216,6 +241,29 @@ enum MainMenu {
 
     /// Photo ▸ Edit In, also in the grid's context menu: the editors from Settings ▸ External
     /// Editing, with Lightroom's ⌘E and ⌥⌘E. Rebuilt whenever it opens (see ``EditInMenu``).
+    /// Lightroom's stacking commands, shared by the Photo menu and the photo context menu: ⌘G, ⇧⌘G, and
+    /// S / ⇧S (handled as single keys by the window).
+    static func stackingItem() -> NSMenuItem {
+        let menu = NSMenu(title: String(localized: "Stacking"))
+        menu.addItem(item(String(localized: "Group into Stack"), #selector(PixelLoupeActions.groupIntoStack(_:)), "g"))
+        menu.addItem(item(String(localized: "Unstack"), #selector(PixelLoupeActions.unstack(_:)), "g", modifiers: [.command, .shift]))
+        menu.addItem(item(String(localized: "Remove from Stack"), #selector(PixelLoupeActions.removeFromStack(_:))))
+        menu.addItem(item(String(localized: "Split Stack"), #selector(PixelLoupeActions.splitStack(_:))))
+        menu.addItem(.separator())
+        menu.addItem(item(String(localized: "Collapse Stack"), #selector(PixelLoupeActions.toggleStack(_:)), "s", modifiers: []))
+        menu.addItem(.separator())
+        menu.addItem(item(String(localized: "Collapse All Stacks"), #selector(PixelLoupeActions.collapseAllStacks(_:))))
+        menu.addItem(item(String(localized: "Expand All Stacks"), #selector(PixelLoupeActions.expandAllStacks(_:))))
+        menu.addItem(.separator())
+        menu.addItem(item(String(localized: "Move to Top of Stack"), #selector(PixelLoupeActions.moveToTopOfStack(_:)), "s", modifiers: .shift))
+        menu.addItem(item(String(localized: "Move Up in Stack"), #selector(PixelLoupeActions.moveUpInStack(_:))))
+        menu.addItem(item(String(localized: "Move Down in Stack"), #selector(PixelLoupeActions.moveDownInStack(_:))))
+        menu.addItem(.separator())
+        menu.addItem(item(String(localized: "Auto-Stack…"), #selector(PixelLoupeActions.autoStack(_:))))
+        menu.addItem(item(String(localized: "Auto-Stack by Capture Time…"), #selector(PixelLoupeActions.autoStackByCaptureTime(_:))))
+        return submenuItem(menu)
+    }
+
     static func editInItem() -> NSMenuItem {
         let menu = NSMenu(title: String(localized: "Edit In"))
         EditInMenu.shared.menuNeedsUpdate(menu)
@@ -323,6 +371,7 @@ enum MainMenu {
         menu.addItem(.separator())
         // B, as in Lightroom; handled by the window as a single key.
         menu.addItem(item(String(localized: "Add to Target Collection"), #selector(PixelLoupeActions.addToTargetCollection(_:)), "b", modifiers: []))
+        menu.addItem(item(String(localized: "Add to Target Collection and Next"), #selector(PixelLoupeActions.addToTargetCollectionAndNext(_:)), "b", modifiers: [.shift]))
         menu.addItem(item(String(localized: "Remove from Collection"), #selector(PixelLoupeActions.removeFromCollection(_:))))
         menu.addItem(.separator())
         // Lightroom's Library ▸ Previews, without shortcuts.
@@ -355,20 +404,12 @@ enum MainMenu {
         }
         menu.addItem(submenuItem(labelMenu))
         menu.addItem(.separator())
+        menu.addItem(item(String(localized: "Open in Reference View"), #selector(PixelLoupeActions.openInReferenceView(_:))))
+        menu.addItem(.separator())
         // Lightroom's shortcut for Create Virtual Copy is ⌘'.
         menu.addItem(item(String(localized: "Create Virtual Copy"), #selector(PixelLoupeActions.createVirtualCopy(_:)), "'"))
         menu.addItem(item(String(localized: "Set Copy as Master"), #selector(PixelLoupeActions.setCopyAsMaster(_:))))
-        // Lightroom's stacking commands: ⌘G, ⇧⌘G, and S / ⇧S (handled as single keys by the window).
-        let stacking = NSMenu(title: String(localized: "Stacking"))
-        stacking.addItem(item(String(localized: "Group into Stack"), #selector(PixelLoupeActions.groupIntoStack(_:)), "g"))
-        stacking.addItem(item(String(localized: "Unstack"), #selector(PixelLoupeActions.unstack(_:)), "g", modifiers: [.command, .shift]))
-        stacking.addItem(item(String(localized: "Collapse Stack"), #selector(PixelLoupeActions.toggleStack(_:)), "s", modifiers: []))
-        stacking.addItem(item(String(localized: "Move to Top of Stack"), #selector(PixelLoupeActions.moveToTopOfStack(_:)), "s", modifiers: .shift))
-        stacking.addItem(item(String(localized: "Remove from Stack"), #selector(PixelLoupeActions.removeFromStack(_:))))
-        stacking.addItem(.separator())
-        stacking.addItem(item(String(localized: "Collapse All Stacks"), #selector(PixelLoupeActions.collapseAllStacks(_:))))
-        stacking.addItem(item(String(localized: "Expand All Stacks"), #selector(PixelLoupeActions.expandAllStacks(_:))))
-        menu.addItem(submenuItem(stacking))
+        menu.addItem(stackingItem())
         menu.addItem(enhanceItem())
         menu.addItem(photoMergeItem())
         menu.addItem(editInItem())
@@ -382,6 +423,7 @@ enum MainMenu {
         menu.addItem(item(String(localized: "Restore Orientation from Metadata"), #selector(PixelLoupeActions.restoreOrientationFromMetadata(_:))))
         menu.addItem(.separator())
         menu.addItem(item(String(localized: "Auto Light"), #selector(PixelLoupeActions.autoLight(_:)), "u"))
+        menu.addItem(hdrItem())
         menu.addItem(item(String(localized: "Revert to Original"), #selector(PixelLoupeActions.revertToOriginal(_:)), "r", modifiers: [.command, .shift]))
         // Lightroom's Copy Settings / Paste Settings: a photo's settings, or a preset copied in Develop's Presets panel.
         menu.addItem(item(String(localized: "Copy Settings"), #selector(PixelLoupeActions.copySettings(_:)), "c", modifiers: [.command, .shift]))
@@ -441,6 +483,8 @@ enum MainMenu {
         menu.addItem(item(String(localized: "Select Background"), #selector(PixelLoupeActions.addBackgroundMask(_:))))
         menu.addItem(item(String(localized: "Show Mask Overlay"), #selector(PixelLoupeActions.showMaskOverlay(_:)), "o", modifiers: []))
         menu.addItem(submenuItem(beforeAfterMenu()))
+        // Lightroom's ⇧R.
+        menu.addItem(item(String(localized: "Reference View"), #selector(PixelLoupeActions.toggleReferenceView(_:)), "r", modifiers: .shift))
         menu.addItem(.separator())
         // = and - (Lightroom's thumbnail size keys) are single-key shortcuts handled by the window.
         menu.addItem(item(String(localized: "Larger Thumbnails"), #selector(PixelLoupeActions.increaseThumbnailSize(_:))))

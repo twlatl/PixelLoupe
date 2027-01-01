@@ -38,6 +38,8 @@ nonisolated struct DNGMetadata: Sendable, Equatable {
     var baselineExposure = 0.0
     /// `DNGPrivateData`: what PixelLoupe needs to open the file as it was made (``SuperResolutionInfo``).
     var privateData: [UInt8]? = nil
+    /// The pixels are a finished rendering (Render to DNG): other apps shouldn't add a tone curve either.
+    var isRendered = false
 }
 
 /// Writes ``LinearDNGImage``s as Linear DNG files (DNG 1.4, `LinearRaw`, 16-bit floating point), the
@@ -139,6 +141,10 @@ nonisolated enum LinearDNGWriter {
         ifd.add(50728, rational: [1, 1, 1])
         ifd.add(50730, srational: [metadata.baselineExposure + headroom])
         if let data = metadata.privateData { ifd.add(50740, byte: data) }
+        if metadata.isRendered {
+            ifd.add(50940, float: [0, 0, 1, 1])  // ProfileToneCurve: straight
+            ifd.add(51110, long: [1])  // DefaultBlackRender: none
+        }
         ifd.add(50778, short: [21])  // D65
         return ifd
     }

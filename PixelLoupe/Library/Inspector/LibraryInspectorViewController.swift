@@ -20,9 +20,12 @@ final class LibraryInspectorViewController: NSViewController {
     let keywordField = KeywordField()
     private lazy var keywordsSection = InspectorSectionView(title: String(localized: "Keywords"), content: keywordField)
     private(set) lazy var keywordList = KeywordListView(store: store)
+    private var aiSection: InspectorSectionView?
     private lazy var keywordListSection = InspectorSectionView(title: String(localized: "Keyword List"), content: keywordList)
     let metadataPanel = MetadataPanelView()
     let locationPanel = LocationPanelView()
+    /// AI search, below the Location panel (RAW-340).
+    private(set) lazy var aiPanel = LibraryAIPanelView(store: store)
     let cullingPanel = CullingPanelView()
     let cullingInfoPanel = CullingInfoPanelView()
     private(set) var cullingCriteria = CullingCriteria.saved
@@ -105,6 +108,11 @@ final class LibraryInspectorViewController: NSViewController {
         metadataPanel.show(MetadataSet.named(setPopUp.selectedItem?.representedObject as? String ?? "Default"))
         locationPanel.onApply = { [weak self] location, replace in self?.setLocation(location, replacing: replace) }
         locationPanel.onRemove = { [weak self] in self?.removeLocation() }
+        aiPanel.scope = { [weak self] in self?.state.photoOrder ?? [] }
+        aiPanel.onSelect = { [weak self] ids in self?.state.selectedPhotoIDs = ids }
+        aiPanel.onShowCollection = { [weak self] collection in
+            self?.state.filter.scope = .collection(id: collection.id, content: collection.content)
+        }
         cullingPanel.criteria = cullingCriteria
         cullingPanel.onCriteriaChange = { [weak self] criteria in self?.setCullingCriteria(criteria) }
         cullingPanel.onReview = { [weak self] kind in self?.reviewCulling(kind) }
@@ -121,6 +129,10 @@ final class LibraryInspectorViewController: NSViewController {
             view.widthAnchor.constraint(equalTo: metadataContent.widthAnchor).isActive = true
         }
 
+        // Kept so the toolbar's sparkle can expand the panel.
+        let ai = InspectorSectionView(title: String(localized: "AI"), content: aiPanel)
+        aiSection = ai
+        ai.isHidden = !AIConnections.shared.anyConnected
         let sections = [
             InspectorSectionView(title: String(localized: "Histogram"), content: histogram),
             InspectorSectionView(title: String(localized: "Assisted Culling"), accessory: cullingPanel.actionButton, content: cullingPanel),
@@ -129,6 +141,7 @@ final class LibraryInspectorViewController: NSViewController {
             keywordListSection,
             InspectorSectionView(title: String(localized: "Metadata"), accessory: setPopUp, content: metadataContent),
             InspectorSectionView(title: String(localized: "Location"), content: locationPanel),
+            ai,
         ]
         let stack = NSStackView(views: sections)
         stack.orientation = .vertical
@@ -190,6 +203,10 @@ final class LibraryInspectorViewController: NSViewController {
         NotificationCenter.default.addObserver(
             self, selector: #selector(sourceStatusDidChange(_:)),
             name: FileAvailability.didChangeNotification, object: store.availability
+        )
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(aiConnectionsDidChange(_:)),
+            name: AIConnections.didChangeNotification, object: nil
         )
         keywordList.reload()
         selectionChanged()
@@ -306,6 +323,18 @@ final class LibraryInspectorViewController: NSViewController {
         keywordField.keywords = counts.keys
             .sorted { $0.localizedStandardCompare($1) == .orderedAscending }
             .map { KeywordField.Keyword(name: shown[$0]!.name, path: shown[$0]!.displayPath, isOnAll: counts[$0] == photos.count) }
+    }
+
+    /// Expands the AI panel and puts the cursor in its field, for the toolbar's sparkle.
+    func focusAI() {
+        aiSection?.expand()
+        view.layoutSubtreeIfNeeded()
+        aiPanel.scrollToVisible(aiPanel.bounds)
+        aiPanel.focus()
+    }
+
+    @objc private func aiConnectionsDidChange(_ notification: Notification) {
+        aiSection?.isHidden = !AIConnections.shared.anyConnected
     }
 
     /// Photo ▸ Add Keywords (⌘K): opens the Keywords panel and puts the cursor in it.
@@ -734,7 +763,7 @@ final class LibraryInspectorViewController: NSViewController {
     }
 
     /// Auto Stack…: the sheet, then the stacks it makes as one undoable step.
-    func showAutoStack() {
+    func showAutoStack(method: AutoStacking.Method? = nil) {
         let (photos, isSelection) = autoStackPhotos()
         guard photos.count >= 2 else {
             let alert = NSAlert()
@@ -744,6 +773,7 @@ final class LibraryInspectorViewController: NSViewController {
             return
         }
         let model = AutoStackModel(photoIDs: photos.map(\.objectID), dates: photos.map(\.captureDate), isSelection: isSelection)
+        if let method { model.method = method }
         let urls = photos.map { store.thumbnails.url(for: $0.id) }
         let sheet = NSHostingController(rootView: AutoStackView(model: model))
         model.onNeedsDistances = { [weak self, weak model] in

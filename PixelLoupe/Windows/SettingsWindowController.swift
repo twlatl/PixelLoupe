@@ -11,6 +11,7 @@ final class SettingsWindowController: NSWindowController {
         tabs.addTabViewItem(Self.tab(String(localized: "Import"), symbol: "square.and.arrow.down", ImportSettingsView()))
         tabs.addTabViewItem(Self.tab(String(localized: "Displays"), symbol: "display.2", DisplaysSettingsView()))
         tabs.addTabViewItem(Self.tab(String(localized: "External Editing"), symbol: "arrow.up.forward.app", pane: ScrollingSettingsPane(ExternalEditingSettingsView())))
+        tabs.addTabViewItem(Self.tab(String(localized: "AI"), symbol: "sparkles", AISettingsView()))
 
         let window = NSWindow(contentViewController: tabs)
         window.styleMask = [.titled, .closable]
@@ -125,6 +126,15 @@ final class ScrollingSettingsPane: NSViewController {
 struct GeneralSettingsView: View {
     @Bindable private var settings = AppSettings.shared
     @Bindable var updates = Updates.shared
+    @State private var showsHDRGuide = false
+
+    /// Turning it on shows what HDR editing is.
+    private var editsHDR: Binding<Bool> {
+        Binding(get: { settings.editsHDRPhotosInHDR }, set: { isOn in
+            settings.editsHDRPhotosInHDR = isOn
+            if isOn { showsHDRGuide = true }
+        })
+    }
 
     var body: some View {
         Form {
@@ -143,10 +153,23 @@ struct GeneralSettingsView: View {
                 .font(.callout)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
+            HStack(spacing: 12) {
+                Toggle("Enable HDR editing by default for HDR photos", isOn: editsHDR)
+                    .accessibilityIdentifier("hdrByDefaultToggle")
+                Button("Learn More…") { showsHDRGuide = true }
+                    .buttonStyle(.link)
+                    .accessibilityIdentifier("hdrLearnMore")
+            }
+            .padding(.top, 8)
+            Text("Photos with HDR highlights, and HDR merges, start with HDR on when they're added. Any photo can be edited in HDR with the HDR checkbox in Develop, or ⇧H.")
+                .font(.callout)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
         }
         .padding(20)
         .frame(width: SettingsTabViewController.paneWidth)
         .onAppear { updates.refresh() }
+        .sheet(isPresented: $showsHDRGuide) { HDRGuideView() }
     }
 }
 

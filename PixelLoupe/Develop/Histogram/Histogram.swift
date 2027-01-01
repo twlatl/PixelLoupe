@@ -2,7 +2,8 @@ import CoreImage
 import Metal
 import MetalPerformanceShaders
 
-/// Red, green and blue histograms of a rendered photo, in display (gamma-encoded) values.
+/// Red, green and blue histograms of a rendered photo, in display (gamma-encoded) values. An HDR photo's has
+/// SDR in the lower half of the bins, and the stops above it that the photo covers in the upper (``HDRTone``).
 nonisolated struct Histogram: Equatable, Sendable {
     static let binCount = 256
 
@@ -10,18 +11,29 @@ nonisolated struct Histogram: Equatable, Sendable {
     var red: [UInt32]
     var green: [UInt32]
     var blue: [UInt32]
+    /// How many stops the upper half covers; nil for an SDR photo.
+    var hdrStops: Double?
+    var isHDR: Bool { hdrStops != nil }
 
     var channels: [[UInt32]] { [red, green, blue] }
     var pixelCount: UInt64 { red.reduce(0) { $0 + UInt64($1) } }
 
     /// Channels with more than `fraction` of the pixels clipped to black (`atBlack`) or white.
-    func clippedChannels(atBlack: Bool, fraction: Double = 0.0002) -> ClippedChannels {
+    /// An HDR photo's white is `headroom` stops above SDR's: the brightest the display goes.
+    func clippedChannels(atBlack: Bool, fraction: Double = 0.0002, headroom: Double = HDRTone.ceilingStops) -> ClippedChannels {
         let total = Double(pixelCount)
         guard total > 0 else { return [] }
-        let bin = atBlack ? 0 : Self.binCount - 1
+        let top = Self.binCount - 1
+        var white = top
+        if let hdrStops {
+            // The display shows all the photo covers: nothing is beyond it.
+            if !atBlack, headroom >= hdrStops { return [] }
+            white = min(Int((HDRTone.fraction(of: HDRTone.maximum(stops: headroom), stops: hdrStops) * Double(Self.binCount)).rounded(.up)), top)
+        }
+        let bins = atBlack ? 0...0 : white...top
         var result: ClippedChannels = []
         for (channel, counts) in zip([ClippedChannels.red, .green, .blue], channels)
-        where Double(counts[bin]) / total > fraction {
+        where Double(counts[bins].reduce(0) { $0 + UInt64($1) }) / total > fraction {
             result.insert(channel)
         }
         return result
@@ -61,6 +73,9 @@ nonisolated enum HistogramCalculator {
     /// A rendered photo handed to the calculator off the main thread (CIImage is an immutable recipe).
     struct Input: @unchecked Sendable {
         let image: CIImage
+        /// The stops above SDR white it covers; nil for SDR.
+        var hdrStops: Double?
+        var isHDR: Bool { hdrStops != nil }
     }
 
     private static let device = MTLCreateSystemDefaultDevice()
@@ -73,10 +88,10 @@ nonisolated enum HistogramCalculator {
 
     @concurrent
     static func histogram(of input: Input) async -> Histogram? {
-        LargeStack.run { histogram(of: input.image) }
+        LargeStack.run { histogram(of: input.image, hdrStops: input.hdrStops) }
     }
 
-    static func histogram(of image: CIImage) -> Histogram? {
+    static func histogram(of image: CIImage, hdrStops: Double? = nil) -> Histogram? {
         guard let context, !image.extent.isEmpty, !image.extent.isInfinite else { return nil }
         let extent = image.extent
         let scale = min(1, maximumSide / max(extent.width, extent.height))
@@ -86,7 +101,8 @@ nonisolated enum HistogramCalculator {
             .transformed(by: CGAffineTransform(scaleX: scale, y: scale))
         let bounds = CGRect(x: 0, y: 0, width: (extent.width * scale).rounded(.down), height: (extent.height * scale).rounded(.down))
         guard bounds.width >= 1, bounds.height >= 1,
-              let encoded = reduced.cropped(to: bounds).matchedFromWorkingSpace(to: CGColorSpace(name: CGColorSpace.displayP3)!)
+              let encoded = hdrStops.map({ HDRRenderer.encoded(reduced.cropped(to: bounds), stops: $0) })
+                  ?? reduced.cropped(to: bounds).matchedFromWorkingSpace(to: CGColorSpace(name: CGColorSpace.displayP3)!)
         else { return nil }
 
         let result = HistogramKernel.Result()
@@ -98,7 +114,9 @@ nonisolated enum HistogramCalculator {
         var pixel = [UInt8](repeating: 0, count: 4)
         context.render(output, toBitmap: &pixel, rowBytes: 4, bounds: CGRect(x: 0, y: 0, width: 1, height: 1),
                        format: .RGBA8, colorSpace: nil)
-        return result.histogram()
+        var histogram = result.histogram()
+        histogram?.hdrStops = hdrStops
+        return histogram
     }
 }
 

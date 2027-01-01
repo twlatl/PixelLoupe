@@ -10,6 +10,8 @@ nonisolated enum PhotoMergeKind: Sendable {
     case focusStack
     /// Not a merge: Enhance's Super Resolution (RAW-317), which shares the merges' progress and Cancel.
     case superResolution
+    /// Not a merge either: Render to DNG (RAW-355).
+    case renderDNG
 
     /// What the merged file adds to the earliest photo's name, as Lightroom names them:
     /// `IMG_0001-HDR.dng`, `IMG_0001-Pano.dng`, `IMG_0001-HDR-Pano.dng` (and `IMG_0001-Focus.dng`,
@@ -21,6 +23,7 @@ nonisolated enum PhotoMergeKind: Sendable {
         case .hdrPanorama: "HDR-Pano"
         case .focusStack: "Focus"
         case .superResolution: SuperResolution.suffix
+        case .renderDNG: "Render"
         }
     }
 
@@ -32,6 +35,7 @@ nonisolated enum PhotoMergeKind: Sendable {
         case .hdrPanorama: String(localized: "Merging HDR Panorama")
         case .focusStack: String(localized: "Merging Focus Stack")
         case .superResolution: String(localized: "Enhancing")
+        case .renderDNG: String(localized: "Rendering to DNG")
         }
     }
 
@@ -42,6 +46,7 @@ nonisolated enum PhotoMergeKind: Sendable {
         case .hdrPanorama: String(localized: "Cancel HDR Panorama Merge")
         case .focusStack: String(localized: "Cancel Focus Stack Merge")
         case .superResolution: String(localized: "Cancel Enhance")
+        case .renderDNG: String(localized: "Cancel Render")
         }
     }
 }
@@ -139,10 +144,12 @@ nonisolated enum HDRMergeRunner {
         try? ThumbnailStore.generateThumbnail(from: destination, to: ThumbnailStore.url(for: id, in: thumbnailDirectory))
         let fileSize = (try? destination.resourceValues(forKeys: [.fileSizeKey]).fileSize).map(Int64.init) ?? 0
         progress(1)
+        var adjustments = PhotoAdjustments()
+        adjustments.hdr.isEnabled = AppSettings.startsHDRPhotosInHDR
         return PhotoMergeOutput(
             id: id, url: destination, referenceURL: merger.reference.url,
             stackOrder: merger.frames.map(\.source.url),
-            pixelWidth: result.image.width, pixelHeight: result.image.height, fileSize: fileSize
+            pixelWidth: result.image.width, pixelHeight: result.image.height, fileSize: fileSize, adjustments: adjustments
         )
     }
 }
@@ -166,7 +173,8 @@ nonisolated enum PanoramaMergeRunner {
         sources: [PhotoMergeSource], brackets: [[PhotoMergeSource]]? = nil, options: PanoramaMergeOptions,
         destination: URL, thumbnailDirectory: URL, progress: @escaping @Sendable (Double) -> Void = { _ in }
     ) async throws -> Result {
-        let result: PanoramaMergeResult, adjustments: PhotoAdjustments, metadata: DNGMetadata
+        var adjustments: PhotoAdjustments
+        let result: PanoramaMergeResult, metadata: DNGMetadata
         let mergedCount: Int, referenceURL: URL
         do {
             let merger = try brackets.map { try PanoramaMerger(brackets: $0) } ?? PanoramaMerger(sources: sources)
@@ -194,6 +202,8 @@ nonisolated enum PanoramaMergeRunner {
         let taken = sources.enumerated().sorted { a, b in
             (a.element.captureDate ?? .distantFuture, a.offset) < (b.element.captureDate ?? .distantFuture, b.offset)
         }
+        // An HDR panorama.
+        if brackets != nil, AppSettings.startsHDRPhotosInHDR { adjustments.hdr.isEnabled = true }
         let output = PhotoMergeOutput(
             id: id, url: destination, referenceURL: referenceURL, stackOrder: taken.map(\.element.url),
             pixelWidth: result.image.width, pixelHeight: result.image.height, fileSize: fileSize, adjustments: adjustments

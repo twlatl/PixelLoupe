@@ -3,7 +3,7 @@ import Foundation
 /// The parts of the settings a preset can hold, as Lightroom's New Develop Preset dialog lists them.
 nonisolated enum PresetSection: String, CaseIterable, Codable, Sendable {
     case whiteBalance, basicTone, presence, toneCurve, colorMixer, colorGrading, blackAndWhite, detail, effects, lens, transform,
-         calibration, profile, portraitLighting, rimLight, blemishRemoval
+         calibration, profile, portraitLighting, rimLight, hdr, blemishRemoval
 
     var title: String {
         switch self {
@@ -22,13 +22,15 @@ nonisolated enum PresetSection: String, CaseIterable, Codable, Sendable {
         case .profile: String(localized: "Profile")
         case .portraitLighting: String(localized: "Portrait Lighting")
         case .rimLight: String(localized: "Rim Light")
+        case .hdr: String(localized: "HDR")
         case .blemishRemoval: String(localized: "Blemish Removal")
         }
     }
 
     /// Whether New Preset starts with it checked. Blemish Removal starts unchecked, as in Copy Settings and Sync: it's
-    /// usually wanted on some portraits, not on every photo a preset is used on.
-    var isCheckedByDefault: Bool { self != .blemishRemoval }
+    /// usually wanted on some portraits, not on every photo a preset is used on. So does HDR: a look shouldn't switch the
+    /// photos it's used on into or out of it.
+    var isCheckedByDefault: Bool { self != .blemishRemoval && self != .hdr }
 
     /// The sections written into an exported file's develop settings: all but Blemish Removal, which has no Lightroom
     /// equivalent and is meant for PixelLoupe's presets only (RAW-314).
@@ -112,6 +114,24 @@ nonisolated enum BlemishRemovalPreset {
     }
 }
 
+/// Tone curves with points above SDR white, made on a photo edited in HDR (RAW-350). How Lightroom stores those isn't
+/// known, so its own curve settings get the points up to white, and PixelLoupe reads the whole curves from this, as JSON
+/// like ``RimLightPreset``.
+nonisolated enum HDRCurvesPreset {
+    static let key = "PixelLoupeHDRToneCurve"
+
+    static func text(_ curves: PhotoAdjustments.Curves) -> String? {
+        guard PhotoAdjustments.CurveChannel.allCases.contains(where: { curves[$0].points.contains { $0.x > 1 || $0.y > 1 } }) else { return nil }
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = .sortedKeys
+        return (try? encoder.encode(curves)).flatMap { String(data: $0, encoding: .utf8) }
+    }
+
+    static func curves(_ text: String?) -> PhotoAdjustments.Curves? {
+        text.flatMap { try? JSONDecoder().decode(PhotoAdjustments.Curves.self, from: Data($0.utf8)) }
+    }
+}
+
 /// Writes PixelLoupe settings as a Lightroom / Camera Raw preset (`.xmp`): the inverse of the import's
 /// mapping (``LightroomDevelopMapper`` with ``LightroomScales``), so a preset made here applies the same
 /// in PixelLoupe and opens in Lightroom. Settings Lightroom has no equivalent for (Brilliance,
@@ -174,7 +194,13 @@ nonisolated enum PresetWriter {
             number("Saturation", a.presence.saturation * 100)
         }
         if sections.contains(.toneCurve) {
-            func curve(_ curve: ToneCurve) -> Value { .curve(curve.points.map { (($0.x * 255).rounded(), ($0.y * 255).rounded()) }) }
+            func curve(_ curve: ToneCurve) -> Value {
+                // Up to SDR white, ending where the curve is there.
+                var points = curve.points.filter { $0.x <= 1 }
+                if points.count < curve.points.count, points.last?.x != 1 { points.append(.init(x: 1, y: curve.value(at: 1))) }
+                return .curve(ToneCurve(points: points).points.map { (($0.x * 255).rounded(), ($0.y * 255).rounded()) })
+            }
+            if let text = HDRCurvesPreset.text(a.curves) { out[HDRCurvesPreset.key] = .text(text) }
             out["ToneCurveName2012"] = .text(a.curves.pointCurveName)
             out["ToneCurvePV2012"] = curve(a.curves.rgb)
             out["ToneCurvePV2012Red"] = curve(a.curves.red)
@@ -293,6 +319,17 @@ nonisolated enum PresetWriter {
         }
         if sections.contains(.rimLight), let text = RimLightPreset.text(a.rimLight) {
             out[RimLightPreset.key] = .text(text)
+        }
+        if sections.contains(.hdr) {
+            number("HDREditMode", a.hdr.isEnabled ? 1 : 0)
+            // Without a limit there's none to write: the photo goes as far as it has data for.
+            if let limit = a.hdr.limit { number("HDRMaxValue", limit, places: 2) }
+            let sdr = a.hdr.sdr.isEnabled ? a.hdr.sdr : PhotoAdjustments.SDRRendition()
+            for (key, value) in [("SDRBrightness", sdr.brightness), ("SDRContrast", sdr.contrast), ("SDRClarity", sdr.clarity),
+                                 ("SDRHighlights", sdr.highlights), ("SDRShadows", sdr.shadows), ("SDRWhites", sdr.whites),
+                                 ("SDRBlend", sdr.highlightSaturation)] {
+                number(key, value * 100)
+            }
         }
         if sections.contains(.blemishRemoval), let text = BlemishRemovalPreset.text(a.blemishRemoval) {
             out[BlemishRemovalPreset.key] = .text(text)

@@ -29,6 +29,7 @@ enum KeyCommand: Equatable {
     case maskingTool            // ⇧W (Develop's Masking)
     case removeTool             // Q (Develop's Remove, as in Lightroom)
     case spotRemovalTool        // ⇧Q (Develop's Spot Removal)
+    case hdr                    // ⇧H (Develop's HDR)
     case linearMask             // M
     case radialMask             // ⇧M
     case brushMask              // K
@@ -36,8 +37,10 @@ enum KeyCommand: Equatable {
     case maskOverlay            // O (in the crop tool, the next guide overlay)
     case cropGuideOrientation   // ⇧O (the crop tool's guide overlay)
     case beforeAfter(BeforeAfterView) // Y left/right, ⌥Y top/bottom, \ before only, ⇧Y split (Develop)
+    case referenceView          // ⇧R (Develop's Reference View)
     case toggleSidebars         // Tab
     case addToTargetCollection  // B
+    case addToTargetCollectionAndNext // ⇧B
     case cycleInfoOverlay       // I (the loupe's info overlay)
     case removePhoto            // Delete (Photo ▸ Remove Photo)
     case secondaryView(SecondaryView) // ⇧G grid, ⇧E loupe, ⇧C compare, ⇧N survey (Window ▸ Secondary Display)
@@ -46,16 +49,19 @@ enum KeyCommand: Equatable {
         let modifiers = event.modifierFlags
             .intersection(.deviceIndependentFlagsMask)
             .subtracting([.numericPad, .function, .capsLock])
-        // The few shifted commands: Move to Top of Stack, Lightroom's Masking (⇧W), Spot Removal (⇧Q), Radial Gradient (⇧M),
-        // brush feather (⇧[ ⇧]), Before/After Split Screen (⇧Y), the crop guide's orientation (⇧O), and the secondary window's views (⇧G, ⇧E,
+        // The few shifted commands: Move to Top of Stack, Lightroom's Masking (⇧W), Spot Removal (⇧Q), HDR (⇧H), Radial Gradient (⇧M),
+        // brush feather (⇧[ ⇧]), Reference View (⇧R), Add to Target Collection and Next (⇧B), Before/After Split Screen (⇧Y), the crop guide's orientation (⇧O), and the secondary window's views (⇧G, ⇧E,
         // ⇧C, ⇧N).
         if modifiers == .shift {
             switch event.charactersIgnoringModifiers?.lowercased() {
             case "{", "[": self = .brushFeather(-1)
             case "}", "]": self = .brushFeather(1)
             case "s": self = .moveToTopOfStack
+            case "b": self = .addToTargetCollectionAndNext
             case "w": self = .maskingTool
+            case "r": self = .referenceView
             case "q": self = .spotRemovalTool
+            case "h": self = .hdr
             case "m": self = .radialMask
             case "g": self = .secondaryView(.grid)
             case "e": self = .secondaryView(.loupe)

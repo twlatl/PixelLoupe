@@ -186,6 +186,9 @@ final class ThumbnailStore {
     /// Creates a thumbnail JPEG for the image at `source`. Uses the embedded preview when it is
     /// large enough (fast for RAW files) and falls back to decoding the full image otherwise.
     nonisolated static func generateThumbnail(from source: URL, to destination: URL) throws {
+        if RenderedDNG.isRendered(source), let image = LargeStack.run({ RenderedDNG.preview(of: source, maxPixels: maxPixelSize) }) {
+            return try writeJPEG(image, to: destination)
+        }
         guard let imageSource = CGImageSourceCreateWithURL(source as CFURL, nil) else {
             throw CocoaError(.fileReadCorruptFile, userInfo: [NSURLErrorKey: source])
         }

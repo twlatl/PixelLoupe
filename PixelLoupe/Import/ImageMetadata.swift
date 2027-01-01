@@ -30,6 +30,9 @@ nonisolated struct ImageMetadata: Equatable, Sendable {
     /// The file's own rating (`xmp:Rating`): 1–5 stars, or -1 for a photo rejected in the camera or
     /// another app. `nil` when it has none.
     var rating: Int?
+    /// Whether it has highlights above SDR white, with a gain map (as phones write) or in an HDR color space. Not for RAW
+    /// files, which any photo's highlights are in.
+    var isHDR = false
 
     /// Reads metadata without decoding pixel data. Returns `nil` if the file isn't a readable image.
     static func read(from url: URL) -> ImageMetadata? {
@@ -44,7 +47,16 @@ nonisolated struct ImageMetadata: Equatable, Sendable {
             metadata.mergeKeywords(xmpKeywords(xmp))
             metadata.rating = xmpRating(xmp)
         }
+        metadata.isHDR = !SupportedImageTypes.isRaw(url) && isHDR(source)
         return metadata
+    }
+
+    private static func isHDR(_ source: CGImageSource) -> Bool {
+        for type in [kCGImageAuxiliaryDataTypeISOGainMap, kCGImageAuxiliaryDataTypeHDRGainMap]
+        where CGImageSourceCopyAuxiliaryDataInfoAtIndex(source, 0, type) != nil { return true }
+        // The image is only described here, not decoded.
+        return CGImageSourceCreateImageAtIndex(source, 0, [kCGImageSourceShouldCache: false] as CFDictionary)?
+            .colorSpace.map(CGColorSpaceUsesITUR_2100TF) ?? false
     }
 
     init() {}

@@ -127,7 +127,7 @@ extension CatalogWindowController {
         case .panorama: startPanoramaMerge(ids, options: PanoramaMergeOptions.load())
         // No headless HDR Panorama, as in Lightroom.
         // Focus Stack starts from its own menu items.
-        case .hdrPanorama, .focusStack, .superResolution: break
+        case .hdrPanorama, .focusStack, .superResolution, .renderDNG: break
         }
     }
 

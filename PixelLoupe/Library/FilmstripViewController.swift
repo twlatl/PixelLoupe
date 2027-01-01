@@ -6,7 +6,7 @@ import CoreData
 /// It shows the same photos as the grid, in the same order (the current folder and filters), with
 /// selection kept in sync. The header shows the folder, photo count, selection and the selected
 /// photo's path, with flag and star filters on the right.
-final class FilmstripViewController: NSViewController, NSCollectionViewDelegate {
+final class FilmstripViewController: NSViewController, NSCollectionViewDelegate, PhotoGridCellActions {
     static let height: CGFloat = 140
     private static let itemSize = NSSize(width: 100, height: 96)
 
@@ -94,6 +94,7 @@ final class FilmstripViewController: NSViewController, NSCollectionViewDelegate 
         collectionView.allowsEmptySelection = true
         collectionView.backgroundColors = [.clear]
         collectionView.delegate = self
+        collectionView.menuProvider = { [weak self] in self?.contextMenu(at: $0) }
         collectionView.register(PhotoGridItem.self, forItemWithIdentifier: PhotoGridItem.identifier)
         collectionView.setAccessibilityIdentifier("filmstrip")
 
@@ -168,11 +169,10 @@ final class FilmstripViewController: NSViewController, NSCollectionViewDelegate 
         super.viewDidLoad()
         let thumbnails = store.thumbnails
         let context = store.viewContext
-        let availability = store.availability
-        dataSource = NSCollectionViewDiffableDataSource(collectionView: collectionView) { collectionView, indexPath, objectID in
+        dataSource = NSCollectionViewDiffableDataSource(collectionView: collectionView) { [weak self] collectionView, indexPath, objectID in
             let item = collectionView.makeItem(withIdentifier: PhotoGridItem.identifier, for: indexPath)
             if let item = item as? PhotoGridItem, let photo = try? context.existingObject(with: objectID) as? Photo {
-                item.configure(with: photo, thumbnails: thumbnails, isMissing: availability.isMissing(photo.id))
+                self?.configure(item, with: photo, at: indexPath)
             }
             return item
         }
@@ -205,6 +205,10 @@ final class FilmstripViewController: NSViewController, NSCollectionViewDelegate 
             name: ThumbnailStore.didUpdateNotification, object: thumbnails
         )
         NotificationCenter.default.addObserver(
+            self, selector: #selector(viewOptionsDidChange(_:)),
+            name: ViewOptions.didChangeNotification, object: nil
+        )
+        NotificationCenter.default.addObserver(
             self, selector: #selector(availabilityDidChange(_:)),
             name: FileAvailability.didChangeNotification, object: store.availability
         )
@@ -227,10 +231,28 @@ final class FilmstripViewController: NSViewController, NSCollectionViewDelegate 
 
     /// Reports the photo under the pointer while ``LibraryState/tracksHover`` is on.
     private func updateHoverTracking() {
-        collectionView.onHover = state.tracksHover ? { [weak self] indexPath in
+        let showsInNavigator = ViewOptions.shared.filmstrip.showsPhotosInNavigator
+        if !showsInNavigator { state.navigatorHoverPhotoID = nil }
+        collectionView.onHover = state.tracksHover || showsInNavigator ? { [weak self] indexPath in
             guard let self else { return }
-            state.hoveredPhotoID = indexPath.flatMap { self.dataSource.itemIdentifier(for: $0) }
+            let id = indexPath.flatMap { self.dataSource.itemIdentifier(for: $0) }
+            if state.tracksHover { state.hoveredPhotoID = id }
+            if ViewOptions.shared.filmstrip.showsPhotosInNavigator { state.navigatorHoverPhotoID = id }
         } : nil
+    }
+
+    // MARK: - Cells
+
+    private func configure(_ item: PhotoGridItem, with photo: Photo, at indexPath: IndexPath, reloadThumbnail: Bool = false) {
+        let options = ViewOptions.shared.filmstrip.cellOptions
+        item.configure(with: photo, thumbnails: store.thumbnails, isMissing: store.availability.isMissing(photo.id),
+                       reloadThumbnail: reloadThumbnail, options: options, index: indexPath.item + 1)
+        item.cellView.actions = options.showsBadges ? self : nil
+    }
+
+    @objc private func viewOptionsDidChange(_ notification: Notification) {
+        updateHoverTracking()
+        reconfigureVisibleItems { _ in true }
     }
 
     @objc private func availabilityDidChange(_ notification: Notification) {
@@ -244,6 +266,8 @@ final class FilmstripViewController: NSViewController, NSCollectionViewDelegate 
         snapshot.appendSections([0])
         snapshot.appendItems(state.photoOrder)
         dataSource.apply(snapshot, animatingDifferences: false)
+        // Photos arriving, leaving or moving renumber the cells that stay.
+        if ViewOptions.shared.filmstrip.showsIndexNumber { reconfigureVisibleItems { _ in true } }
         followSelection()
     }
 
@@ -329,8 +353,60 @@ final class FilmstripViewController: NSViewController, NSCollectionViewDelegate 
                   let photo = try? store.viewContext.existingObject(with: objectID) as? Photo,
                   matches(photo),
                   let item = collectionView.item(at: indexPath) as? PhotoGridItem else { continue }
-            item.configure(with: photo, thumbnails: store.thumbnails, isMissing: store.availability.isMissing(photo.id), reloadThumbnail: reloadThumbnail)
+            configure(item, with: photo, at: indexPath, reloadThumbnail: reloadThumbnail)
         }
+    }
+
+    // MARK: - Context menu
+
+    /// The grid's menu with the filmstrip's additions. A photo outside the selection is selected first.
+    func contextMenu(at indexPath: IndexPath) -> NSMenu? {
+        guard let id = dataSource.itemIdentifier(for: indexPath),
+              let windowController = view.window?.windowController as? CatalogWindowController else { return nil }
+        if !collectionView.selectionIndexPaths.contains(indexPath) {
+            collectionView.selectionIndexPaths = [indexPath]
+            syncSelection()
+        }
+        return windowController.rootViewController.main.library.grid.contextMenu(
+            clickedPhoto: id, windowController: windowController, filmstripOptions: viewOptionsMenu())
+    }
+
+    /// Lightroom's filmstrip View Options. Each item's tag is its place in ``optionKeys``.
+    private func viewOptionsMenu() -> NSMenu {
+        let menu = NSMenu(title: String(localized: "View Options"))
+        let titles = [
+            String(localized: "Show Badges"), String(localized: "Ignore Clicks on Badges"), String(localized: "Show Ratings and Picks"),
+            String(localized: "Show Stack Counts"), String(localized: "Show Image Info Tooltips"), String(localized: "Show Index Number"),
+            String(localized: "Show Photos in Navigator on Mouse-Over"),
+        ]
+        for (index, title) in titles.enumerated() {
+            if index == 2 || index == 6 { menu.addItem(.separator()) }
+            let item = NSMenuItem(title: title, action: #selector(toggleViewOption(_:)), keyEquivalent: "")
+            item.target = self
+            item.tag = index
+            item.state = ViewOptions.shared.filmstrip[keyPath: Self.optionKeys[index]] ? .on : .off
+            menu.addItem(item)
+        }
+        return menu
+    }
+
+    private static var optionKeys: [WritableKeyPath<FilmstripViewOptions, Bool>] {
+        [\.showsBadges, \.ignoresBadgeClicks, \.showsRatingsAndPicks, \.showsStackCounts, \.showsTooltips, \.showsIndexNumber,
+         \.showsPhotosInNavigator]
+    }
+
+    @objc private func toggleViewOption(_ sender: NSMenuItem) {
+        ViewOptions.shared.filmstrip[keyPath: Self.optionKeys[sender.tag]].toggle()
+    }
+
+    // MARK: - Badges
+
+    func photoCell(_ cell: PhotoGridCellView, perform action: PhotoGridCellAction) {
+        guard case .showBadge(let badge) = action, let id = cell.photoObjectID,
+              let photo = try? store.viewContext.existingObject(with: id) as? Photo,
+              let windowController = view.window?.windowController as? CatalogWindowController else { return }
+        state.selectedPhotoIDs = [id]
+        windowController.showBadge(badge, of: photo, from: cell)
     }
 
     // MARK: - Selection
@@ -341,6 +417,13 @@ final class FilmstripViewController: NSViewController, NSCollectionViewDelegate 
 
     func collectionView(_ collectionView: NSCollectionView, pasteboardWriterForItemAt indexPath: IndexPath) -> (any NSPasteboardWriting)? {
         dataSource.itemIdentifier(for: indexPath).map { PhotoDrag.pasteboardWriter(for: $0, store: store) }
+    }
+
+    func collectionView(_ collectionView: NSCollectionView, draggingSession session: NSDraggingSession,
+                        willBeginAt screenPoint: NSPoint, forItemsAt indexPaths: Set<IndexPath>) {
+        state.selectionBeforeDrag = self.collectionView.selectionBeforeMouseDown.sorted().compactMap {
+            dataSource.itemIdentifier(for: $0)
+        }
     }
 
     func collectionView(_ collectionView: NSCollectionView, didSelectItemsAt indexPaths: Set<IndexPath>) {
@@ -366,7 +449,7 @@ final class FilmstripViewController: NSViewController, NSCollectionViewDelegate 
 /// horizontal dividers shrinks the window to its children's minimum width.
 final class RootViewController: NSViewController {
     let main: MainSplitViewController
-    private let filmstrip: FilmstripViewController
+    let filmstrip: FilmstripViewController
     private let state: LibraryState
     private var filmstripHeight: NSLayoutConstraint!
 

@@ -37,6 +37,10 @@ typedef enum {
     PixelLoupeJXLColorDisplayP3 = 1,
     /// The ICC profile passed with the image.
     PixelLoupeJXLColorICC = 2,
+    /// HDR: these primaries with the PQ transfer function.
+    PixelLoupeJXLColorSRGBPQ = 3,
+    PixelLoupeJXLColorDisplayP3PQ = 4,
+    PixelLoupeJXLColorRec2020PQ = 5,
 } PixelLoupeJXLColor;
 
 /// The Butteraugli distance libjxl gives a JPEG-style quality, 0 to 100 (100 is distance 0, lossless).

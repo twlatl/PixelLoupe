@@ -94,17 +94,37 @@ nonisolated enum HistogramZone: Int, CaseIterable, Sendable {
     }
 }
 
+nonisolated extension HistogramZone {
+    /// Black Point and Shadows, whose Option-click shows clipped shadows; the others show highlights.
+    var isDark: Bool { self == .blacks || self == .shadows }
+
+    /// ``boundaries`` on an HDR histogram, where Lightroom has them: Exposure ends at SDR white, Highlights is the first
+    /// half of HDR and White Point the second.
+    static let hdrBoundaries: [Double] = [0, 0.1, 0.25, 0.5, 0.75, 1]
+
+    static func at(fraction: Double, isHDR: Bool) -> HistogramZone {
+        guard isHDR else { return at(fraction: fraction) }
+        return allCases.last { fraction >= hdrBoundaries[$0.rawValue] } ?? .blacks
+    }
+
+    func range(isHDR: Bool) -> ClosedRange<Double> {
+        isHDR ? Self.hdrBoundaries[rawValue]...Self.hdrBoundaries[rawValue + 1] : range
+    }
+}
+
 /// Paints clipped shadows blue and clipped highlights red over the preview (Lightroom's J).
 nonisolated enum ClippingOverlay {
-    static func apply(to image: CIImage, shadows: Bool, highlights: Bool) -> CIImage {
+    /// `headroom`: how many stops above SDR white the display goes, for an HDR photo; 0 is SDR.
+    static func apply(to image: CIImage, shadows: Bool, highlights: Bool, headroom: Double = 0) -> CIImage {
         guard shadows || highlights,
-              let encoded = image.matchedFromWorkingSpace(to: CGColorSpace(name: CGColorSpace.displayP3)!)
+              let encoded = image.matchedFromWorkingSpace(to: CGColorSpace(name: headroom > 0 ? CGColorSpace.extendedDisplayP3 : CGColorSpace.displayP3)!)
         else { return image }
         var result = image
         if highlights {
-            // 1 where any channel is at white (the histogram's last bin).
+            // 1 where any channel is at white (the histogram's last bin), or at the brightest the display goes.
+            let white = ColorLUT.Transform.encodeSRGB(pow(2, headroom))
             result = paint(result, color: CIColor(red: 1, green: 0.1, blue: 0.1),
-                           where: mask(encoded, scale: 256, bias: -255).applyingFilter("CIMaximumComponent"))
+                           where: mask(encoded, scale: 256, bias: 1 - 256 * white).applyingFilter("CIMaximumComponent"))
         }
         if shadows {
             // 1 where any channel is at black (the first bin).

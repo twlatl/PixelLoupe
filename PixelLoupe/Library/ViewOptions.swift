@@ -51,6 +51,15 @@ nonisolated struct GridViewOptions: Codable, Equatable, Sendable {
     var includesColorLabel = true
     var includesRotationButtons = true
 
+    // Set only by the filmstrip (``FilmstripViewOptions``).
+    var showsStars = true
+    var showsStackCounts = true
+    /// The filmstrip's look: a small index number over the picture, and square badges.
+    var isFilmstrip = false
+    /// Whether clicking the stars, flag and rotate buttons does anything, and clicking a badge.
+    var clicksMarks = true
+    var clicksBadges = true
+
     init() {}
 
     /// Settings saved before an option existed, or with a choice this version doesn't know, keep its default.
@@ -86,7 +95,7 @@ nonisolated struct GridViewOptions: Codable, Equatable, Sendable {
 
     var isExpanded: Bool { showsExtras && style == .expanded }
     var showsIndex: Bool { showsExtras && (style == .compact ? showsIndexNumber : showsExpandedIndexNumber) }
-    var showsRating: Bool { showsExtras && (style == .compact || showsRatingFooter) }
+    var showsRating: Bool { showsExtras && showsStars && (style == .compact || showsRatingFooter) }
     var showsColorSwatch: Bool { isExpanded && showsRatingFooter && includesColorLabel }
     var showsRotation: Bool {
         showsExtras && (style == .compact ? showsRotationButtons : showsRatingFooter && includesRotationButtons)
@@ -189,6 +198,49 @@ nonisolated struct LoupeViewOptions: Codable, Equatable, Sendable {
     }
 }
 
+/// The filmstrip's right-click ▸ View Options (RAW-354), with Lightroom's starting choices.
+nonisolated struct FilmstripViewOptions: Codable, Equatable, Sendable {
+    var showsBadges = false
+    var ignoresBadgeClicks = false
+    var showsRatingsAndPicks = true
+    var showsStackCounts = true
+    var showsTooltips = true
+    var showsIndexNumber = true
+    var showsPhotosInNavigator = true
+
+    init() {}
+
+    /// Settings saved before an option existed keep its default.
+    init(from decoder: any Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        func read(_ key: CodingKeys, into value: inout Bool) {
+            if let saved = try? values.decodeIfPresent(Bool.self, forKey: key) { value = saved }
+        }
+        read(.showsBadges, into: &showsBadges)
+        read(.ignoresBadgeClicks, into: &ignoresBadgeClicks)
+        read(.showsRatingsAndPicks, into: &showsRatingsAndPicks)
+        read(.showsStackCounts, into: &showsStackCounts)
+        read(.showsTooltips, into: &showsTooltips)
+        read(.showsIndexNumber, into: &showsIndexNumber)
+        read(.showsPhotosInNavigator, into: &showsPhotosInNavigator)
+    }
+
+    /// How these draw the filmstrip's cells.
+    var cellOptions: GridViewOptions {
+        var options = GridViewOptions()
+        options.showsBadges = showsBadges
+        options.showsStars = showsRatingsAndPicks
+        options.showsFlags = showsRatingsAndPicks
+        options.showsStackCounts = showsStackCounts
+        options.showsTooltips = showsTooltips
+        options.showsIndexNumber = showsIndexNumber
+        options.isFilmstrip = true
+        options.clicksMarks = false
+        options.clicksBadges = !ignoresBadgeClicks
+        return options
+    }
+}
+
 /// The app's view options, shared by every catalog. Changes are saved at once and broadcast with
 /// `didChangeNotification` so the grids redraw while View Options is open.
 @Observable
@@ -198,6 +250,7 @@ final class ViewOptions {
     static let didChangeNotification = Notification.Name("ViewOptionsDidChange")
     private static let gridKey = "LibraryViewOptionsGrid"
     private static let loupeKey = "LibraryViewOptionsLoupe"
+    private static let filmstripKey = "FilmstripViewOptions"
 
     var grid: GridViewOptions {
         didSet {
@@ -215,10 +268,20 @@ final class ViewOptions {
         }
     }
 
+    var filmstrip: FilmstripViewOptions {
+        didSet {
+            guard filmstrip != oldValue else { return }
+            Defaults.store.set(try? JSONEncoder().encode(filmstrip), forKey: Self.filmstripKey)
+            NotificationCenter.default.post(name: Self.didChangeNotification, object: self)
+        }
+    }
+
     private init() {
         grid = Self.storedGrid()
         loupe = Defaults.store.data(forKey: Self.loupeKey).flatMap { try? JSONDecoder().decode(LoupeViewOptions.self, from: $0) }
             ?? LoupeViewOptions()
+        filmstrip = Defaults.store.data(forKey: Self.filmstripKey).flatMap { try? JSONDecoder().decode(FilmstripViewOptions.self, from: $0) }
+            ?? FilmstripViewOptions()
     }
 
     static func storedGrid() -> GridViewOptions {
